@@ -185,7 +185,7 @@ nav a .cnt{display:inline-block;min-width:18px;padding:0 5px;margin-left:6px;bor
   <span class="sp"></span>
   <span class="sync" id="sync" title="每 3 分鐘自動抓最新資料（正在輸入時會暫停）"></span>
   <span class="who" id="who"></span>
-  <button onclick="reload()" title="從雲端重新讀取最新資料">↻ 重新整理</button>
+  <button onclick="reload()" title="從雲端重新讀取最新資料">↻ 重新整理</button><button id="logoutBtn" style="display:none;margin-left:6px" onclick="SBAPI.sb.auth.signOut().then(()=>location.reload())">登出</button>
 </header>
 <div id="mockbar" class="mockbar" style="display:none">預覽模式：目前不是在 Google 上執行，畫面用的是示範資料，任何修改都不會存檔。</div>
 <div class="layout">
@@ -264,7 +264,7 @@ const SBAPI = (() => {
   async function me() {
     if (U) return U;
     const { data: { session } } = await sb.auth.getSession();
-    if (!session) E('請先登入宇河子 ERP，再打開會計帳。');
+    if (!session) { const e = new Error('請先登入'); e.code = 'NOLOGIN'; throw e; }
     const p = await q(sb.from('profiles').select('*').eq('id', session.user.id).maybeSingle());
     if (!p || !p.active) E('這個帳號還沒開通 ERP 權限，請找系統管理員。');
     U = { email: String(session.user.email || '').toLowerCase(), name: p.name || session.user.email, role: ROLEMAP[p.role] || '申請人', erpRole: p.role };
@@ -740,10 +740,22 @@ function retainedCode(){ return String(S.settings['累積盈虧科目'] || '3351
 function codeList(key){ return String(S.settings[key]||'').split(/[,，\s]+/).filter(Boolean); }
 
 /* ═════════════ 載入 ═════════════ */
+function showLogin(){
+  $('#logoutBtn').style.display = 'none';
+  main.innerHTML = `<div class="card" style="max-width:380px;margin:60px auto"><h2>宇河子會計帳</h2><p class="muted small">請用公司帳號登入（帳號由系統管理員在 ERP「帳號與權限」建立）</p>
+   <form id="lgF"><label class="small">Email</label><input id="lgE" type="email" autocomplete="username" required style="width:100%;margin:4px 0 10px">
+   <label class="small">密碼</label><input id="lgP" type="password" autocomplete="current-password" required style="width:100%;margin:4px 0 14px">
+   <button class="btn pri" id="lgB" style="width:100%">登入</button><div id="lgM" style="color:#c0392b;font-size:13px;margin-top:8px"></div></form></div>`;
+  $('#lgF').addEventListener('submit', async ev => { ev.preventDefault(); $('#lgB').disabled = true; $('#lgB').textContent = '登入中…';
+    const { error } = await SBAPI.sb.auth.signInWithPassword({ email: $('#lgE').value.trim(), password: $('#lgP').value });
+    if (error) { $('#lgB').disabled = false; $('#lgB').textContent = '登入'; $('#lgM').textContent = '登入失敗：帳號或密碼錯誤'; return; }
+    main.innerHTML = '<div class="card">載入中…</div>'; boot(); });
+}
 async function boot(){
+  if (window.top === window) $('#logoutBtn').style.display = '';
   if (IS_MOCK) $('#mockbar').style.display='block';
   try { const d = await call('getBootstrap'); ingest(d); markSynced(d); renderNav(); go(isApply() ? 'pay' : 'dash'); startAutoSync(); }
-  catch(e){ main.innerHTML = `<div class="card"><h2>無法載入</h2><p>${esc(errMsg(e))}</p><p><a href="./" target="_top">→ 打開宇河子 ERP 登入</a></p></div>`; }
+  catch(e){ if (e && e.code === 'NOLOGIN') return showLogin(); main.innerHTML = `<div class="card"><h2>無法載入</h2><p>${esc(errMsg(e))}</p></div>`; }
 }
 async function reload(){
   try { const d = await call('getBootstrap'); ingest(d); markSynced(d); renderNav(); go(S.page, {keepDraft:true}); toast('已更新為最新資料'); }
