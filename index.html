@@ -2722,6 +2722,11 @@ function applyTblFOverrides(){
   tblF(tb,'products',{after:(v,n,f)=>{let el=document.getElementById('tfPInfo');if(!el){el=document.createElement('div');el.id='tfPInfo';el.className='muted';el.style.cssText='font-size:12px;margin-top:6px';tb.parentNode.after(el)}
    el.innerHTML=f?`<b style="color:var(--pri)">已篩選 ${f} 欄，顯示 ${v}／${n} 款</b> <a class="rg" onclick="tfClear('products')">清除篩選</a>`:''}})};
   if(document.getElementById('plist'))renderList()}
+ // 倉庫／櫃點列表
+ if(typeof renderStores==='function'){const _rs=renderStores;renderStores=function(){_rs.apply(this,arguments);const b=document.getElementById('storeGrid');if(!b)return;const tb=b.closest('table');
+  tblF(tb,'stores',{after:(v,n,f)=>{let el=document.getElementById('tfSInfo');if(!el){el=document.createElement('div');el.id='tfSInfo';el.className='muted';el.style.cssText='font-size:12px;margin-top:6px';tb.parentNode.after(el)}
+   el.innerHTML=f?`<b style="color:var(--pri)">已篩選 ${f} 欄，顯示 ${v}／${n} 個店倉</b> <a class="rg" onclick="tfClear('stores')">清除篩選</a>`:''}})};
+  if(document.getElementById('storeGrid'))renderStores()}
  // 銷售單列表
  if(typeof drawSales==='function'){const _ds=drawSales;drawSales=async function(){const r=await _ds.apply(this,arguments);const b=document.getElementById('salList');if(b)tblF(b.closest('table'),'sales',{after:(v,n,f)=>{const el=document.getElementById('salSum');if(!el)return;el.querySelector('.tfInfo')?.remove();
    if(f){const s=document.createElement('span');s.className='tfInfo';s.innerHTML=`　<b style="color:var(--pri)">已篩選 ${f} 欄，顯示 ${v}／${n} 張（上面合計為篩選前）</b> <a class="rg" onclick="tfClear('sales')">清除篩選</a>`;el.appendChild(s)}}});return r}}
