@@ -1080,7 +1080,7 @@ function feeCard(d,adm){if(!adm)return `<div class="card" style="margin-bottom:1
   <h3 style="margin:0 0 10px">💳 付款方式</h3>
   <div style="${G2}">${S('幣別','cur',['USD','JPY','TWD'])}${I('實際匯率','rate','例：32.07')}
    <div style="grid-column:span 2">${LB('總金額')}<div style="display:flex;gap:6px"><input value="${P_.amt}" placeholder="${f.fob||'0'}" onchange="paySet('amt',this.value)" style="flex:1;${box};text-align:right"><select onchange="paySet('cur',this.value)" style="${box}">${['USD','JPY','TWD'].map(c=>`<option ${c===P_.cur?'selected':''}>${c}</option>`).join('')}</select></div></div></div>
-  <table style="margin-top:10px;font-size:13px"><thead><tr><th>比例</th><th>方式</th><th style="text-align:right">付款金額</th><th>銀行手續費</th><th style="text-align:right">台幣</th><th></th></tr></thead><tbody>${P_.rows.map((r,i)=>`<tr>
+  <table style="margin-top:10px;font-size:13px"><thead><tr><th>比例</th><th>方式</th><th style="text-align:right">付款金額（${P_.cur||f.cur}）</th><th>銀行手續費</th><th style="text-align:right">台幣（TWD）</th><th></th></tr></thead><tbody>${P_.rows.map((r,i)=>`<tr>
    <td style="white-space:nowrap"><input value="${r.pct}" onchange="payRow(${i},'pct',this.value)" style="${box};width:46px;text-align:right;padding:5px 4px"> %</td>
    <td><select onchange="payRow(${i},'type',this.value)" style="${box};padding:5px 4px">${['T/T','L/C','O/A'].map(t=>`<option ${t===r.type?'selected':''}>${t}</option>`).join('')}</select></td>
    <td style="text-align:right;white-space:nowrap">${(Math.round(n(P_.amt||f.fob)*n(r.pct))/100).toLocaleString()} ${P_.cur}</td>
@@ -1091,10 +1091,10 @@ function feeCard(d,adm){if(!adm)return `<div class="card" style="margin-bottom:1
   <div style="display:flex;align-items:center;gap:10px;margin-top:6px"><button class="btn sm" onclick="payAdd()">＋ 增加一筆付款</button><span class="muted" style="font-size:12px">T/T 電匯、L/C 信用狀、O/A 記帳付款；外幣手續費用本單匯率換算</span></div></div>`;
  const right=`<div style="flex:1;min-width:380px;border:1px solid var(--line);border-radius:8px;padding:12px">
   <div style="display:flex;align-items:center;gap:8px;margin-bottom:10px"><h3 style="margin:0">💰 到岸費用</h3>${empty?'<span class="pill p-warn">費用待補登</span>':'<span class="pill p-ok">已登錄</span>'}</div>
-  <div style="${G2}">${I('外幣貨款（'+f.cur+'）','fob')}<div>${LB('台幣貨款（NTD，外幣貨款 × 實際匯率）')}<input disabled value="${fobT.toLocaleString()}" style="width:100%;${box};text-align:right;background:#f5f6f8"></div>
-   ${I('關稅（NTD）','duty')}${I('海運／空運費（NTD）','freight')}${I('報關費（NTD）','broker')}${I('推廣貿易服務費（NTD）','trade')}${I('進口營業稅（NTD）','vat')}
+  <div style="${G2}">${I('外幣貨款（'+f.cur+'）','fob')}<div>${LB('台幣貨款（TWD，外幣貨款 × 實際匯率）')}<input disabled value="${fobT.toLocaleString()}" style="width:100%;${box};text-align:right;background:#f5f6f8"></div>
+   ${I('關稅（TWD）','duty')}${I('海運／空運費（TWD）','freight')}${I('報關費（TWD）','broker')}${I('推廣貿易服務費（TWD）','trade')}${I('進口營業稅（TWD）','vat')}
    <div>${LB('營業稅計入成本')}<label style="display:flex;align-items:center;gap:6px;font-size:13px;padding-top:6px;cursor:pointer"><input type="checkbox" ${f.vatIn?'checked':''} onchange="feeSet('vatIn',this.checked)"> ${f.vatIn?'計入':'不計入（進項可扣抵）'}</label></div>
-   ${S('費用攤提方式','alloc',['依金額比例','依件數'])}<div>${LB('銀行手續費（NTD，左邊付款方式合計換算）')}<input disabled value="${bankT.toLocaleString()}" style="width:100%;${box};text-align:right;background:#f5f6f8"></div></div>
+   ${S('費用攤提方式','alloc',['依金額比例','依件數'])}<div>${LB('銀行手續費（TWD，左邊付款方式合計換算）')}<input disabled value="${bankT.toLocaleString()}" style="width:100%;${box};text-align:right;background:#f5f6f8"></div></div>
   <div class="muted" style="font-size:12px;margin-top:8px">報關單、運費、銀行水單晚到的話先存草稿、補齊再審核；審核後內容鎖定，要改請先反審核回草稿</div></div>`;
  return `<div class="card" style="margin-bottom:14px"><div style="display:flex;align-items:center;gap:8px;margin-bottom:10px"><h3 style="margin:0">付款與到岸成本 🔒</h3><span class="muted" style="font-size:12px">只有系統管理員、會計看得到</span></div>
  <div style="display:flex;gap:14px;flex-wrap:wrap;align-items:flex-start">${left}${right}</div>
