@@ -1101,33 +1101,46 @@ const FEE0=()=>({cur:'USD',rate:'',fob:'',duty:'',freight:'',broker:'',trade:'',
 function paySet(k,v){DOC().fee.pay[k]=v;drawInv()}function payRow(i,k,v){DOC().fee.pay.rows[i][k]=v;drawInv()}
 function payAdd(){DOC().fee.pay.rows.push({pct:'',type:'T/T',fee:'',feeCur:'TWD'});drawInv()}function payDel(i){DOC().fee.pay.rows.splice(i,1);drawInv()}
 function feeSet(k,v){const f=DOC().fee;f[k]=v;drawInv()}
-function feeCard(d,adm){if(!adm)return `<div class="card" style="margin-bottom:14px"><h3>到岸費用 🔒</h3><div class="muted" style="font-size:13px">只有系統管理員、會計看得到</div></div>`;
- d.fee=d.fee||FEE0();const f=d.fee,n=v=>+String(v).replace(/,/g,'')||0;
- const I=(lab,k,ph)=>`<div><label style="display:block;font-size:12px;color:var(--muted);margin-bottom:3px">${lab}</label><input value="${f[k]}" placeholder="${ph||'0'}" onchange="feeSet('${k}',this.value)" style="width:100%;border:1px solid var(--line);border-radius:6px;padding:6px 8px;font-family:inherit;font-size:13px;text-align:right"></div>`;
- const S=(lab,k,o)=>`<div><label style="display:block;font-size:12px;color:var(--muted);margin-bottom:3px">${lab}</label><select onchange="feeSet('${k}',this.value)" style="width:100%;border:1px solid var(--line);border-radius:6px;padding:6px 8px;font-family:inherit;font-size:13px">${o.map(x=>`<option ${x===f[k]?'selected':''}>${x}</option>`).join('')}</select></div>`;
- f.pay=f.pay||FEE0().pay;const P_=f.pay,cv=(v,c)=>c==='TWD'?n(v):c===f.cur?n(v)*n(f.rate):0;
+function feeCard(d,adm){if(!adm)return `<div class="card" style="margin-bottom:14px"><h3>付款方式／到岸費用 🔒</h3><div class="muted" style="font-size:13px">只有系統管理員、會計看得到</div></div>`;
+ d.fee=d.fee||FEE0();const f=d.fee,n=v=>+String(v).replace(/,/g,'')||0;f.pay=f.pay||FEE0().pay;const P_=f.pay;
+ const box='border:1px solid var(--line);border-radius:6px;padding:6px 8px;font-family:inherit;font-size:13px';
+ const LB=t=>`<label style="display:block;font-size:12px;color:var(--muted);margin-bottom:3px">${t}</label>`;
+ const I=(lab,k,ph)=>`<div>${LB(lab)}<input value="${f[k]}" placeholder="${ph||'0'}" onchange="feeSet('${k}',this.value)" style="width:100%;${box};text-align:right"></div>`;
+ const S=(lab,k,o)=>`<div>${LB(lab)}<select onchange="feeSet('${k}',this.value)" style="width:100%;${box}">${o.map(x=>`<option ${x===f[k]?'selected':''}>${x}</option>`).join('')}</select></div>`;
+ const cv=(v,c)=>c==='TWD'?n(v):c===f.cur?n(v)*n(f.rate):0;
  const bankT=Math.round(P_.rows.reduce((a,r)=>a+cv(r.fee,r.feeCur),0)),pctSum=P_.rows.reduce((a,r)=>a+n(r.pct),0);
  const fobT=Math.round(n(f.fob)*n(f.rate)),fee=n(f.duty)+n(f.freight)+n(f.broker)+n(f.trade)+bankT+(f.vatIn?n(f.vat):0),tot=fobT+fee,qty=d.lines.reduce((a,x)=>a+x.q,0);
- const empty=!n(f.duty)&&!n(f.freight)&&!bankT;
- return `<div class="card" style="margin-bottom:14px"><div style="display:flex;align-items:center;gap:10px"><h3 style="margin:0">💰 到岸費用 🔒</h3>${empty?'<span class="pill p-warn">費用待補登</span>':'<span class="pill p-ok">已登錄</span>'}<span style="flex:1"></span><span class="muted" style="font-size:12px">報關單、運費、銀行水單晚到也沒關係，審核後仍可補登；存檔即時重算成本</span></div>
- <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px 16px;margin-top:12px">
-  ${S('幣別','cur',['USD','JPY','TWD'])}${I('實際匯率','rate','例：32.07')}${I('外幣貨款（'+f.cur+'）','fob')}<div><label style="display:block;font-size:12px;color:var(--muted);margin-bottom:3px">台幣貨款</label><input disabled value="${fobT.toLocaleString()}" style="width:100%;border:1px solid var(--line);border-radius:6px;padding:6px 8px;text-align:right;background:#f5f6f8"></div>
-  ${I('關稅','duty')}${I('海運／空運費','freight')}${I('報關費','broker')}${I('推廣貿易服務費','trade')}
-  ${I('進口營業稅','vat')}<div><label style="display:block;font-size:12px;color:var(--muted);margin-bottom:3px">營業稅計入成本</label><label style="display:flex;align-items:center;gap:6px;font-size:13px;padding-top:6px;cursor:pointer"><input type="checkbox" ${f.vatIn?'checked':''} onchange="feeSet('vatIn',this.checked)"> ${f.vatIn?'計入':'不計入（進項可扣抵）'}</label></div>
-  ${S('費用攤提方式','alloc',['依金額比例','依件數'])}</div>
- ${(()=>{const curs=[...new Set(['TWD',f.cur])];const box='border:1px solid var(--line);border-radius:6px;padding:6px 8px;font-family:inherit;font-size:13px';
-  const cs=(v,on)=>`<select onchange="${on}" style="${box}">${curs.map(c=>`<option ${c===v?'selected':''}>${c}</option>`).join('')}</select>`;
-  const amtCurs=['USD','JPY','TWD'];
-  return `<div style="margin-top:14px;padding:12px;background:#fafbfd;border:1px solid var(--line);border-radius:8px"><div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><b style="font-size:14px">付款方式</b><span style="font-size:13px">總金額</span><input value="${P_.amt}" placeholder="${f.fob||'0'}" onchange="paySet('amt',this.value)" style="${box};width:130px;text-align:right"><select onchange="paySet('cur',this.value)" style="${box}">${amtCurs.map(c=>`<option ${c===P_.cur?'selected':''}>${c}</option>`).join('')}</select><span class="muted" style="font-size:12px">可分多筆付款（例：30% T/T 訂金＋70% L/C）</span></div>
-  <table style="margin-top:8px"><thead><tr><th style="width:90px">比例</th><th style="width:110px">付款方式</th><th style="text-align:right">付款金額</th><th>銀行手續費</th><th style="text-align:right">手續費（台幣）</th><th></th></tr></thead><tbody>${P_.rows.map((r,i)=>`<tr><td><input value="${r.pct}" onchange="payRow(${i},'pct',this.value)" style="${box};width:56px;text-align:right"> %</td><td><select onchange="payRow(${i},'type',this.value)" style="${box}">${['T/T','L/C','O/A'].map(t=>`<option ${t===r.type?'selected':''}>${t}</option>`).join('')}</select></td><td style="text-align:right">${(Math.round(n(P_.amt||f.fob)*n(r.pct))/100).toLocaleString()} ${P_.cur}</td><td><input value="${r.fee}" placeholder="0" onchange="payRow(${i},'fee',this.value)" style="${box};width:100px;text-align:right"> ${cs(r.feeCur,`payRow(${i},'feeCur',this.value)`)}</td><td style="text-align:right">${Math.round(cv(r.fee,r.feeCur)).toLocaleString()}</td><td>${P_.rows.length>1?`<a style="color:var(--bad);cursor:pointer" onclick="payDel(${i})">✕</a>`:''}</td></tr>`).join('')}</tbody>
-  <tfoot><tr style="font-weight:700"><td style="color:${pctSum===100?'inherit':'var(--bad)'}">${pctSum}%</td><td colspan="3">${pctSum===100?'':'<span style="color:var(--bad);font-size:12px">比例合計要等於 100%</span>'}</td><td style="text-align:right">${bankT.toLocaleString()}</td><td></td></tr></tfoot></table>
-  <button class="btn sm" style="margin-top:6px" onclick="payAdd()">＋ 增加一筆付款</button></div>`})()}
- <div style="display:flex;gap:22px;flex-wrap:wrap;margin-top:14px;padding-top:12px;border-top:1px solid var(--line);font-size:14px">
+ const empty=!n(f.duty)&&!n(f.freight)&&!bankT,curs=[...new Set(['TWD',f.cur])];
+ const cs=(v,on)=>`<select onchange="${on}" style="${box};padding:5px 4px">${curs.map(c=>`<option ${c===v?'selected':''}>${c}</option>`).join('')}</select>`;
+ const G2='display:grid;grid-template-columns:1fr 1fr;gap:10px 12px';
+ const left=`<div style="flex:1;min-width:380px;border:1px solid var(--line);border-radius:8px;padding:12px">
+  <h3 style="margin:0 0 10px">💳 付款方式</h3>
+  <div style="${G2}">${S('幣別','cur',['USD','JPY','TWD'])}${I('實際匯率','rate','例：32.07')}
+   <div style="grid-column:span 2">${LB('總金額')}<div style="display:flex;gap:6px"><input value="${P_.amt}" placeholder="${f.fob||'0'}" onchange="paySet('amt',this.value)" style="flex:1;${box};text-align:right"><select onchange="paySet('cur',this.value)" style="${box}">${['USD','JPY','TWD'].map(c=>`<option ${c===P_.cur?'selected':''}>${c}</option>`).join('')}</select></div></div></div>
+  <table style="margin-top:10px;font-size:13px"><thead><tr><th>比例</th><th>方式</th><th style="text-align:right">付款金額</th><th>銀行手續費</th><th style="text-align:right">台幣</th><th></th></tr></thead><tbody>${P_.rows.map((r,i)=>`<tr>
+   <td style="white-space:nowrap"><input value="${r.pct}" onchange="payRow(${i},'pct',this.value)" style="${box};width:46px;text-align:right;padding:5px 4px"> %</td>
+   <td><select onchange="payRow(${i},'type',this.value)" style="${box};padding:5px 4px">${['T/T','L/C','O/A'].map(t=>`<option ${t===r.type?'selected':''}>${t}</option>`).join('')}</select></td>
+   <td style="text-align:right;white-space:nowrap">${(Math.round(n(P_.amt||f.fob)*n(r.pct))/100).toLocaleString()} ${P_.cur}</td>
+   <td style="white-space:nowrap"><input value="${r.fee}" placeholder="0" onchange="payRow(${i},'fee',this.value)" style="${box};width:70px;text-align:right;padding:5px 4px"> ${cs(r.feeCur,`payRow(${i},'feeCur',this.value)`)}</td>
+   <td style="text-align:right">${Math.round(cv(r.fee,r.feeCur)).toLocaleString()}</td>
+   <td>${P_.rows.length>1?`<a style="color:var(--bad);cursor:pointer" onclick="payDel(${i})">✕</a>`:''}</td></tr>`).join('')}</tbody>
+   <tfoot><tr style="font-weight:700"><td style="color:${pctSum===100?'inherit':'var(--bad)'}">${pctSum}%</td><td colspan="3">${pctSum===100?'':'<span style="color:var(--bad);font-size:12px">比例合計要等於 100%</span>'}</td><td style="text-align:right">${bankT.toLocaleString()}</td><td></td></tr></tfoot></table>
+  <div style="display:flex;align-items:center;gap:10px;margin-top:6px"><button class="btn sm" onclick="payAdd()">＋ 增加一筆付款</button><span class="muted" style="font-size:12px">T/T 電匯、L/C 信用狀、O/A 記帳付款；外幣手續費用本單匯率換算</span></div></div>`;
+ const right=`<div style="flex:1;min-width:380px;border:1px solid var(--line);border-radius:8px;padding:12px">
+  <div style="display:flex;align-items:center;gap:8px;margin-bottom:10px"><h3 style="margin:0">💰 到岸費用</h3>${empty?'<span class="pill p-warn">費用待補登</span>':'<span class="pill p-ok">已登錄</span>'}</div>
+  <div style="${G2}">${I('外幣貨款（'+f.cur+'）','fob')}<div>${LB('台幣貨款')}<input disabled value="${fobT.toLocaleString()}" style="width:100%;${box};text-align:right;background:#f5f6f8"></div>
+   ${I('關稅','duty')}${I('海運／空運費','freight')}${I('報關費','broker')}${I('推廣貿易服務費','trade')}${I('進口營業稅','vat')}
+   <div>${LB('營業稅計入成本')}<label style="display:flex;align-items:center;gap:6px;font-size:13px;padding-top:6px;cursor:pointer"><input type="checkbox" ${f.vatIn?'checked':''} onchange="feeSet('vatIn',this.checked)"> ${f.vatIn?'計入':'不計入（進項可扣抵）'}</label></div>
+   ${S('費用攤提方式','alloc',['依金額比例','依件數'])}<div>${LB('銀行手續費（左邊付款方式合計）')}<input disabled value="${bankT.toLocaleString()}" style="width:100%;${box};text-align:right;background:#f5f6f8"></div></div>
+  <div class="muted" style="font-size:12px;margin-top:8px">報關單、運費、銀行水單晚到也沒關係，審核後仍可補登；存檔即時重算成本</div></div>`;
+ return `<div class="card" style="margin-bottom:14px"><div style="display:flex;align-items:center;gap:8px;margin-bottom:10px"><h3 style="margin:0">付款與到岸成本 🔒</h3><span class="muted" style="font-size:12px">只有系統管理員、會計看得到</span></div>
+ <div style="display:flex;gap:14px;flex-wrap:wrap;align-items:flex-start">${left}${right}</div>
+ <div style="display:flex;gap:22px;flex-wrap:wrap;margin-top:12px;padding-top:10px;border-top:1px solid var(--line);font-size:14px">
   <div>費用合計 <b>${fee.toLocaleString()}</b>${f.vatIn?'':' <span class="muted" style="font-size:12px">（不含營業稅）</span>'}</div>
   <div>到岸總成本 <b style="color:#8a6d00">${tot.toLocaleString()}</b></div>
   <div>費用率 <b>${fobT?(fee/fobT*100).toFixed(1)+'%':'—'}</b></div>
   <div>平均每件到岸成本 <b style="color:#8a6d00">${qty&&tot?Math.round(tot/qty).toLocaleString():'—'}</b></div></div>
- <div class="muted" style="font-size:12px;margin-top:8px">T/T＝電匯、L/C＝信用狀、O/A＝記帳付款（放帳）；外幣手續費用本單匯率換算台幣。費用${f.alloc==='依金額比例'?'依每列貨款金額比例':'依件數平均'}攤到每件，更新商品成本；已賣出部分自動產生成本調整（已關帳月份記到補登當月）</div></div>`}
+ <div class="muted" style="font-size:12px;margin-top:6px">費用${f.alloc==='依金額比例'?'依每列貨款金額比例':'依件數平均'}攤到每件，更新商品成本；已賣出部分自動產生成本調整（已關帳月份記到補登當月）</div></div>`}
 function drawDoc(){const d=DOC();if(!d||d.type!==invType){invDoc.innerHTML='';return}
  if(d.type==='盤點')return drawCount(d);if(d.type==='補貨')return drawRepl(d);
  const T=ITYPES[d.type],tr=d.type==='調撥',lock=d.st>0,adm=isAdmin(),sc=staffScope();
