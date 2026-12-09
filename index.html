@@ -1077,7 +1077,8 @@ function feeCard(d,adm){if(!adm)return `<div class="card" style="margin-bottom:1
  d.fee=d.fee||FEE0();const f=d.fee,n=v=>+String(v).replace(/,/g,'')||0;f.pay=f.pay||FEE0().pay;const P_=f.pay;
  const box='border:1px solid var(--line);border-radius:6px;padding:6px 8px;font-family:inherit;font-size:13px';
  const LB=t=>`<label style="display:block;font-size:12px;color:var(--muted);margin-bottom:3px">${t}</label>`;
- const I=(lab,k,ph)=>`<div>${LB(lab)}<input value="${f[k]}" placeholder="${ph||'0'}" onchange="feeSet('${k}',this.value)" style="width:100%;${box};text-align:right"></div>`;
+ const fm=v=>{if(v===''||v==null)return '';const s=String(v).replace(/,/g,'');if(s===''||isNaN(+s))return v;const [a,b]=s.split('.');return (+a).toLocaleString('en-US')+(b!=null?'.'+b:'')};
+  const I=(lab,k,ph)=>`<div>${LB(lab)}<input value="${k==='rate'?f[k]:fm(f[k])}" placeholder="${ph||'0'}" onchange="feeSet('${k}',this.value.replace(/,/g,''))" style="width:100%;${box};text-align:right"></div>`;
  const S=(lab,k,o)=>`<div>${LB(lab)}<select onchange="feeSet('${k}',this.value)" style="width:100%;${box}">${o.map(x=>`<option ${x===f[k]?'selected':''}>${x}</option>`).join('')}</select></div>`;
  const cv=(v,c)=>c==='TWD'?n(v):c===f.cur?n(v)*n(f.rate):0;
  const bankT=Math.round(P_.rows.reduce((a,r)=>a+cv(r.fee,r.feeCur),0)),pctSum=P_.rows.reduce((a,r)=>a+n(r.pct),0);
@@ -1088,12 +1089,12 @@ function feeCard(d,adm){if(!adm)return `<div class="card" style="margin-bottom:1
  const left=`<div style="flex:1;min-width:380px;border:1px solid var(--line);border-radius:8px;padding:12px">
   <h3 style="margin:0 0 10px">💳 付款方式</h3>
   <div style="${G2}">${S('幣別','cur',['USD','JPY','TWD'])}${I('實際匯率','rate','例：32.07')}
-   <div style="grid-column:span 2">${LB('總金額')}<div style="display:flex;gap:6px"><input value="${P_.amt}" placeholder="${f.fob||'0'}" onchange="paySet('amt',this.value)" style="flex:1;${box};text-align:right"><select onchange="paySet('cur',this.value)" style="${box}">${['USD','JPY','TWD'].map(c=>`<option ${c===P_.cur?'selected':''}>${c}</option>`).join('')}</select></div></div></div>
+   <div style="grid-column:span 2">${LB('總金額')}<div style="display:flex;gap:6px"><input value="${fm(P_.amt)}" placeholder="${fm(f.fob)||'0'}" onchange="paySet('amt',this.value.replace(/,/g,''))" style="flex:1;${box};text-align:right"><select onchange="paySet('cur',this.value)" style="${box}">${['USD','JPY','TWD'].map(c=>`<option ${c===P_.cur?'selected':''}>${c}</option>`).join('')}</select></div></div></div>
   <table style="margin-top:10px;font-size:13px"><thead><tr><th>比例</th><th>方式</th><th style="text-align:right">付款金額（${P_.cur||f.cur}）</th><th>銀行手續費</th><th style="text-align:right">台幣（TWD）</th><th></th></tr></thead><tbody>${P_.rows.map((r,i)=>`<tr>
    <td style="white-space:nowrap"><input value="${r.pct}" onchange="payRow(${i},'pct',this.value)" style="${box};width:46px;text-align:right;padding:5px 4px"> %</td>
    <td><select onchange="payRow(${i},'type',this.value)" style="${box};padding:5px 4px">${['T/T','L/C','O/A'].map(t=>`<option ${t===r.type?'selected':''}>${t}</option>`).join('')}</select></td>
    <td style="text-align:right;white-space:nowrap">${(Math.round(n(P_.amt||f.fob)*n(r.pct))/100).toLocaleString()} ${P_.cur}</td>
-   <td style="white-space:nowrap"><input value="${r.fee}" placeholder="0" onchange="payRow(${i},'fee',this.value)" style="${box};width:70px;text-align:right;padding:5px 4px"> ${cs(r.feeCur,`payRow(${i},'feeCur',this.value)`)}</td>
+   <td style="white-space:nowrap"><input value="${fm(r.fee)}" placeholder="0" onchange="payRow(${i},'fee',this.value.replace(/,/g,''))" style="${box};width:70px;text-align:right;padding:5px 4px"> ${cs(r.feeCur,`payRow(${i},'feeCur',this.value)`)}</td>
    <td style="text-align:right">${Math.round(cv(r.fee,r.feeCur)).toLocaleString()}</td>
    <td>${P_.rows.length>1?`<a style="color:var(--bad);cursor:pointer" onclick="payDel(${i})">✕</a>`:''}</td></tr>`).join('')}</tbody>
    <tfoot><tr style="font-weight:700"><td style="color:${pctSum===100?'inherit':'var(--bad)'}">${pctSum}%</td><td colspan="3">${pctSum===100?'':'<span style="color:var(--bad);font-size:12px">比例合計要等於 100%</span>'}</td><td style="text-align:right">${bankT.toLocaleString()}</td><td></td></tr></tfoot></table>
