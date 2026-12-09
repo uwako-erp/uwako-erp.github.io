@@ -178,7 +178,7 @@ nav a .cnt{display:inline-block;min-width:18px;padding:0 5px;margin-left:6px;bor
   table.grid th{position:static}
 }
 </style>
-<style>table.master select{min-width:96px}</style></head>
+<style>input.auto{background:#e8f6ec;transition:background .3s}</style><style>table.master select{min-width:96px}</style></head>
 <body>
 <header class="top">
   <span class="logo">宇河子會計帳</span><span class="co" id="co"></span>
@@ -1661,7 +1661,7 @@ function prView(p){
       ${a('會計科目', esc(accLabel(p.acc)))}${a('部門', esc(deptName(p.dept)))}
       ${a('金額（含稅）', `<b style="font-size:16px;color:var(--ink)">${fmt(p.amount)}</b><span class="small muted">新台幣 ${cnAmount(p.amount)}</span>`)}
       ${a('稅額', p.tax ? fmt(p.tax) : '')}${a('付款方式', esc(p.method))}${a('預計付款日', p.dueDate)}
-      ${a('受款帳戶', esc(p.payeeBank))}${a('備註', esc(p.note))}
+      ${a('受款帳戶', p.payeeBank ? `<b>${esc(p.payeeBank)}</b>` : pBankText(p.partner) ? `<b>${esc(pBankText(p.partner))}</b><br><span class="small muted">（取自客戶／廠商資料）</span>` : '')}${a('備註', esc(p.note))}
       ${a('發票', p.invNo || p.invFmt ? `${esc(p.invNo||'（無號碼）')}${p.invDate?'　'+p.invDate:''}${p.sellerTaxId?'<br>統編 '+esc(p.sellerTaxId):''}<br><span class="small muted">${esc(p.invFmt ? p.invFmt+' '+(INV_FMT_IN[p.invFmt]||'') : '')}</span>` : '<span class="muted">收據／無發票</span>')}
       ${a('申請', `${esc(p.reqName)}　${p.reqDate}`)}
       ${a('核准', p.status!=='已退回' && p.apBy ? `${esc(p.apBy)}　${esc(p.apAt)}` : '')}
@@ -1673,6 +1673,8 @@ function prView(p){
   </div>`;
 }
 
+function pBankText(code){ const p = S.partMap && S.partMap[code]; if (!p || !(p.bank || p.bankAcc)) return '';
+  return [p.bank, p.branch, p.bankAcc ? '帳號 ' + p.bankAcc : '', p.holder ? '戶名 ' + p.holder : ''].filter(Boolean).join('　'); }
 function prForm(d){
   const payees = [...new Set(S.payreqs.map(p=>p.payee).concat(S.partners.map(p=>p.name)).filter(Boolean))];
   return `<div class="card"><h2>${d.no ? '修改支付憑單 '+d.no : '新增支付憑單'}</h2>
@@ -1688,7 +1690,7 @@ function prForm(d){
       <label>其中稅額（有發票才填）<span style="display:flex;gap:4px"><input data-f="tax" inputmode="decimal" value="${d.tax ? fmt(d.tax) : ''}" style="text-align:right;flex:1"><button class="btn sm" type="button" id="pr-tax5" title="依 5% 營業稅自動計算">5%</button></span></label>
       <label>付款方式<select data-f="method">${PAY_METHODS.map(m=>`<option ${m===d.method?'selected':''}>${m}</option>`).join('')}</select></label>
       <label>預計付款日<input type="date" data-f="dueDate" value="${d.dueDate||''}"></label>
-      <label class="wide">受款帳戶（銀行／分行／帳號／戶名）<input data-f="payeeBank" value="${esc(d.payeeBank)}"></label>
+      <label class="wide">受款帳戶（銀行／分行／帳號／戶名；選了往來對象會自動帶入，可再改）<input data-f="payeeBank" value="${esc(d.payeeBank)}"></label>
       <label class="wide">備註<input data-f="note" value="${esc(d.note)}"></label>
       <label>憑證種類<select data-f="invFmt"><option value="">收據／無發票</option>${['21','22','25'].map(k=>`<option value="${k}" ${d.invFmt===k?'selected':''}>${k} ${INV_FMT_IN[k]}</option>`).join('')}</select></label>
       <label>發票號碼<input data-f="invNo" value="${esc(d.invNo||'')}" placeholder="例如 AB12345678" style="text-transform:uppercase"></label>
@@ -1717,6 +1719,10 @@ function bindPRForm(){
     if (f === 'sellerTaxId'){ v = v.trim(); el.classList.toggle('bad', !!v && !/^\d{8}$/.test(v)); }
     d[f] = v;
     if (f === 'payee' && !d.partner){ const hit = S.partners.find(p=>p.name===v.trim()); if (hit){ d.partner = hit.code; main.querySelector('[data-f="partner"]').value = partnerLabel(hit.code); } }
+    if ((f === 'partner' || f === 'payee') && d.partner){ const t = pBankText(d.partner), p = S.partMap[d.partner], bk = main.querySelector('[data-f="payeeBank"]');
+      if (t && (!d.payeeBank || d.payeeBank === d._autoBank)){ d.payeeBank = t; d._autoBank = t; bk.value = t; bk.classList.add('auto'); setTimeout(()=>bk.classList.remove('auto'), 1500); }
+      if (!d.payee && p){ d.payee = p.name; main.querySelector('[data-f="payee"]').value = p.name; }
+      if (!d.sellerTaxId && p && p.taxId){ d.sellerTaxId = String(p.taxId); main.querySelector('[data-f="sellerTaxId"]').value = d.sellerTaxId; } }
     upd();
   }));
   $('#pr-tax5').addEventListener('click', () => { d.tax = Math.round(d.amount / 1.05 * 0.05); main.querySelector('[data-f="tax"]').value = d.tax ? fmt(d.tax) : ''; upd(); });
