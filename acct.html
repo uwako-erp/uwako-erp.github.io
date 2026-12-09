@@ -178,7 +178,7 @@ nav a .cnt{display:inline-block;min-width:18px;padding:0 5px;margin-left:6px;bor
   table.grid th{position:static}
 }
 </style>
-<style>input.auto{background:#e8f6ec;transition:background .3s}</style><style>table.master select{min-width:96px}#pr-items select{min-width:70px}#pr-items td:nth-child(8) select{min-width:58px}.tablewrap{max-height:calc(100vh - 190px)}.tablewrap table.grid th{top:0;z-index:3;box-shadow:0 1px 0 var(--line)}@media print{.tablewrap{max-height:none;overflow:visible}}</style></head>
+<style>input.auto{background:#e8f6ec;transition:background .3s}</style><style>table.master select{min-width:96px}#pr-items select{min-width:70px}#pr-items td:nth-child(9) select{min-width:58px}.tablewrap{max-height:calc(100vh - 190px)}.tablewrap table.grid th{top:0;z-index:3;box-shadow:0 1px 0 var(--line)}@media print{.tablewrap{max-height:none;overflow:visible}}</style></head>
 <body>
 <header class="top">
   <span class="logo">宇河子會計帳</span><span class="co" id="co"></span>
@@ -463,8 +463,9 @@ const SBAPI = (() => {
       const net = r2(x.net), tx = k === '收據' ? 0 : r2(x.tax); if (!(net > 0)) E(L + '未稅金額要大於 0'); if (tx < 0) E(L + '稅金不正確');
       const no = String(x.invNo || '').trim().toUpperCase(); if (no && !/^[A-Z]{2}\d{8}$/.test(no)) E(L + '發票號碼格式應為 2 個英文字母＋8 碼數字');
       if (x.invDate && !isDate(x.invDate)) E(L + '發票日期格式錯誤'); const sid = String(x.sellerTaxId || '').trim(); if (sid && !/^\d{8}$/.test(sid)) E(L + '賣方統編應為 8 碼數字');
-      const fm = k === '收據' ? '' : (INV_IN[x.invFmt] ? String(x.invFmt) : '25');
-      return { kind: k, name: String(x.name || '').trim(), acc: ac.code, invNo: k === '收據' ? '' : no, invDate: String(x.invDate || ''), invFmt: fm, sellerTaxId: k === '收據' ? '' : sid, net, tax: tx }; });
+      const fm = k === '收據' ? '' : (INV_IN[x.invFmt] ? String(x.invFmt) : '25'), dp = String(x.dept || '');
+      if (dp && !deps.some(y => y.code === dp)) E(L + '找不到部門 ' + dp);
+      return { kind: k, name: String(x.name || '').trim(), acc: ac.code, dept: dp, invNo: k === '收據' ? '' : no, invDate: String(x.invDate || ''), invFmt: fm, sellerTaxId: k === '收據' ? '' : sid, net, tax: tx }; });
     if (items.length) { p = { ...p, acc: items[0].acc, amount: items.reduce((a, x) => a + x.net + x.tax, 0), tax: items.reduce((a, x) => a + x.tax, 0), invNo: '', invDate: '', invFmt: '', sellerTaxId: '' }; }
     const a = accs.find(x => x.code === String(p.acc || '').trim());
     const payee = String(p.payee || '').trim(), purpose = String(p.purpose || '').trim(), amount = r2(p.amount), tax = r2(p.tax);
@@ -537,7 +538,7 @@ const SBAPI = (() => {
     const st = await settings_(), taxAcc = st['進項稅額科目'] || '1268';
     const amount = r2(o.amount), tax = r2(o.tax);
     const IT = o.items || [];
-    const lines = IT.length ? IT.map(x => ({ acc: x.acc, dr: r2(x.net), cr: 0, dept: o.dept, partner: o.partner, lmemo: [x.name, x.invNo].filter(Boolean).join(' ') || o.payee }))
+    const lines = IT.length ? IT.map(x => ({ acc: x.acc, dr: r2(x.net), cr: 0, dept: x.dept || o.dept, partner: o.partner, lmemo: [x.name, x.invNo].filter(Boolean).join(' ') || o.payee }))
       : [{ acc: o.acc, dr: r2(amount - tax), cr: 0, dept: o.dept, partner: o.partner, lmemo: o.payee }];
     if (tax > 0) lines.push({ acc: taxAcc, dr: tax, cr: 0, lmemo: o.payee });
     lines.push({ acc: s(bank.acc), dr: 0, cr: amount, lmemo: o.payee });
@@ -1671,7 +1672,7 @@ function prView(p){
     ${p.status==='已退回' ? `<div class="note">退回原因：${esc(p.rejectReason)}（${esc(p.apBy)}　${esc(p.apAt)}）${prCanEdit(p)?'　按「修改」補正後會重新送出。':''}</div>` : ''}
     <div class="kv">
       ${a('受款人', esc(p.payee))}${a('往來對象', esc(partnerLabel(p.partner)))}${a('用途說明', esc(p.purpose))}
-      ${p.items && p.items.length ? '' : a('會計科目', esc(accLabel(p.acc)))}${a('部門', esc(deptName(p.dept)))}
+      ${p.items && p.items.length ? '' : a('會計科目', esc(accLabel(p.acc)))+a('部門', esc(deptName(p.dept)))}
       ${a('金額（含稅）', `<b style="font-size:16px;color:var(--ink)">${fmt(p.amount)}</b><span class="small muted">新台幣 ${cnAmount(p.amount)}</span>`)}
       ${a('稅額', p.tax ? fmt(p.tax) : '')}${a('付款方式', esc(p.method))}${a('預計付款日', p.dueDate)}
       ${a('受款帳戶', p.payeeBank ? `<b>${esc(p.payeeBank)}</b>` : pBankText(p.partner) ? `<b>${esc(pBankText(p.partner))}</b><br><span class="small muted">（取自客戶／廠商資料）</span>` : '')}${a('備註', esc(p.note))}
@@ -1689,7 +1690,7 @@ function prView(p){
 function pBankText(code){ const p = S.partMap && S.partMap[code]; if (!p || !(p.bank || p.bankAcc)) return '';
   return [p.bank, p.branch, p.bankAcc ? '帳號 ' + p.bankAcc : '', p.holder ? '戶名 ' + p.holder : ''].filter(Boolean).join('　'); }
 function prItemsSum(d){ const it = d.items || []; d.tax = Math.round(it.reduce((a,x)=>a+(+x.tax||0),0)*100)/100; d.amount = Math.round(it.reduce((a,x)=>a+(+x.net||0)+(+x.tax||0),0)*100)/100;
-  const net = d.amount - d.tax, el = $('#pr-it-sum'); if (el) el.innerHTML = `<td colspan="8" style="text-align:right">合計（${it.length} 張）</td><td class="num">${fmt(net)}</td><td class="num">${fmt(d.tax)}</td><td class="num"><b>${fmt(d.amount)}</b></td><td></td>`;
+  const net = d.amount - d.tax, el = $('#pr-it-sum'); if (el) el.innerHTML = `<td colspan="9" style="text-align:right">合計（${it.length} 張）</td><td class="num">${fmt(net)}</td><td class="num">${fmt(d.tax)}</td><td class="num"><b>${fmt(d.amount)}</b></td><td></td>`;
   it.forEach((x,i)=>{ const c = $('#pr-it-t'+i); if (c) c.textContent = fmt((+x.net||0)+(+x.tax||0)); });
   const cn = $('#pr-cn'); if (cn) cn.innerHTML = d.amount ? `大寫：新台幣 <b>${cnAmount(d.amount)}</b>　｜　未稅 ${fmt(net)}　稅額 ${fmt(d.tax)}` : ''; }
 function prItemsOn(){ const d = S.prDraft; const net = Math.max(0, (d.amount||0) - (d.tax||0));
@@ -1697,7 +1698,7 @@ function prItemsOn(){ const d = S.prDraft; const net = Math.max(0, (d.amount||0)
   pagePay(); }
 function prItemsOff(){ const d = S.prDraft, it = d.items || []; if (it.length > 1 && !confirm('改回單一科目會只保留第一列的科目，金額改成合計，確定？')) return;
   const x = it[0] || {}; prItemsSum(d); Object.assign(d, {acc: x.acc || '', invNo: it.length === 1 ? x.invNo || '' : '', invDate: it.length === 1 ? x.invDate || '' : '', invFmt: it.length === 1 && x.kind === '發票' ? x.invFmt || '25' : '', sellerTaxId: it.length === 1 ? x.sellerTaxId || '' : ''}); d.items = []; pagePay(); }
-function prItemAdd(){ const d = S.prDraft, l = d.items[d.items.length-1] || {}; d.items.push({kind:'發票', name:'', acc: l.acc || '', invNo:'', invDate: l.invDate || '', invFmt: '25', sellerTaxId:'', net:0, tax:0}); pagePay(); }
+function prItemAdd(){ const d = S.prDraft, l = d.items[d.items.length-1] || {}; d.items.push({kind:'發票', name:'', acc: l.acc || '', dept: l.dept || '', invNo:'', invDate: l.invDate || '', invFmt: '25', sellerTaxId:'', net:0, tax:0}); pagePay(); }
 function prItemDel(i){ S.prDraft.items.splice(i,1); if (!S.prDraft.items.length) return prItemsOff(); pagePay(); }
 function prItemSet(i, k, el){ const d = S.prDraft, x = d.items[i]; let v = el.value;
   if (k === 'acc'){ v = codeOf(v); if (!S.accMap[v]) { const hit = S.acc.find(a=>a.name===el.value.trim()); v = hit ? hit.code : v; } el.classList.toggle('bad', !!el.value && !S.accMap[v]); }
@@ -1716,6 +1717,7 @@ function prItemsHtml(d){
       <td><select onchange="prItemSet(${i},'kind',this)">${['發票','收據'].map(k=>`<option ${k===x.kind?'selected':''}>${k}</option>`).join('')}</select></td>
       <td>${I(i,'name',x.name,'style="min-width:150px" placeholder="例如 道具用強力膠"')}</td>
       <td>${I(i,'acc',accLabel(x.acc),'list="dl-acc" style="min-width:150px" placeholder="例如 6131 裝潢費"')}</td>
+      <td><select onchange="prItemSet(${i},'dept',this)" style="min-width:110px">${deptOptions(x.dept||'','（同表頭）')}</select></td>
       <td>${I(i,'invNo',x.invNo,`${dis} style="width:118px;text-transform:uppercase" placeholder="${inv?'AB12345678':''}"`)}</td>
       <td><input type="date" value="${x.invDate||''}" onchange="prItemSet(${i},'invDate',this)" style="width:132px"></td>
       <td>${I(i,'sellerTaxId',x.sellerTaxId,`${dis} style="width:92px" inputmode="numeric" maxlength="8"`)}</td>
@@ -1726,14 +1728,14 @@ function prItemsHtml(d){
       <td><button class="btn sm" type="button" title="刪除這列" onclick="prItemDel(${i})">✕</button></td></tr>`; }).join('');
   setTimeout(() => prItemsSum(d));
   return `<div style="margin-top:12px"><div style="display:flex;align-items:center;gap:8px;margin-bottom:6px"><b>📑 費用明細</b><span class="muted small">一列一張發票或收據；未稅金額填了會自動算 5% 稅金，可再改</span><span style="flex:1"></span><button class="btn sm" type="button" onclick="prItemsOff()">改回單一科目</button></div>
-    <div class="tablewrap"><table class="grid entry" id="pr-items"><thead><tr><th>#</th><th>單據</th><th>品名／說明</th><th>會計科目 *</th><th>發票號碼</th><th>發票日期</th><th>賣方統編</th><th title="21 三聯式、22 二聯式／收銀機、25 電子發票／三聯收銀機">格式</th><th class="num">未稅金額 *</th><th class="num">稅金</th><th class="num">金額（含稅）</th><th></th></tr></thead>
+    <div class="tablewrap"><table class="grid entry" id="pr-items"><thead><tr><th>#</th><th>單據</th><th>品名／說明</th><th>會計科目 *</th><th>部門</th><th>發票號碼</th><th>發票日期</th><th>賣方統編</th><th title="21 三聯式、22 二聯式／收銀機、25 電子發票／三聯收銀機">格式</th><th class="num">未稅金額 *</th><th class="num">稅金</th><th class="num">金額（含稅）</th><th></th></tr></thead>
     <tbody>${rows}</tbody><tfoot><tr id="pr-it-sum" style="font-weight:600"></tr></tfoot></table></div>
     <div class="btnrow" style="justify-content:flex-start"><button class="btn sm" type="button" onclick="prItemAdd()">＋ 新增一列</button><span class="muted small">付款時每列各記到自己的科目；每張發票各自登記進項（科目 14xx、15xx 記為固定資產）</span></div></div>`;
 }
 function prItemsView(p, print){ const it = p.items || [];
-  return `<table class="${print?'':'grid'}" style="width:100%;font-size:${print?'11px':'13px'}"><thead><tr><th>單據</th><th>品名／說明</th><th>會計科目</th><th>發票號碼</th><th>發票日期</th><th style="text-align:right">未稅</th><th style="text-align:right">稅金</th><th style="text-align:right">含稅</th></tr></thead><tbody>
-    ${it.map(x=>`<tr><td>${esc(x.kind)}</td><td>${esc(x.name)}</td><td>${esc(accLabel(x.acc))}</td><td>${esc(x.invNo||'—')}</td><td>${x.invDate||''}</td><td style="text-align:right">${fmt(x.net)}</td><td style="text-align:right">${x.tax?fmt(x.tax):''}</td><td style="text-align:right">${fmt((+x.net||0)+(+x.tax||0))}</td></tr>`).join('')}
-    <tr style="font-weight:600"><td colspan="5" style="text-align:right">合計 ${it.length} 張</td><td style="text-align:right">${fmt(p.amount-p.tax)}</td><td style="text-align:right">${fmt(p.tax)}</td><td style="text-align:right">${fmt(p.amount)}</td></tr></tbody></table>`; }
+  return `<table class="${print?'':'grid'}" style="width:100%;font-size:${print?'11px':'13px'}"><thead><tr><th>單據</th><th>品名／說明</th><th>會計科目</th><th>部門</th><th>發票號碼</th><th>發票日期</th><th style="text-align:right">未稅</th><th style="text-align:right">稅金</th><th style="text-align:right">含稅</th></tr></thead><tbody>
+    ${it.map(x=>`<tr><td>${esc(x.kind)}</td><td>${esc(x.name)}</td><td>${esc(accLabel(x.acc))}</td><td>${esc(deptName(x.dept||p.dept)||'—')}</td><td>${esc(x.invNo||'—')}</td><td>${x.invDate||''}</td><td style="text-align:right">${fmt(x.net)}</td><td style="text-align:right">${x.tax?fmt(x.tax):''}</td><td style="text-align:right">${fmt((+x.net||0)+(+x.tax||0))}</td></tr>`).join('')}
+    <tr style="font-weight:600"><td colspan="6" style="text-align:right">合計 ${it.length} 張</td><td style="text-align:right">${fmt(p.amount-p.tax)}</td><td style="text-align:right">${fmt(p.tax)}</td><td style="text-align:right">${fmt(p.amount)}</td></tr></tbody></table>`; }
 function prForm(d){
   const payees = [...new Set(S.payreqs.map(p=>p.payee).concat(S.partners.map(p=>p.name)).filter(Boolean))];
   return `<div class="card"><h2>${d.no ? '修改支付憑單 '+d.no : '新增支付憑單'}</h2>
