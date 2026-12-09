@@ -2176,11 +2176,12 @@ async function sbLogin(){lgErr.textContent='';lgBtn.disabled=true;lgBtn.textCont
  lgBtn.disabled=false;lgBtn.textContent='登入';if(error){lgErr.textContent='登入失敗：帳號或密碼錯誤';return}boot()}
 async function sbLogout(){await sb.auth.signOut();location.reload()}
 async function boot(){
- const {data:{session}}=await sb.auth.getSession();if(!session){login.style.display='flex';return}
+ if(window.__booting||window.__booted)return;window.__booting=1;
+ const {data:{session}}=await sb.auth.getSession();if(!session){window.__booting=0;login.style.display='flex';return}
  lgErr.textContent='讀取資料中…';
  try{
   const {data:me,error:e1}=await sb.from('profiles').select('*').eq('id',session.user.id).maybeSingle();if(e1)throw e1;
-  if(!me||!me.active){login.style.display='flex';lgErr.textContent='這個帳號還沒開通 ERP 權限，請找系統管理員';await sb.auth.signOut();return}
+  if(!me||!me.active){window.__booting=0;login.style.display='flex';lgErr.textContent='這個帳號還沒開通 ERP 權限，請找系統管理員';await sb.auth.signOut();return}
   ME=me;
   if(me.role==='支付申請'){location.replace('acct.html');return} // 支付申請只用會計帳的支付憑單
   const [stores,prods,skus]=await Promise.all([fetchAll('stores','*','code'),fetchAll('products','*','code'),fetchAll('skus','*','barcode')]);
@@ -2204,13 +2205,13 @@ async function boot(){
   {const pb=Object.fromEntries(prods.map(p=>[p.code,p])),lb={};invl.forEach(l=>(lb[l.doc_no]=lb[l.doc_no]||[]).push(l));
    window.__INV=invd.sort((a,b)=>b.date.localeCompare(a.date)||b.no.localeCompare(a.no)).map(o=>invMapDoc(o,lb[o.no]||[],pb,cm));
    STOCK={};stk0.forEach(x=>{(STOCK[x.store_code]=STOCK[x.store_code]||{})[x.barcode]=x.qty})}
-  document.querySelectorAll('script.appjs').forEach(s=>{const n=document.createElement('script');n.textContent=s.textContent;document.body.appendChild(n)});
+  if(!window.__appjs)document.querySelectorAll('script.appjs').forEach(s=>{window.__appjs=1;const n=document.createElement('script');n.textContent=s.textContent;document.body.appendChild(n)});
   meName.textContent=me.name;meRole.textContent=me.role;
   applyUserOverrides();applyHomeOverrides();applyPoOverrides();applyInvOverrides();
   const REAL=['home','products','detail','stores','store','users','acct'];let curPg='home';const tag=()=>{demoTag.style.display=REAL.includes(curPg)||(curPg==='inv'&&invMode!=='count')?'none':''};
   const _go=go;go=function(p){_go(p);curPg=p;tag();if(p==='acct'&&!acctFrame.src)acctFrame.src='acct.html'};const _di=drawInv;drawInv=function(){_di();tag()};
-  login.style.display='none';
- }catch(e){console.error(e);login.style.display='flex';lgErr.textContent='讀取資料失敗：'+(e.message||e)}
+  login.style.display='none';window.__booted=1;window.__booting=0;
+ }catch(e){window.__booting=0;console.error(e);login.style.display='flex';lgErr.textContent='讀取資料失敗：'+(e.message||e)}
 }
 boot();
 </script>
