@@ -889,7 +889,7 @@ function drawPrev(){const d=DOC();if(invView!=='list'||!d||d.type!==invType){inv
  if(tr)info+=I('調出',SN(d.from))+I('調入',SN(d.to))+I('原因',d.reason)+I('物流',d.ship)+I('物流單號',d.tn)+I('預計到貨',d.eta)+(d.reason==='客訂'?I('客人',(d.cn||'')+' '+(d.ct||''))+I('POS 預購單號',d.co):'');
  else if(rp)info+=I('申請門市',SN(d.to))+I('配貨倉',SN(d.from))+I('轉出調撥單',d.at);
  else if(ct)info+=I('店倉',SN(d.wh))+I('盤點方式',d.mode)+I('範圍',d.scope)+I('基準時間',d.snap);
- else if(['採購','收貨'].includes(T))info+=I('廠商',d.vendor)+I('入庫倉',SN(d.wh))+I('原因',d.reason)+(T==='採購'?I('批次',d.ref)+I('幣別／匯率',(d.cur||'')+' '+(d.rate||'')):'');
+ else if(['採購','收貨'].includes(T))info+=I('廠商',d.vendor)+I('入庫倉',SN(d.wh))+I('原因',d.reason)+(T==='採購'?I('批次',d.ref)+I('幣別／匯率',(d.cur||'')+' '+(d.rate||'')):'')+(T==='收貨'?I('收貨日期',d.rdate||'')+I('付款日期',d.pdate||''):'');
  else info+=I(T==='入庫'?'入庫倉':'出庫倉',SN(d.wh))+I('原因',d.reason);
  info+=I('備註',d.memo);
  const L=[...d.lines].sort((a,b)=>(a.code+a.color).localeCompare(b.code+b.color)||szSort(a.size,b.size));
@@ -924,7 +924,7 @@ function printDoc(){const d=DOC();if(!d)return;
  let info=I('開單日期',d.date)+I('狀態',ITYPES[T].st[d.st]);
  if(T==='調撥')info+=I('調出',SN(d.from))+I('調入',SN(d.to))+I('原因',d.reason)+I('物流',d.ship)+I('物流單號',d.tn)+I('預計到貨',d.eta)+(d.reason==='客訂'?I('客人',(d.cn||'')+' '+(d.ct||''))+I('POS 預購單號',d.co):'');
  else if(rp)info+=I('申請門市',SN(d.to))+I('配貨倉',SN(d.from))+(d.at?I('轉出調撥單',d.at):'');
- else if(['採購','收貨'].includes(T))info+=I('廠商',d.vendor)+I('入庫倉',SN(d.wh))+I('原因',d.reason)+(T==='採購'?I('批次',d.ref)+I('幣別／匯率',(d.cur||'')+' '+(d.rate||'')):'');
+ else if(['採購','收貨'].includes(T))info+=I('廠商',d.vendor)+I('入庫倉',SN(d.wh))+I('原因',d.reason)+(T==='採購'?I('批次',d.ref)+I('幣別／匯率',(d.cur||'')+' '+(d.rate||'')):'')+(T==='收貨'?I('收貨日期',d.rdate||'')+I('付款日期',d.pdate||''):'');
  else info+=I(T==='入庫'?'入庫倉':'出庫倉',SN(d.wh))+I('原因',d.reason);
  const C=['#','貨號','品名','顏色','尺碼','吊牌價',...(rp?['申請數','配貨數']:['數量']),...(T==='調撥'?['收貨數']:[]),...(sc?['成本價','成本額']:[]),'條碼','✔'];
  const num=c=>['吊牌價','數量','申請數','配貨數','收貨數','成本價','成本額'].includes(c);
@@ -1114,7 +1114,7 @@ function drawDoc(){const d=DOC();if(!d||d.type!==invType){invDoc.innerHTML='';re
  let head='';
  if(tr)head=inp('開單日期',d.date,'',lock)+sel('調出店倉',fromOpts,d.from,"DOC().from=this.value;drawInv()",lock)+sel('調入店倉'+(adm?'':'（只列可調給的櫃）'),toOpts,d.to,"DOC().to=this.value;drawInv()",lock)+sel('調撥原因',T.rs,d.reason,"DOC().reason=this.value;drawInv()",lock)
   +sel('物流公司',['自送','全虹物流','祥億貨運','黑貓','新竹物流'],d.ship,"DOC().ship=this.value",d.st>1)+inp('物流單號',d.tn,"DOC().tn=this.value",d.st>1)+inp('預計到貨',d.eta,"DOC().eta=this.value",d.st>1)+inp('經辦人員',d.by||ME.name,'',true)+(d.reason==='客訂'?inp('客人姓名',d.cn,"DOC().cn=this.value",d.st>2)+inp('客人電話',d.ct,"DOC().ct=this.value",d.st>2)+inp('POS 預購／訂金單號',d.co,"DOC().co=this.value",d.st>2,2):'')+inp('備註',d.memo,"DOC().memo=this.value",lock,4);
- else head=inp('開單日期',d.date,'',lock)+sel(d.type==='出庫'?'出庫倉庫':'入庫倉庫',all,d.wh,"DOC().wh=this.value",lock)+(['採購','收貨'].includes(d.type)?sel('供應商',['株式會社D.O.N'],d.vendor,"DOC().vendor=this.value",lock):'')+sel(d.type+'原因（必填，會帶到會計傳票）',T.rs,d.reason,"DOC().reason=this.value",lock)+inp('經辦人員',d.by||ME.name,'',true)+(d.type==='採購'?sel('幣別',['USD','JPY','TWD'],d.cur||'USD',"DOC().cur=this.value;drawInv()",lock)+inp('預估匯率',d.rate??'',"DOC().rate=this.value;drawInv()",lock)+inp('自定義編碼（批次）',d.ref||'',"DOC().ref=this.value",lock):'')+inp('備註',d.memo,"DOC().memo=this.value",lock,d.type==='採購'?4:d.type==='收貨'?3:4);
+ else head=inp('開單日期',d.date,'',lock)+sel(d.type==='出庫'?'出庫倉庫':'入庫倉庫',all,d.wh,"DOC().wh=this.value",lock)+(['採購','收貨'].includes(d.type)?sel('供應商',['株式會社D.O.N'],d.vendor,"DOC().vendor=this.value",lock):'')+sel(d.type+'原因（必填，會帶到會計傳票）',T.rs,d.reason,"DOC().reason=this.value",lock)+inp('經辦人員',d.by||ME.name,'',true)+(d.type==='收貨'?inp('收貨日期 *',d.rdate||'',"DOC().rdate=this.value",lock)+inp('付款日期',d.pdate||'',"DOC().pdate=this.value;if(DOC().st>0)saveDraft()",false):'')+(d.type==='採購'?sel('幣別',['USD','JPY','TWD'],d.cur||'USD',"DOC().cur=this.value;drawInv()",lock)+inp('預估匯率',d.rate??'',"DOC().rate=this.value;drawInv()",lock)+inp('自定義編碼（批次）',d.ref||'',"DOC().ref=this.value",lock):'')+inp('備註',d.memo,"DOC().memo=this.value",lock,d.type==='採購'?4:4);
  const recv=tr&&d.st>=1,fx=['採購','收貨'].includes(d.type),fcur=d.type==='採購'?(d.cur||'USD'):((d.fee||{}).cur||'USD');
  const cost=x=>x.cost??Math.round(x.price*.48);
  const rows=d.lines.map((x,i)=>{const diff=recv&&x.r!==null&&x.r!==x.q;return `<tr style="${diff?'background:#fff1f0':''}"><td class="muted">${i+1}</td><td class="mono">${x.bc}</td><td class="mono">${x.code}</td><td>${x.name}</td><td>${x.color}</td><td>${x.size}</td><td style="text-align:right">${x.price.toLocaleString()}</td><td style="text-align:right">${!lock?`<input type="number" min="0" value="${x.q}" onchange="DOC().lines[${i}].q=+this.value;drawInv()" style="width:56px;text-align:right;border:1px solid var(--line);border-radius:5px;padding:2px 4px">`:`<b>${x.q}</b>`}</td>${fx?`<td style="text-align:right">${!lock?`<input type="number" min="0" step="0.01" value="${fpOf(x)}" onchange="DOC().lines[${i}].fp=+this.value;drawInv()" style="width:76px;text-align:right;border:1px solid var(--line);border-radius:5px;padding:2px 4px">`:fpOf(x).toFixed(2)}</td><td style="text-align:right">${(fpOf(x)*x.q).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2})}</td>`:''}${recv?`<td style="text-align:right"><b>${x.r??'—'}</b></td><td style="text-align:right;color:var(--bad);font-weight:600">${diff?(x.r-x.q>0?'+':'')+(x.r-x.q):''}</td>`:''}${adm?`<td style="text-align:right;color:#8a6d00">${cost(x).toLocaleString()}</td><td style="text-align:right;color:#8a6d00">${(cost(x)*x.q).toLocaleString()}</td>`:''}<td>${!lock?`<a style="color:var(--bad);cursor:pointer" onclick="DOC().lines.splice(${i},1);drawInv()">✕</a>`:''}</td></tr>`}).join('')||`<tr><td colspan="14" class="muted" style="text-align:center;padding:20px">${d.type==='收貨'?'還沒有商品：先按上方「📥 匯入單據」從採購單帶入；沒有採購單的才用掃條碼或「匯入 TXT」':'還沒有商品：在下方掃條碼，或按「匯入 TXT」'}</td></tr>`;
@@ -1912,7 +1912,7 @@ let STOCK={},PQ={f:'',t:'',k:'',all:false};
 const stk=(s,b)=>(STOCK[s]||{})[b]||0;
 async function refreshStock(){try{const r=await fetchAll('stock','store_code,barcode,qty','barcode');STOCK={};r.forEach(x=>{(STOCK[x.store_code]=STOCK[x.store_code]||{})[x.barcode]=x.qty})}catch(e){console.error(e)}}
 function invMapDoc(o,ls,pb,cm){const ex=o.extra||{};
- return {no:o.no,type:o.type,date:o.date,wh:o.wh,from:o.from_wh,to:o.to_wh||'',vendor:o.vendor,reason:o.reason,st:o.st,memo:o.memo||'',by:o.by_name,po:o.po,fee:o.fee||null,ship:o.ship||'自送',tn:o.tn||'',eta:o.eta||'',at:ex.at||null,db:true,
+ return {no:o.no,type:o.type,date:o.date,wh:o.wh,from:o.from_wh,to:o.to_wh||'',vendor:o.vendor,reason:o.reason,st:o.st,memo:o.memo||'',by:o.by_name,po:o.po,fee:o.fee||null,ship:o.ship||'自送',tn:o.tn||'',eta:o.eta||'',rdate:o.recv_date||'',pdate:o.pay_date||'',at:ex.at||null,db:true,
   lines:ls.sort((a,b)=>a.line-b.line).map(l=>{const p=pb[l.code]||{},e=l.extra||{};return {id:l.id,bc:l.barcode||'（未建條碼）',code:l.code,name:p.name||l.code,color:l.color,size:l.size,price:+(p.price||0),q:l.qty,r:l.recv,fp:l.fp==null?undefined:+l.fp,cost:l.cost==null?(cm[l.code]??undefined):Math.round(+l.cost),pc:l.posted_cost==null?null:+l.posted_cost,a:e.a??null}})}}
 // 畫面前整理：補貨單帶入即時庫存；收貨單依費用重算到岸成本
 function invPrep(d){
@@ -1923,7 +1923,7 @@ const invRow=(d,x,i)=>({doc_no:d.no,line:i+1,barcode:x.bc&&x.bc!=='（未建條�
 let _invQ=Promise.resolve();
 function invSave(d,st){const p=_invQ.then(()=>invSave0(d,st));_invQ=p.catch(()=>{});return p}
 async function invSave0(d,st){invPrep(d);
- const head={no:d.no,type:d.type,date:d.date,wh:d.wh||null,from_wh:d.from||null,to_wh:d.to||null,vendor:d.vendor||null,reason:d.reason||null,st:st??d.st,memo:d.memo||null,by_name:d.by||ME.name,po:d.po||null,fee:d.fee||null,ship:d.ship||null,tn:d.tn||null,eta:d.eta||null,extra:d.at?{at:d.at}:null,updated_at:new Date().toISOString()};
+ const head={no:d.no,type:d.type,date:d.date,wh:d.wh||null,from_wh:d.from||null,to_wh:d.to||null,vendor:d.vendor||null,reason:d.reason||null,st:st??d.st,memo:d.memo||null,by_name:d.by||ME.name,po:d.po||null,fee:d.fee||null,ship:d.ship||null,tn:d.tn||null,eta:d.eta||null,recv_date:d.rdate||null,pay_date:d.pdate||null,extra:d.at?{at:d.at}:null,updated_at:new Date().toISOString()};
  let r=await sb.from('inv_docs').upsert(head);if(r.error)throw r.error;
  if(d.st===0){r=await sb.from('inv_lines').delete().eq('doc_no',d.no);if(r.error)throw r.error;
   if(d.lines.length){r=await sb.from('inv_lines').insert(d.lines.map((x,i)=>invRow(d,x,i))).select('id,line');if(r.error)throw r.error;(r.data||[]).forEach(z=>{const x=d.lines[z.line-1];if(x)x.id=z.id})}}
@@ -1963,7 +1963,7 @@ function applyInvOverrides(){
   const def=mine.includes(home)?home:(mine.includes('W01')?'W01':mine[0]||'W01');
   const d=invType==='補貨'?{type:'補貨',date:TODAY(),from:'W01',to:def,reason:T.rs[0],st:0,memo:'',lines:[]}
    :invType==='調撥'?{type:'調撥',date:TODAY(),from:def,to:'',reason:'補貨',st:0,ship:'自送',tn:'',eta:'',memo:'',lines:[]}
-   :{type:invType,date:TODAY(),wh:invType==='收貨'?'W01':def,vendor:invType==='收貨'?'株式會社D.O.N':null,reason:T.rs[0],st:0,memo:'',lines:[]};
+   :{type:invType,date:TODAY(),rdate:invType==='收貨'?TODAY():undefined,wh:invType==='收貨'?'W01':def,vendor:invType==='收貨'?'株式會社D.O.N':null,reason:T.rs[0],st:0,memo:'',lines:[]};
   d.by=ME.name;
   try{await invCreate(d)}catch(e){toast('建立失敗：'+dbMsg(e));return}
   DOCS.unshift(d);curDoc=d.no;winOpen=true;if(d.type==='收貨'){poPick=true;showImp=false}drawInv();logChange(d.no,'新增'+d.type+'單','草稿');toast('✔ 已建立 '+d.no+'（草稿）')};
@@ -1975,6 +1975,7 @@ function applyInvOverrides(){
   if(d.st===0&&d.lines.some(x=>!(x.q>0))){alert0('有商品數量是 0，請刪掉或改數量');return}
   if(d.type==='收貨'&&d.st===0&&d.lines.some(x=>!(x.cost>0))&&!confirm('有商品沒有成本（會用 0 計入平均成本），確定要審核？'))return;
   if(d.type==='調撥'&&d.st===0&&!d.to){alert0('請先選調入店倉');return}
+  if(d.type==='收貨'&&d.st===0&&!d.rdate){alert0('請填收貨日期');return}
   const was=d.st;
   try{if(d.st<=1)await invSave(d);
    const {data:ns,error}=await sb.rpc('inv_advance',{p_no:d.no});if(error)throw error;
