@@ -272,6 +272,22 @@ const SBAPI = (() => {
   }
   const need = (roles) => { if (roles.indexOf(U.role) < 0) E('你的角色（' + U.role + '）沒有這個權限。'); };
   function log_(action, target, detail) { sb.from('change_log').insert({ who: U.name, code: target || null, action: '會計：' + action, detail: String(detail || '').slice(0, 500) }).then(() => {}, () => {}); }
+  // ── Email 通知：POST 到 Google Apps Script 轉寄（系統設定「通知網址」；「Email通知」填否可關）──
+  const fmtN_ = n => Number(n || 0).toLocaleString('en-US', { maximumFractionDigits: 2 });
+  const prText_ = o => ['單號：' + o.no, '申請人：' + o.reqName + '（' + o.reqDate + '）', '受款人：' + o.payee, '用途：' + o.purpose,
+    '金額：' + fmtN_(o.amount) + ' 元' + (Number(o.tax) ? '（含稅 ' + fmtN_(o.tax) + '）' : ''), '付款方式：' + o.method + (o.dueDate ? '，預計 ' + o.dueDate + ' 付款' : '')].join('\n');
+  async function adminEmails_(except) {
+    const d = await q(sb.from('profiles').select('email,role,active'));
+    return d.filter(p => p.role === '系統管理員' && p.active && p.email && p.email.toLowerCase() !== String(except || '').toLowerCase()).map(p => p.email);
+  }
+  async function notify_(to, subject, body) {
+    try {
+      to = (Array.isArray(to) ? to : [to]).filter(Boolean); if (!to.length) return;
+      const st = await settings_(); if (st['Email通知'] === '否' || !st['通知網址']) return;
+      const { data: { session } } = await sb.auth.getSession(); if (!session) return;
+      fetch(st['通知網址'], { method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify({ token: session.access_token, to, subject, body }) }).catch(() => {});
+    } catch (e) { /* 寄信失敗不影響主要動作 */ }
+  }
   async function settings_() { const o = {}; (await all('acct_settings', 'key')).forEach(r => o[r.key] = s(r.value)); return o; }
 
   // ── 資料轉成畫面要的格式（跟 Google 版一樣：字串、是／否）──
@@ -464,6 +480,7 @@ const SBAPI = (() => {
       invNo, invDate: String(p.invDate || ''), invFmt: String(p.invFmt || ''), sellerTaxId });
     await writePR_(o);
     log_(p.no ? '修改支付憑單' : '新增支付憑單', o.no, payee + ' ' + amount + ' ' + purpose);
+    notify_(await adminEmails_(U.email), '支付憑單待核准 ' + o.no + '：' + payee + ' ' + fmtN_(amount) + ' 元', (p.no ? '已修改後重新送出' : '新的付款申請') + '，請核准或退回。\n\n' + prText_(o));
     return o;
   }
   async function approvePayReq(no) {
@@ -471,7 +488,9 @@ const SBAPI = (() => {
     const o = await getPR_(no);
     if (o.status !== PRS.PENDING) E('只有「待核准」的憑單可以核准');
     Object.assign(o, { status: PRS.APPROVED, apBy: U.name, apAt: now_(), rejectReason: '' });
-    await writePR_(o); log_('核准支付憑單', no, o.payee + ' ' + o.amount); return o;
+    await writePR_(o); log_('核准支付憑單', no, o.payee + ' ' + o.amount);
+    if (o.reqBy.toLowerCase() !== U.email) notify_(o.reqBy, '支付憑單已核准 ' + o.no, U.name + ' 已核准你的付款申請，等待出納付款。\n\n' + prText_(o));
+    return o;
   }
   async function rejectPayReq(no, reason) {
     await me(); need(['管理者']);
@@ -479,7 +498,9 @@ const SBAPI = (() => {
     const o = await getPR_(no);
     if ([PRS.PENDING, PRS.APPROVED].indexOf(o.status) < 0) E('這張憑單目前不能退回');
     Object.assign(o, { status: PRS.REJECTED, rejectReason: reason, apBy: U.name, apAt: now_() });
-    await writePR_(o); log_('退回支付憑單', no, reason); return o;
+    await writePR_(o); log_('退回支付憑單', no, reason);
+    if (o.reqBy.toLowerCase() !== U.email) notify_(o.reqBy, '支付憑單被退回 ' + o.no, U.name + ' 退回了你的付款申請。\n退回原因：' + reason + '\n\n請打開會計帳按「修改」補正後重新送出。\n\n' + prText_(o));
+    return o;
   }
   async function voidPayReq(no) {
     await me(); need(['管理者', '輸入員', '申請人']);
@@ -503,6 +524,7 @@ const SBAPI = (() => {
     const v = await saveVoucherCore_({ date, type: '支出', memo: '支付憑單 ' + o.no + '：' + o.purpose, lines }, '支付憑單');
     Object.assign(o, { status: PRS.PAID, paidDate: date, bank: bank.code, voucherNo: v.no, paidBy: U.name });
     await writePR_(o); log_('支付憑單付款', no, '傳票 ' + v.no);
+    if (o.reqBy.toLowerCase() !== U.email) notify_(o.reqBy, '支付憑單已付款 ' + o.no, '你的付款申請已於 ' + date + ' 付款。\n\n' + prText_(o));
     let inv = null;
     if (o.invNo || tax > 0) inv = await writeInvoice_({ kind: '進項', date: o.invDate || date, invNo: o.invNo, taxId: o.sellerTaxId, cpName: o.payee,
       fmt: o.invFmt || (o.invNo ? '21' : '22'), net: r2(amount - tax), tax, deduct: /^1[45]/.test(o.acc) ? '固定資產' : '進貨及費用', taxType: '應稅', voucherNo: v.no, prNo: o.no, note: '' });
