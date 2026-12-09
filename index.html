@@ -1891,7 +1891,9 @@ function applyPoOverrides(){
   if(!nz(d.rate)){alert0('請先填預估匯率');return}
   try{await poSave(d,1);d.st=1;logChange(d.no,'審核採購單',`${d.lines.length} 行、${d.lines.reduce((a,x)=>a+x.q,0)} 件`);drawInv();toast('✔ '+d.no+' 已審核')}catch(e){toast('審核失敗：'+dbMsg(e))}};
  const _rv=revDoc;revDoc=async function(no){const d=DOCS.find(x=>x.no===no);if(!isPO(d)||!d.db)return _rv(no);d.revAsk=false;
-  if(d.st>=2){drawInv();invListN.innerHTML=`<span style="color:var(--bad)">⚠ ${no} 已經有到貨，不能反審核（要先反審核對應的收貨單）</span>`;return}
+  if(d.st>=2){const rv=DOCS.filter(x=>x.type==='收貨'&&x.st>0&&(x.po===no||String(x.memo||'').includes(no))).map(x=>x.no).join('、');
+   const m=`${no} 已經有到貨，不能直接反審核。請先反審核對應的收貨單${rv?'（'+rv+'）':''}，採購單就會回到「待到貨」，再按反審核`;
+   drawInv();invListN.innerHTML=`<span style="color:var(--bad)">⚠ ${m}</span>`;if(winOpen)alert(m);return}
   if(!poCanW()){toast('只有系統管理員可以反審核');return}
   const memo=(d.memo?d.memo+'；':'')+`${TODAY().slice(5).replace('-','/')} ${ME.name} 反審核`;
   const {error}=await sb.from('purchase_orders').update({st:0,memo}).eq('no',no);if(error){toast('反審核失敗：'+dbMsg(error));return}
