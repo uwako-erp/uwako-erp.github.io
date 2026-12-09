@@ -204,6 +204,8 @@ h3{margin:0 0 12px;font-size:15px}
       <a data-p="rpApply" style="padding-left:46px;font-size:13px;opacity:.9">↳ 申請</a>
       <a data-p="rpAlloc" style="padding-left:46px;font-size:13px;opacity:.9">↳ 配貨</a>
       <a data-p="io">📥 出入庫</a>
+      <a data-p="ioIn" style="padding-left:46px;font-size:13px;opacity:.9">↳ 入庫</a>
+      <a data-p="ioOut" style="padding-left:46px;font-size:13px;opacity:.9">↳ 出庫</a>
       <a data-p="count">📋 盤點<span class="tag-later">草稿</span></a>
       <a onclick="openPOS()">🧾 POS 收銀<span class="tag-later">第 3 段草稿</span></a>
       <a data-p="shop">🛒 Shopify 訂單<span class="tag-later">第 3 段草稿</span></a>
@@ -818,7 +820,7 @@ const DOCS=[
  {no:'CT2611000002',type:'盤點',date:'2026-11-30',wh:'K01',mode:'抽盤',scope:'TAION 001ZML-1',snap:'2026-11-30 21:30',boxes:['1'],box:'1',st:2,memo:'月底抽盤',lines:[8,9,10,11,12].map((i,j)=>({...SKUS[i],book:[3,1,2,0,1][j],q:[3,0,2,1,1][j],bx:[['1'],[],['1'],['1'],['1']][j]}))},
  {no:'CT2612000003',type:'盤點',date:'2026-12-06',wh:'W02',mode:'全盤',scope:'',snap:'2026-12-06 09:30',boxes:['1','2'],box:'1',st:0,memo:'月底全盤',lines:[0,1,2,3,4,5,6,7].map(i=>({...SKUS[i],book:[2,1,3,0,2,1,1,2][i],q:[2,1,2,0,2,0,1,0][i],bx:[['1'],['1'],['1','2'],[],['2'],[],['2'],[]][i]}))},
 ];
-const INVM={buy:{k:['採購'],t:'採購'},recv:{k:['收貨'],t:'收貨'},inv:{k:['調撥'],t:'調撥（全部）'},atOut:{k:['調撥'],t:'調撥／調出'},atIn:{k:['調撥'],t:'調撥／調入'},repl:{k:['補貨'],t:'補貨（全部）'},rpApply:{k:['補貨'],t:'補貨／申請'},rpAlloc:{k:['補貨'],t:'補貨／配貨'},io:{k:['入庫','出庫'],t:'出入庫'},count:{k:['盤點'],t:'盤點（第 2 段草稿）'}};
+const INVM={buy:{k:['採購'],t:'採購'},recv:{k:['收貨'],t:'收貨'},inv:{k:['調撥'],t:'調撥（全部）'},atOut:{k:['調撥'],t:'調撥／調出'},atIn:{k:['調撥'],t:'調撥／調入'},repl:{k:['補貨'],t:'補貨（全部）'},rpApply:{k:['補貨'],t:'補貨／申請'},rpAlloc:{k:['補貨'],t:'補貨／配貨'},ioIn:{k:['入庫'],t:'出入庫／入庫'},ioOut:{k:['出庫'],t:'出入庫／出庫'},io:{k:['入庫','出庫'],t:'出入庫'},count:{k:['盤點'],t:'盤點（第 2 段草稿）'}};
 let winOpen=false,invMode='inv',invType='調撥',curDoc='AT2612000061',showImp=false;
 const DOC=()=>DOCS.find(d=>d.no===curDoc);
 const isAdmin=()=>!!ME&&['系統管理員','會計'].includes(ME.role);
@@ -1976,7 +1978,7 @@ function invDir(d){if(d.type==='調撥'&&['atOut','atIn'].includes(invMode))retu
 function invDirUI(){document.querySelectorAll('button').forEach(b=>{if(b.id==='newDocBtn'||/^\S*\s*批次匯入（多張）/.test(b.textContent.trim()))b.style.display=['atIn','rpAlloc'].includes(invMode)?'none':''})}
 function invPOwait(){return DOCS.filter(x=>x.type==='採購'&&x.db&&(x.st===1||x.st===2)&&!DOCS.some(y=>y.type==='收貨'&&y.st===0&&y.po===x.no))}
 // 選單子項改成「滑過彈出」（Henry 12/9 選的樣式）：調撥→調出／調入、補貨→申請／配貨；父項顯示子項數字合計
-const NAVT={inv:['atOut','atIn'],repl:['rpApply','rpAlloc']};let NAVC={},navFlyT=null;
+const NAVT={inv:['atOut','atIn'],repl:['rpApply','rpAlloc'],io:['ioIn','ioOut']};let NAVC={},navFlyT=null;
 function navPg(){try{return curPg}catch(e){return 'inv'}}
 function navFlyHide(){clearTimeout(navFlyT);navFlyT=setTimeout(()=>{const f=document.getElementById('navFly');if(f)f.style.display='none'},180)}
 function navFlyShow(p,a){clearTimeout(navFlyT);let f=document.getElementById('navFly');
@@ -1991,10 +1993,10 @@ function navTree(){for(const p in NAVT){const a=document.querySelector(`#nav a[d
   if(NAVT[p].includes(invMode)&&navPg()==='inv')a.classList.add('on');
   if(!a.dataset.fly){a.dataset.fly=1;const ar=document.createElement('span');ar.className='navArr';ar.textContent='›';a.style.position='relative';ar.style.cssText='position:absolute;right:16px;top:50%;transform:translateY(-50%);opacity:.6;font-size:18px;line-height:1;padding:4px';a.appendChild(ar);
    a.addEventListener('mouseenter',()=>navFlyShow(p,a));a.addEventListener('mouseleave',navFlyHide);
-   ar.addEventListener('click',e=>{e.stopPropagation();e.preventDefault();const f=document.getElementById('navFly');if(f&&f.style.display==='block')f.style.display='none';else navFlyShow(p,a)})}}}function invBadges(){if(typeof DOCS==='undefined')return;const c={buy:DOCS.filter(x=>x.type==='採購'&&x.st===0).length,recv:DOCS.filter(x=>x.type==='收貨'&&x.st===0).length+invPOwait().length,atOut:DOCS.filter(x=>x.type==='調撥'&&x.st===0&&invMine(x.from)).length,atIn:DOCS.filter(x=>x.type==='調撥'&&x.st===1&&invMine(x.to)).length,rpApply:DOCS.filter(x=>x.type==='補貨'&&x.st===0&&invMine(x.to)).length,rpAlloc:DOCS.filter(x=>x.type==='補貨'&&x.st===1&&invMine(x.from)).length};
+   ar.addEventListener('click',e=>{e.stopPropagation();e.preventDefault();const f=document.getElementById('navFly');if(f&&f.style.display==='block')f.style.display='none';else navFlyShow(p,a)})}}}function invBadges(){if(typeof DOCS==='undefined')return;const c={buy:DOCS.filter(x=>x.type==='採購'&&x.st===0).length,recv:DOCS.filter(x=>x.type==='收貨'&&x.st===0).length+invPOwait().length,atOut:DOCS.filter(x=>x.type==='調撥'&&x.st===0&&invMine(x.from)).length,atIn:DOCS.filter(x=>x.type==='調撥'&&x.st===1&&invMine(x.to)).length,rpApply:DOCS.filter(x=>x.type==='補貨'&&x.st===0&&invMine(x.to)).length,rpAlloc:DOCS.filter(x=>x.type==='補貨'&&x.st===1&&invMine(x.from)).length,ioIn:DOCS.filter(x=>x.type==='入庫'&&x.st===0).length,ioOut:DOCS.filter(x=>x.type==='出庫'&&x.st===0).length};
  NAVC=c;for(const p in NAVT)c[p]=NAVT[p].reduce((s,k)=>s+c[k],0);
  for(const k in c){const a=document.querySelector(`#nav a[data-p="${k}"]`);if(!a)continue;let b=a.querySelector('.navCnt');if(!b){b=document.createElement('span');b.className='navCnt';b.style.cssText='margin-left:8px;background:#e5484d;color:#fff;font-weight:700;font-size:12px;line-height:18px;min-width:18px;padding:0 6px;border-radius:9px;display:inline-block;text-align:center';a.appendChild(b)}
-  b.textContent=c[k]?`(${c[k]})`:'';b.style.display=c[k]?'inline-block':'none';b.title={buy:'還沒審核的採購單',recv:'還沒審核的收貨單（含已審核、等著收貨的採購單）',atOut:'還沒審核出貨的調撥單（草稿）',atIn:'已出貨、等著點收的調撥單（在途）',rpApply:'還沒送出的補貨申請（草稿）',rpAlloc:'門市已送出、等著配貨的補貨單',inv:'調出草稿＋調入在途合計（滑過看明細）',repl:'申請草稿＋待配貨合計（滑過看明細）'}[k]}}
+  b.textContent=c[k]?`(${c[k]})`:'';b.style.display=c[k]?'inline-block':'none';b.title={buy:'還沒審核的採購單',recv:'還沒審核的收貨單（含已審核、等著收貨的採購單）',atOut:'還沒審核出貨的調撥單（草稿）',atIn:'已出貨、等著點收的調撥單（在途）',rpApply:'還沒送出的補貨申請（草稿）',rpAlloc:'門市已送出、等著配貨的補貨單',inv:'調出草稿＋調入在途合計（滑過看明細）',repl:'申請草稿＋待配貨合計（滑過看明細）',ioIn:'還沒審核的入庫單',ioOut:'還沒審核的出庫單',io:'入庫＋出庫未審核合計（滑過看明細）'}[k]}}
 // 打開「收貨」頁時：已審核、還在等到貨、又還沒有收貨單草稿的採購單，自動各建一張草稿
 let invAutoBusy=false;
 async function invAutoAll(){if(invAutoBusy||!(canCost()||['倉管／採購','主管／督導'].includes(ME.role)))return;const L=invPOwait();if(!L.length)return;invAutoBusy=true;const made=[];
