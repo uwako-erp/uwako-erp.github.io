@@ -1,0 +1,2313 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<base target="_top">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>宇河子會計帳</title>
+<style>
+:root{
+  --surface:#ffffff; --plane:#f4f6f9; --ink:#191919; --ink2:#666666; --line:#e7e7e7; --axis:#c2c2c2;
+  --brand:#1d3a6b; --brand2:#2a5298; --accent:#257de0; --s1:#257de0; --neg:#dc3c3d; --good:#006c10;
+  --hover:#f0f5fc; --sel:#e3edfb; --warn-bg:#fff6e0;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{font-family:system-ui,-apple-system,"Segoe UI","Microsoft JhengHei","PingFang TC",sans-serif;font-size:14px;color:var(--ink);background:var(--plane)}
+button,input,select{font:inherit;color:inherit}
+.top{height:48px;background:var(--brand);color:#fff;display:flex;align-items:center;padding:0 16px;gap:16px;position:sticky;top:0;z-index:20}
+.top .logo{font-weight:700;font-size:16px;letter-spacing:.5px}
+.top .co{opacity:.75;font-size:13px}
+.top .sp{flex:1}
+.top .who{font-size:13px;opacity:.9}
+.top .sync{font-size:12px;opacity:.7}
+.attbox{display:flex;flex-wrap:wrap;gap:8px;align-items:center;border-top:1px solid var(--line);margin-top:12px;padding-top:10px;font-size:13px}
+.attchip{display:inline-flex;gap:6px;align-items:center;border:1px solid var(--line);border-radius:14px;padding:3px 6px 3px 10px;background:#fff}
+.attchip.pending{border-style:dashed;color:var(--ink2)}
+.attchip .x{border:0;background:none;cursor:pointer;color:var(--ink2);padding:0 4px}
+#viewer{display:none;position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:60;align-items:center;justify-content:center;padding:20px}
+#viewer .vbox{background:#fff;border-radius:10px;max-width:min(1000px,96vw);width:100%;max-height:94vh;display:flex;flex-direction:column;overflow:hidden}
+#viewer .vhead{display:flex;gap:10px;align-items:center;padding:10px 14px;border-bottom:1px solid var(--line)}
+#viewer .vbody{padding:12px;overflow:auto;text-align:center}
+#viewer .vbody img{max-width:100%;max-height:78vh}
+#viewer .vbody iframe{width:100%;height:78vh;border:0}
+.vat td.k{color:var(--ink2)}
+.vat tr.sum td{font-weight:700;border-top:2px solid var(--line)}
+.top button{background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.25);color:#fff;border-radius:6px;padding:4px 10px;cursor:pointer}
+.top button:hover{background:rgba(255,255,255,.22)}
+.mockbar{background:#fff3cd;color:#6b4e00;padding:6px 16px;font-size:13px;border-bottom:1px solid #f0dc9a}
+.layout{display:flex;min-height:calc(100vh - 48px)}
+nav{width:190px;flex:none;background:#fff;border-right:1px solid var(--line);padding:10px 0}
+nav .grp{font-size:12px;color:var(--ink2);padding:14px 18px 4px}
+nav a{display:block;padding:7px 18px;color:var(--ink);text-decoration:none;cursor:pointer;border-left:3px solid transparent}
+nav a:hover{background:var(--hover)}
+nav a.on{background:var(--sel);border-left-color:var(--brand2);font-weight:600;color:var(--brand)}
+main{flex:1;min-width:0;padding:18px 22px 60px}
+.pagehead{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:12px}
+.pagehead h1{font-size:20px;margin:0;font-weight:700}
+.pagehead .sub{color:var(--ink2);font-size:13px}
+.pagehead .actions{margin-left:auto;display:flex;gap:8px;flex-wrap:wrap}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:14px 16px;margin-bottom:14px}
+.card h2{font-size:15px;margin:0 0 10px}
+.filters{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:flex-end;background:#fff;border:1px solid var(--line);border-radius:8px;padding:10px 14px;margin-bottom:14px}
+.filters label{display:flex;flex-direction:column;font-size:12px;color:var(--ink2);gap:3px}
+.filters .presets{display:flex;gap:4px;flex-wrap:wrap}
+input[type=text],input[type=date],input[type=month],input[type=number],input:not([type]),select{border:1px solid #cfd5de;border-radius:5px;padding:5px 7px;background:#fff;min-width:0}
+input:focus,select:focus{outline:2px solid #9dc8f7;border-color:var(--accent)}
+input[readonly],input:disabled,select:disabled{background:#f6f7f9;color:#555}
+.btn{border:1px solid #cfd5de;background:#fff;border-radius:6px;padding:6px 12px;cursor:pointer;white-space:nowrap}
+.btn:hover{background:var(--hover)}
+.btn.pri{background:var(--brand2);border-color:var(--brand2);color:#fff}
+.btn.pri:hover{background:var(--brand)}
+.btn.pri:disabled{background:#9fb2d3;border-color:#9fb2d3;cursor:not-allowed}
+.btn.danger{color:var(--neg);border-color:#efb7b7}
+.btn.sm{padding:2px 8px;font-size:12px}
+.chip{border:1px solid #cfd5de;background:#fff;border-radius:999px;padding:3px 10px;font-size:12px;cursor:pointer}
+.chip:hover{background:var(--hover)}
+table.grid{border-collapse:collapse;width:100%;background:#fff}
+table.grid th{background:#f2f4f7;font-weight:600;font-size:13px;color:#333;text-align:left;padding:7px 8px;border-bottom:1px solid var(--line);position:sticky;top:48px;z-index:2;white-space:nowrap}
+table.grid td{padding:6px 8px;border-bottom:1px solid #f0f0f0;vertical-align:middle}
+table.grid tr.click{cursor:pointer}
+table.grid tr.click:hover td{background:var(--hover)}
+table.grid tr.sel td{background:var(--sel)}
+.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+th.num{text-align:right}
+.neg{color:var(--neg)}
+.muted{color:var(--ink2)}
+.small{font-size:12px}
+tr.head td{font-weight:700;background:#fafbfc;padding-top:10px}
+tr.sub td{font-weight:600;border-top:1px solid #ddd;background:#fcfcfd}
+tr.total td{font-weight:700;border-top:2px solid #999;background:#f3f6fb}
+tr.acc td:first-child{padding-left:22px}
+.tablewrap{overflow:auto;border:1px solid var(--line);border-radius:8px;background:#fff}
+.tablewrap table.grid th{top:0}
+.empty{padding:30px;text-align:center;color:var(--ink2)}
+.loading{padding:60px;text-align:center;color:var(--ink2)}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:12px;margin-bottom:14px}
+.tile{background:#fff;border:1px solid var(--line);border-radius:8px;padding:12px 14px}
+.tile .k{font-size:12px;color:var(--ink2)}
+.tile .v{font-size:22px;font-weight:700;margin-top:4px}
+.tile .d{font-size:12px;margin-top:4px;color:var(--ink2)}
+.tile .up{color:var(--good)} .tile .down{color:var(--neg)}
+.charts{display:grid;grid-template-columns:repeat(auto-fit,minmax(380px,1fr));gap:14px}
+.chart svg{display:block;width:100%;height:auto}
+.chart .grid-l{stroke:var(--line);stroke-width:1}
+.chart .base{stroke:var(--axis);stroke-width:1}
+.chart text{font-size:11px;fill:var(--ink2);font-family:inherit}
+.chart .bar{fill:var(--s1)}
+.chart .bar.n{fill:var(--neg)}
+.chart .hit{fill:transparent;cursor:default}
+.chart .hit:hover + .bar, .chart g.b:hover .bar{opacity:.8}
+.hbars .row{display:grid;grid-template-columns:110px 1fr 90px;gap:8px;align-items:center;padding:4px 0}
+.hbars .lab{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:13px}
+.hbars .track{height:14px;position:relative}
+.hbars .fill{height:14px;background:var(--s1);border-radius:0 4px 4px 0}
+.hbars .val{text-align:right;font-variant-numeric:tabular-nums;font-size:13px}
+#tip{position:fixed;pointer-events:none;background:#191919;color:#fff;font-size:12px;padding:6px 9px;border-radius:6px;z-index:99;display:none;white-space:pre;line-height:1.5;box-shadow:0 2px 8px rgba(0,0,0,.2)}
+#toast{position:fixed;right:20px;bottom:20px;z-index:100;display:flex;flex-direction:column;gap:8px}
+#toast div{background:#191919;color:#fff;padding:10px 14px;border-radius:8px;max-width:420px;box-shadow:0 4px 14px rgba(0,0,0,.2)}
+#toast div.err{background:#a32020}
+.entry td{padding:3px 4px}
+.entry input,.entry select{width:100%}
+.entry .acc-in{min-width:190px}
+.entry .amt{text-align:right;min-width:100px}
+.entry .bad{border-color:var(--neg);background:#fff5f5}
+.formrow{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;margin-bottom:12px}
+.formrow label{display:flex;flex-direction:column;gap:3px;font-size:12px;color:var(--ink2)}
+.formrow .grow{flex:1;min-width:220px}
+.formrow .grow input{width:100%}
+.diffok{color:var(--good);font-weight:600}
+.diffbad{color:var(--neg);font-weight:600}
+.btnrow{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
+.meta{margin-top:12px;font-size:12px;color:var(--ink2)}
+.note{background:var(--warn-bg);border:1px solid #f0dc9a;border-radius:6px;padding:8px 12px;font-size:13px;margin-bottom:12px}
+.tabs{display:flex;gap:4px;margin-bottom:12px}
+.tabs button{border:1px solid #cfd5de;background:#fff;padding:6px 14px;border-radius:6px;cursor:pointer}
+.tabs button.on{background:var(--brand2);border-color:var(--brand2);color:#fff}
+.ok{color:var(--good)}
+.badge{display:inline-block;font-size:11px;padding:1px 6px;border-radius:4px;background:#eef2f7;color:#445}
+.badge.in{background:#e6f4ea;color:#0b5c1c} .badge.out{background:#fdecec;color:#8a1c1c}
+.master td input,.master td select{width:100%}
+a.lnk{color:var(--brand2);cursor:pointer;text-decoration:none}
+a.lnk:hover{text-decoration:underline}
+nav a .cnt{display:inline-block;min-width:18px;padding:0 5px;margin-left:6px;border-radius:9px;background:#dc3c3d;color:#fff;font-size:11px;text-align:center;font-weight:600}
+.st{display:inline-block;font-size:12px;padding:1px 8px;border-radius:4px;white-space:nowrap}
+.st.s-待核准{background:#fff3cd;color:#6b4e00} .st.s-已核准{background:#e3edfb;color:#1d3a6b} .st.s-已付款{background:#e6f4ea;color:#0b5c1c}
+.st.s-已退回{background:#fdecec;color:#8a1c1c} .st.s-已作廢{background:#eeeeee;color:#666}
+.prgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px 16px}
+.prgrid label{display:flex;flex-direction:column;gap:3px;font-size:12px;color:var(--ink2)}
+.prgrid label input,.prgrid label select{width:100%}
+.prgrid .wide{grid-column:1/-1}
+.kv{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:8px 16px;margin-bottom:12px}
+.kv div{font-size:13px} .kv b{display:block;font-size:12px;color:var(--ink2);font-weight:400;margin-bottom:2px}
+.actbox{border-top:1px solid var(--line);margin-top:12px;padding-top:12px;display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end}
+.actbox label{display:flex;flex-direction:column;gap:3px;font-size:12px;color:var(--ink2)}
+#printArea{display:none}
+@media print{
+  body.printing > *:not(#printArea){display:none!important}
+  body.printing #printArea{display:block}
+  @page{size:A4 portrait;margin:0}
+}
+.pv{width:210mm;height:148.5mm;padding:9mm 12mm;box-sizing:border-box;font-size:12.5px;color:#000;position:relative;overflow:hidden;font-family:"Microsoft JhengHei","PingFang TC",sans-serif}
+.pv + .pv{border-top:1px dashed #999}
+.pv.pb{page-break-after:always;break-after:page}
+.pv .t{text-align:center;font-size:20px;font-weight:700;letter-spacing:8px;margin:0 0 2px}
+.pv .co{text-align:center;font-size:13px;margin-bottom:6px}
+.pv .meta{display:flex;justify-content:space-between;font-size:12px;margin-bottom:4px}
+.pv table{width:100%;border-collapse:collapse}
+.pv td,.pv th{border:1px solid #000;padding:5px 7px;vertical-align:middle;text-align:left}
+.pv th{width:15%;background:#f3f3f3;font-weight:600;white-space:nowrap}
+.pv .amt{font-size:15px;font-weight:700}
+.pv .sign td{height:20mm;vertical-align:top;text-align:center;width:20%;font-size:12px}
+.pv .sign .who{display:block;margin-top:6mm;font-size:12px}
+.pv .stamp{position:absolute;right:14mm;top:9mm;border:2px solid #000;padding:2px 8px;font-weight:700;font-size:13px}
+@media (max-width:820px){
+  .layout{flex-direction:column}
+  nav{width:auto;display:flex;overflow-x:auto;padding:0;border-right:0;border-bottom:1px solid var(--line)}
+  nav .grp{display:none}
+  nav a{white-space:nowrap;border-left:0;border-bottom:3px solid transparent}
+  nav a.on{border-bottom-color:var(--brand2)}
+  main{padding:12px}
+  .top .co{display:none}
+  .charts{grid-template-columns:1fr}
+}
+@media print{
+  .top,nav,.filters,.actions,.mockbar,#toast,.btnrow,.noprint{display:none!important}
+  main{padding:0} body{background:#fff}
+  .card,.tablewrap{border:0}
+  table.grid th{position:static}
+}
+</style>
+</head>
+<body>
+<header class="top">
+  <span class="logo">宇河子會計帳</span><span class="co" id="co"></span>
+  <span class="sp"></span>
+  <span class="sync" id="sync" title="每 3 分鐘自動抓最新資料（正在輸入時會暫停）"></span>
+  <span class="who" id="who"></span>
+  <button onclick="reload()" title="從雲端重新讀取最新資料">↻ 重新整理</button>
+</header>
+<div id="mockbar" class="mockbar" style="display:none">預覽模式：目前不是在 Google 上執行，畫面用的是示範資料，任何修改都不會存檔。</div>
+<div class="layout">
+  <nav id="nav"></nav>
+  <main id="main"><div class="loading">載入中…</div></main>
+</div>
+<datalist id="dl-acc"></datalist>
+<datalist id="dl-partner"></datalist>
+<div id="tip"></div>
+<div id="toast"></div>
+<div id="printArea"></div>
+<div id="viewer"></div>
+<script>
+// 任何程式錯誤都顯示在畫面上，避免卡在「載入中」
+window.addEventListener('error', function (e) {
+  var m = document.getElementById('main');
+  if (m && /載入中/.test(m.innerText)) {
+    var ctx = '';
+    try {
+      var tok = (String(e.message).match(/token '([^']+)'/) || [])[1] || '';
+      [].forEach.call(document.scripts, function (s) {
+        s.text.split('\n').forEach(function (ln, i) {
+          if (tok && ln.substr(e.colno - 1, tok.length) === tok) ctx += '[' + (i + 1) + '] ' + ln.slice(0, 300) + '\n';
+        });
+      });
+    } catch (x) {}
+    var pre = document.createElement('pre'); pre.style.whiteSpace = 'pre-wrap';
+    pre.textContent = String(e.message) + '\n第 ' + e.lineno + ' 行，第 ' + e.colno + ' 字\n----\n' + ctx;
+    m.innerHTML = '<div class="card"><h2>網頁程式錯誤</h2></div>'; m.firstChild.appendChild(pre);
+  }
+});
+setTimeout(function () {
+  var m = document.getElementById('main');
+  if (m && /載入中/.test(m.innerText)) m.innerHTML += '<p class="muted small" style="text-align:center">等了 20 秒還沒載入。請重新整理；如果一直這樣，請先登入宇河子 ERP 再打開會計帳。</p>';
+}, 20000);
+</script>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script>
+/* ═════════════ 宇河子會計帳後端（Supabase 版）═════════════
+ * 取代 Google Apps Script 的 Code.gs：函式名稱、參數、回傳格式都跟原本一樣，畫面程式不用改。
+ * 角色：ERP 系統管理員＝管理者、會計＝輸入員、其他 ERP 帳號＝申請人（只能用支付憑單）。 */
+const SBAPI = (() => {
+  const sb = window.supabase.createClient('https://wlrdcoghwvivcaoejddp.supabase.co', 'sb_publishable_pBWDzH5yGQn7SAwis6sFlA_T8b3-lMa');
+  const ROLEMAP = { '系統管理員': '管理者', '會計': '輸入員' };
+  const PRS = { PENDING: '待核准', APPROVED: '已核准', REJECTED: '已退回', PAID: '已付款', VOID: '已作廢' };
+  const PAY_METHODS = ['銀行轉帳', '現金', '支票', '信用卡', '其他'];
+  const CATS_ = ['資產', '負債', '權益', '營業收入', '營業成本', '營業費用', '營業外收入', '營業外支出', '所得稅'];
+  const INV_IN = { '21': 1, '22': 1, '23': 1, '25': 1, '26': 1, '27': 1, '28': 1 }, INV_OUT = { '31': 1, '32': 1, '33': 1, '34': 1, '35': 1, '36': 1 };
+  const MASTER_EDIT = { '科目': ['管理者'], '部門': ['管理者'], '銀行帳戶': ['管理者'], '設定': ['管理者'], '往來對象': ['管理者', '輸入員'] };
+  let U = null;
+
+  const p2 = n => String(n).padStart(2, '0');
+  const fmtD = d => `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())} ${p2(d.getHours())}:${p2(d.getMinutes())}:${p2(d.getSeconds())}`;
+  const now_ = () => fmtD(new Date());
+  const today_ = () => now_().slice(0, 10);
+  const ts = v => v ? fmtD(new Date(v)) : '';
+  const s = v => v == null ? '' : String(v);
+  const yn = b => b === false ? '否' : '是';
+  const r2 = n => Math.round((Number(n) || 0) * 100) / 100;
+  const isDate = v => /^\d{4}-\d{2}-\d{2}$/.test(String(v || ''));
+  const E = m => { throw new Error(m); };
+  function dbE(e) {
+    const m = (e && e.message) || String(e);
+    if (/row-level security|permission denied/.test(m)) return new Error('沒有權限做這個動作');
+    if (/duplicate key/.test(m)) return new Error('資料重複，請重新整理後再試');
+    if (/foreign key/.test(m)) return new Error('有其他資料用到它，不能刪除');
+    return new Error(m);
+  }
+  async function q(p) { const r = await p; if (r.error) throw dbE(r.error); return r.data; }
+  async function all(t, order, cols) {
+    let out = [], from = 0;
+    for (;;) { const d = await q(sb.from(t).select(cols || '*').order(order).range(from, from + 999)); out = out.concat(d); if (d.length < 1000) break; from += 1000; }
+    return out;
+  }
+  async function me() {
+    if (U) return U;
+    const { data: { session } } = await sb.auth.getSession();
+    if (!session) E('請先登入宇河子 ERP，再打開會計帳。');
+    const p = await q(sb.from('profiles').select('*').eq('id', session.user.id).maybeSingle());
+    if (!p || !p.active) E('這個帳號還沒開通 ERP 權限，請找系統管理員。');
+    U = { email: String(session.user.email || '').toLowerCase(), name: p.name || session.user.email, role: ROLEMAP[p.role] || '申請人', erpRole: p.role };
+    return U;
+  }
+  const need = (roles) => { if (roles.indexOf(U.role) < 0) E('你的角色（' + U.role + '）沒有這個權限。'); };
+  function log_(action, target, detail) { sb.from('change_log').insert({ who: U.name, code: target || null, action: '會計：' + action, detail: String(detail || '').slice(0, 500) }).then(() => {}, () => {}); }
+  async function settings_() { const o = {}; (await all('acct_settings', 'key')).forEach(r => o[r.key] = s(r.value)); return o; }
+
+  // ── 資料轉成畫面要的格式（跟 Google 版一樣：字串、是／否）──
+  const mA = a => ({ code: a.code, name: a.name, cat: s(a.cat), dir: s(a.dir), aux: s(a.aux), active: yn(a.active) });
+  const mD = d => ({ code: d.code, name: d.name, active: yn(d.active) });
+  const mP = p => ({ code: p.code, name: p.name, kind: s(p.kind), taxId: s(p.tax_id), days: s(p.days), tel: s(p.tel), note: s(p.note), active: yn(p.active) });
+  const mB = b => ({ code: b.code, name: b.name, acc: s(b.acc), bank: s(b.bank), accountNo: s(b.account_no), active: yn(b.active) });
+  const mPR = o => ({ no: o.no, reqDate: s(o.req_date), reqBy: s(o.req_by), reqName: s(o.req_name), payee: s(o.payee), partner: s(o.partner), purpose: s(o.purpose),
+    acc: s(o.acc), dept: s(o.dept), amount: +o.amount || 0, tax: +o.tax || 0, method: s(o.method), dueDate: s(o.due_date), payeeBank: s(o.payee_bank), note: s(o.note),
+    status: s(o.status), apBy: s(o.ap_by), apAt: ts(o.ap_at), rejectReason: s(o.reject_reason), paidDate: s(o.paid_date), bank: s(o.bank), voucherNo: s(o.voucher_no),
+    paidBy: s(o.paid_by), updAt: ts(o.upd_at), invNo: s(o.inv_no), invDate: s(o.inv_date), invFmt: s(o.inv_fmt), sellerTaxId: s(o.seller_tax_id) });
+  const uPR = o => ({ no: o.no, req_date: o.reqDate || null, req_by: o.reqBy, req_name: o.reqName, payee: o.payee, partner: o.partner || null, purpose: o.purpose,
+    acc: o.acc, dept: o.dept || null, amount: o.amount, tax: o.tax, method: o.method, due_date: o.dueDate || null, payee_bank: o.payeeBank || null, note: o.note || null,
+    status: o.status, ap_by: o.apBy || null, ap_at: o.apAt ? new Date(o.apAt.replace(' ', 'T')).toISOString() : null, reject_reason: o.rejectReason || null,
+    paid_date: o.paidDate || null, bank: o.bank || null, voucher_no: o.voucherNo || null, paid_by: o.paidBy || null, upd_at: new Date().toISOString(),
+    inv_no: o.invNo || null, inv_date: o.invDate || null, inv_fmt: o.invFmt || null, seller_tax_id: o.sellerTaxId || null });
+  const mAtt = a => ({ id: a.id, ref: s(a.ref), name: s(a.name), mime: s(a.mime), size: +a.size || 0, by: s(a.by), at: ts(a.at) });
+  const mRec = r => ({ id: r.id, name: s(r.name), day: s(r.day), type: s(r.type), memo: s(r.memo), lines: JSON.stringify(r.lines || []), active: yn(r.active),
+    lastYm: s(r.last_ym), lastNo: s(r.last_no), by: s(r.by), at: ts(r.at) });
+  const mInv = i => ({ id: i.id, kind: s(i.kind), date: s(i.date), invNo: s(i.inv_no), taxId: s(i.tax_id), cpName: s(i.cp_name), fmt: s(i.fmt), net: +i.net || 0, tax: +i.tax || 0,
+    deduct: s(i.deduct), taxType: s(i.tax_type), voucherNo: s(i.voucher_no), prNo: s(i.pr_no), note: s(i.note), by: s(i.by), at: ts(i.at) });
+  const uInv = o => ({ id: o.id, kind: o.kind, date: o.date, inv_no: o.invNo || null, tax_id: o.taxId || null, cp_name: o.cpName || null, fmt: o.fmt, net: o.net, tax: o.tax,
+    deduct: o.deduct || null, tax_type: o.taxType || null, voucher_no: o.voucherNo || null, pr_no: o.prNo || null, note: o.note || null, by: U.name, at: new Date().toISOString() });
+  function flatLines(vs, ls) {
+    const vm = {}; vs.forEach(v => vm[v.no] = v);
+    return ls.map(l => { const v = vm[l.vno] || {}; return { no: l.vno, date: s(v.date), type: s(v.type), memo: s(v.memo), line: l.line, acc: l.acc, dr: +l.dr || 0, cr: +l.cr || 0,
+      dept: s(l.dept), partner: s(l.partner), due: s(l.due), lmemo: s(l.lmemo), cby: s(v.cby), cat: ts(v.cat), mby: s(v.mby), mat: ts(v.mat) }; })
+      .sort((a, b) => a.no < b.no ? -1 : a.no > b.no ? 1 : a.line - b.line);
+  }
+  async function voucherLines(no) {
+    const [v, ls] = await Promise.all([q(sb.from('acct_vouchers').select('*').eq('no', no)), q(sb.from('acct_lines').select('*').eq('vno', no).order('line'))]);
+    return flatLines(v, ls);
+  }
+
+  /* ───── 讀取 ───── */
+  async function getBootstrap() {
+    await me();
+    const [st, acc, dep, par] = await Promise.all([settings_(), all('acct_accounts', 'code'), all('acct_depts', 'code'), all('acct_partners', 'code')]);
+    const base = { user: { email: U.email, name: U.name, role: U.role }, settings: st, accounts: acc.map(mA), depts: dep.map(mD), partners: par.map(mP) };
+    if (U.role === '申請人') {
+      const prs = (await all('acct_payreqs', 'no')).filter(o => s(o.req_by).toLowerCase() === U.email);
+      const nos = new Set(prs.map(o => o.no));
+      const att = (await all('acct_attachments', 'id')).filter(a => nos.has(a.ref));
+      return { ...base, settings: { '公司名稱': st['公司名稱'] || '', '統一編號': st['統一編號'] || '', '會計年度起始月': st['會計年度起始月'] || '1' },
+        banks: [], lines: [], payreqs: prs.map(mPR), attachments: att.map(mAtt), recurring: [], invoices: [], users: [] };
+    }
+    const [bk, vs, ls, prs, att, rec, inv] = await Promise.all([all('acct_banks', 'code'), all('acct_vouchers', 'no'), all('acct_lines', 'id'),
+      all('acct_payreqs', 'no'), all('acct_attachments', 'id'), all('acct_recurring', 'id'), all('acct_invoices', 'id')]);
+    let users = [];
+    if (U.role === '管理者') users = (await q(sb.from('profiles').select('email,name,role,active').order('emp_no')))
+      .map(p => ({ email: s(p.email).toLowerCase(), name: s(p.name), role: ROLEMAP[p.role] || '申請人', active: yn(p.active) }));
+    return { ...base, banks: bk.map(mB), lines: flatLines(vs, ls), payreqs: prs.map(mPR), attachments: att.map(mAtt), recurring: rec.map(mRec), invoices: inv.map(mInv), users };
+  }
+
+  /* ───── 傳票 ───── */
+  async function assertNotLinked_(no) {
+    const d = await q(sb.from('acct_payreqs').select('no').eq('voucher_no', no).eq('status', PRS.PAID));
+    if (d.length) E('這張傳票由支付憑單 ' + d[0].no + ' 產生，請到「支付憑單」按「取消付款」後再處理。');
+  }
+  async function saveVoucherCore_(v, src) {
+    const [st, accs, pars, deps] = await Promise.all([settings_(), all('acct_accounts', 'code'), all('acct_partners', 'code', 'code'), all('acct_depts', 'code', 'code')]);
+    const closeDate = st['關帳日'] || '';
+    const accMap = {}; accs.forEach(a => accMap[a.code] = a);
+    const pSet = new Set(pars.map(x => x.code)), dSet = new Set(deps.map(x => x.code));
+    if (!isDate(v.date)) E('日期格式錯誤');
+    if (closeDate && v.date <= closeDate) E('傳票日期在關帳日（' + closeDate + '）以前，不能新增或修改。');
+    if (['收入', '支出', '轉帳'].indexOf(v.type) < 0) E('傳票類別錯誤');
+    const lines = (v.lines || []).filter(l => l.acc || Number(l.dr) || Number(l.cr));
+    if (lines.length < 2) E('傳票至少要兩行');
+    let sd = 0, sc = 0;
+    lines.forEach((l, i) => {
+      const n = i + 1; l.acc = String(l.acc || '').trim(); const a = accMap[l.acc];
+      if (!a) E('第 ' + n + ' 行：找不到科目「' + l.acc + '」');
+      if (a.active === false) E('第 ' + n + ' 行：科目 ' + l.acc + ' 已停用');
+      l.dr = r2(l.dr); l.cr = r2(l.cr);
+      if (l.dr < 0 || l.cr < 0) E('第 ' + n + ' 行：金額不可為負數');
+      if ((l.dr > 0) === (l.cr > 0)) E('第 ' + n + ' 行：借方、貸方只能填一邊');
+      if (a.aux === '往來對象' && !l.partner) E('第 ' + n + ' 行：科目「' + a.name + '」要填往來對象');
+      if (l.partner && !pSet.has(l.partner)) E('第 ' + n + ' 行：找不到往來對象「' + l.partner + '」');
+      if (l.dept && !dSet.has(l.dept)) E('第 ' + n + ' 行：找不到部門「' + l.dept + '」');
+      if (l.due && !isDate(l.due)) E('第 ' + n + ' 行：到期日格式錯誤');
+      sd += l.dr; sc += l.cr;
+    });
+    if (Math.abs(r2(sd) - r2(sc)) > 0.004) E('借貸不平衡：借方 ' + r2(sd) + '，貸方 ' + r2(sc));
+    if (v.no) {
+      const old = await q(sb.from('acct_vouchers').select('*').eq('no', v.no));
+      if (!old.length) E('找不到傳票 ' + v.no + '，可能已被刪除，請重新整理。');
+      if (U.role === '輸入員' && s(old[0].cby).toLowerCase() !== U.email) E('輸入員只能修改自己建立的傳票');
+      if (closeDate && s(old[0].date) <= closeDate) E('原傳票在關帳日以前，不能修改。');
+    }
+    const { data: no, error } = await sb.rpc('acct_save_voucher', { p: { no: v.no || null, date: v.date, type: v.type, memo: String(v.memo || ''), by: U.email, src: src || '網頁',
+      lines: lines.map(l => ({ acc: l.acc, dr: l.dr, cr: l.cr, dept: l.dept || '', partner: l.partner || '', due: l.due || '', lmemo: l.lmemo || '' })) } });
+    if (error) throw dbE(error);
+    log_(v.no ? '修改傳票' : '新增傳票', no, v.date + ' ' + (v.memo || '') + ' 金額 ' + r2(sd));
+    return { no, lines: await voucherLines(no) };
+  }
+  async function saveVoucher(v) { await me(); need(['管理者', '輸入員']); if (v.no) await assertNotLinked_(v.no); return saveVoucherCore_(v); }
+  async function deleteVoucherCore_(no, system) {
+    const st = await settings_();
+    const old = await q(sb.from('acct_vouchers').select('*').eq('no', no));
+    if (!old.length) E('找不到傳票 ' + no);
+    if (!system && U.role === '輸入員' && s(old[0].cby).toLowerCase() !== U.email) E('輸入員只能刪除自己建立的傳票');
+    if (st['關帳日'] && s(old[0].date) <= st['關帳日']) E('傳票在關帳日以前，不能刪除。');
+    await trashAttsOf_(no);
+    await q(sb.from('acct_vouchers').delete().eq('no', no));
+    log_('刪除傳票', no, s(old[0].memo));
+    return true;
+  }
+  async function deleteVoucher(no) { await me(); need(['管理者', '輸入員']); await assertNotLinked_(no); return deleteVoucherCore_(no, false); }
+
+  /* ───── 主檔 ───── */
+  const MT = { '科目': ['acct_accounts', mA, r => ({ code: r.code, name: r.name, cat: r.cat, dir: r.dir, aux: r.aux || null, active: r.active !== '否' }), 'acc'],
+    '部門': ['acct_depts', mD, r => ({ code: r.code, name: r.name, active: r.active !== '否' }), 'dept'],
+    '往來對象': ['acct_partners', mP, r => ({ code: r.code, name: r.name, kind: r.kind || null, tax_id: r.taxId || null, days: parseInt(r.days, 10) || null, tel: r.tel || null, note: r.note || null, active: r.active !== '否' }), 'partner'],
+    '銀行帳戶': ['acct_banks', mB, r => ({ code: r.code, name: r.name, acc: r.acc || null, bank: r.bank || null, account_no: r.accountNo || null, active: r.active !== '否' }), null] };
+  async function saveMaster(name, rows) {
+    await me();
+    if (name === '使用者') E('人員帳號請到 ERP 左邊選單「帳號與權限」新增或修改（系統管理員＝管理者、會計＝輸入員、其他人＝申請人）。');
+    if (!MASTER_EDIT[name]) E('不支援的資料表：' + name);
+    need(MASTER_EDIT[name]);
+    const key = name === '設定' ? 'key' : 'code';
+    rows = (rows || []).filter(r => String(r[key] || '').trim() !== '');
+    const seen = {};
+    rows.forEach(r => { r[key] = String(r[key]).trim(); const k = r[key].toLowerCase(); if (seen[k]) E('「' + r[key] + '」重複了'); seen[k] = true; });
+    if (name === '設定') {
+      const old = await all('acct_settings', 'key');
+      const del = old.filter(o => !seen[o.key.toLowerCase()]).map(o => o.key);
+      if (del.length) await q(sb.from('acct_settings').delete().in('key', del));
+      if (rows.length) await q(sb.from('acct_settings').upsert(rows.map(r => ({ key: r.key, value: String(r.value ?? '') }))));
+      log_('修改設定', '設定', rows.length + ' 筆');
+      return (await all('acct_settings', 'key')).map(r => ({ key: r.key, value: s(r.value) }));
+    }
+    const [tb, mp, up, col] = MT[name];
+    if (name === '科目') rows.forEach(r => {
+      if (CATS_.indexOf(r.cat) < 0) E('科目 ' + r.code + ' 的類別不正確');
+      if (r.dir !== '借' && r.dir !== '貸') E('科目 ' + r.code + ' 的餘額方向要填「借」或「貸」');
+    });
+    const old = await all(tb, 'code');
+    const gone = old.filter(o => !seen[o.code.toLowerCase()]);
+    if (gone.length && col) {
+      const used = await q(sb.from('acct_lines').select(col).in(col, gone.map(o => o.code)).limit(1));
+      if (used.length) { const g = gone.find(o => o.code === used[0][col]); E(name + '「' + g.code + ' ' + g.name + '」已有傳票使用，不能刪除，請改成停用。'); }
+    }
+    if (gone.length) await q(sb.from(tb).delete().in('code', gone.map(o => o.code)));
+    if (rows.length) await q(sb.from(tb).upsert(rows.map(up)));
+    log_('修改' + name, name, rows.length + ' 筆');
+    return (await all(tb, 'code')).map(mp);
+  }
+
+  /* ───── 支付憑單 ───── */
+  async function getPR_(no) { const d = await q(sb.from('acct_payreqs').select('*').eq('no', no)); if (!d.length) E('找不到支付憑單 ' + no + '，請重新整理。'); return mPR(d[0]); }
+  async function writePR_(o) { o.updAt = now_(); await q(sb.from('acct_payreqs').upsert(uPR(o))); return o; }
+  async function nextDayNo_(table, col, prefix) {
+    const d = await q(sb.from(table).select(col).like(col, prefix + '%'));
+    let mx = 0; d.forEach(r => { mx = Math.max(mx, parseInt(String(r[col]).slice(prefix.length), 10) || 0); });
+    return prefix + String(mx + 1).padStart(3, '0');
+  }
+  async function savePayReq(p) {
+    await me(); need(['管理者', '輸入員', '申請人']);
+    const [accs, pars, deps] = await Promise.all([all('acct_accounts', 'code'), all('acct_partners', 'code', 'code'), all('acct_depts', 'code', 'code')]);
+    const a = accs.find(x => x.code === String(p.acc || '').trim());
+    const payee = String(p.payee || '').trim(), purpose = String(p.purpose || '').trim(), amount = r2(p.amount), tax = r2(p.tax);
+    if (!payee) E('請填受款人');
+    if (!purpose) E('請填用途說明');
+    if (!a || a.active === false) E('請選擇正確的科目');
+    if (!(amount > 0)) E('金額要大於 0');
+    if (tax < 0 || tax >= amount) E('稅額不正確');
+    if (PAY_METHODS.indexOf(p.method) < 0) E('請選擇付款方式');
+    if (p.dueDate && !isDate(p.dueDate)) E('預計付款日格式錯誤');
+    if (p.partner && !pars.some(x => x.code === p.partner)) E('找不到往來對象 ' + p.partner);
+    if (a.aux === '往來對象' && !p.partner) E('科目「' + a.name + '」要選往來對象');
+    if (p.dept && !deps.some(x => x.code === p.dept)) E('找不到部門 ' + p.dept);
+    const invNo = String(p.invNo || '').trim().toUpperCase();
+    if (invNo && !/^[A-Z]{2}\d{8}$/.test(invNo)) E('發票號碼格式應為 2 個英文字母＋8 碼數字，例如 AB12345678');
+    if (p.invDate && !isDate(p.invDate)) E('發票日期格式錯誤');
+    if (p.invFmt && !INV_IN[p.invFmt]) E('憑證格式不正確');
+    const sellerTaxId = String(p.sellerTaxId || '').trim();
+    if (sellerTaxId && !/^\d{8}$/.test(sellerTaxId)) E('賣方統編應為 8 碼數字');
+    let o;
+    if (p.no) {
+      o = await getPR_(p.no);
+      if ([PRS.PENDING, PRS.REJECTED].indexOf(o.status) < 0) E('只有「待核准」或「已退回」的憑單可以修改');
+      if (U.role !== '管理者' && o.reqBy.toLowerCase() !== U.email) E('只能修改自己申請的憑單');
+    } else {
+      const t = today_();
+      o = { no: await nextDayNo_('acct_payreqs', 'no', 'P' + t.replace(/-/g, '') + '-'), reqDate: t, reqBy: U.email, reqName: U.name };
+    }
+    Object.assign(o, { payee, partner: String(p.partner || ''), purpose, acc: a.code, dept: String(p.dept || ''), amount, tax, method: p.method, dueDate: String(p.dueDate || ''),
+      payeeBank: String(p.payeeBank || ''), note: String(p.note || ''), status: PRS.PENDING, apBy: '', apAt: '', rejectReason: '', paidDate: '', bank: '', voucherNo: '', paidBy: '',
+      invNo, invDate: String(p.invDate || ''), invFmt: String(p.invFmt || ''), sellerTaxId });
+    await writePR_(o);
+    log_(p.no ? '修改支付憑單' : '新增支付憑單', o.no, payee + ' ' + amount + ' ' + purpose);
+    return o;
+  }
+  async function approvePayReq(no) {
+    await me(); need(['管理者']);
+    const o = await getPR_(no);
+    if (o.status !== PRS.PENDING) E('只有「待核准」的憑單可以核准');
+    Object.assign(o, { status: PRS.APPROVED, apBy: U.name, apAt: now_(), rejectReason: '' });
+    await writePR_(o); log_('核准支付憑單', no, o.payee + ' ' + o.amount); return o;
+  }
+  async function rejectPayReq(no, reason) {
+    await me(); need(['管理者']);
+    reason = String(reason || '').trim(); if (!reason) E('請填退回原因');
+    const o = await getPR_(no);
+    if ([PRS.PENDING, PRS.APPROVED].indexOf(o.status) < 0) E('這張憑單目前不能退回');
+    Object.assign(o, { status: PRS.REJECTED, rejectReason: reason, apBy: U.name, apAt: now_() });
+    await writePR_(o); log_('退回支付憑單', no, reason); return o;
+  }
+  async function voidPayReq(no) {
+    await me(); need(['管理者', '輸入員', '申請人']);
+    const o = await getPR_(no);
+    if ([PRS.PENDING, PRS.REJECTED, PRS.APPROVED].indexOf(o.status) < 0) E('已付款的憑單要先取消付款才能作廢');
+    if (U.role !== '管理者' && o.reqBy.toLowerCase() !== U.email) E('只能作廢自己申請的憑單');
+    o.status = PRS.VOID; await writePR_(o); log_('作廢支付憑單', no, ''); return o;
+  }
+  async function payPayReq(no, info) {
+    await me(); need(['管理者', '輸入員']);
+    const o = await getPR_(no);
+    if (o.status !== PRS.APPROVED) E('只有「已核准」的憑單可以登記付款');
+    const date = String(info && info.date || '');
+    const bank = (await all('acct_banks', 'code')).find(b => b.code === String(info && info.bank));
+    if (!bank) E('請選擇付款帳戶');
+    const st = await settings_(), taxAcc = st['進項稅額科目'] || '1268';
+    const amount = r2(o.amount), tax = r2(o.tax);
+    const lines = [{ acc: o.acc, dr: r2(amount - tax), cr: 0, dept: o.dept, partner: o.partner, lmemo: o.payee }];
+    if (tax > 0) lines.push({ acc: taxAcc, dr: tax, cr: 0, lmemo: o.payee });
+    lines.push({ acc: s(bank.acc), dr: 0, cr: amount, lmemo: o.payee });
+    const v = await saveVoucherCore_({ date, type: '支出', memo: '支付憑單 ' + o.no + '：' + o.purpose, lines }, '支付憑單');
+    Object.assign(o, { status: PRS.PAID, paidDate: date, bank: bank.code, voucherNo: v.no, paidBy: U.name });
+    await writePR_(o); log_('支付憑單付款', no, '傳票 ' + v.no);
+    let inv = null;
+    if (o.invNo || tax > 0) inv = await writeInvoice_({ kind: '進項', date: o.invDate || date, invNo: o.invNo, taxId: o.sellerTaxId, cpName: o.payee,
+      fmt: o.invFmt || (o.invNo ? '21' : '22'), net: r2(amount - tax), tax, deduct: /^1[45]/.test(o.acc) ? '固定資產' : '進貨及費用', taxType: '應稅', voucherNo: v.no, prNo: o.no, note: '' });
+    return { req: o, voucher: v, invoice: inv };
+  }
+  async function unpayPayReq(no) {
+    await me(); need(['管理者']);
+    const o = await getPR_(no);
+    if (o.status !== PRS.PAID) E('這張憑單不是「已付款」');
+    let deleted = '';
+    if (o.voucherNo) { const ex = await q(sb.from('acct_vouchers').select('no').eq('no', o.voucherNo)); if (ex.length) { await deleteVoucherCore_(o.voucherNo, true); deleted = o.voucherNo; } }
+    Object.assign(o, { status: PRS.APPROVED, paidDate: '', bank: '', voucherNo: '', paidBy: '' });
+    await writePR_(o);
+    const dl = await q(sb.from('acct_invoices').select('id').eq('pr_no', no)), delInv = dl.map(x => x.id);
+    if (delInv.length) await q(sb.from('acct_invoices').delete().in('id', delInv));
+    log_('取消付款', no, (deleted ? '刪除傳票 ' + deleted : '') + (delInv.length ? ' 刪除發票 ' + delInv.join(',') : ''));
+    return { req: o, deletedNo: deleted, deletedInvoices: delInv };
+  }
+
+  /* ───── 附件（存在 Supabase 私有儲存區 acct，路徑＝單號/檔案ID.副檔名）───── */
+  const ATT_MAX = 8 * 1024 * 1024;
+  async function attRefCheck_(ref, forEdit) {
+    ref = String(ref);
+    if (/^\d{8}-\d{3}$/.test(ref)) {
+      if (U.role === '申請人') E('沒有權限');
+      const v = await q(sb.from('acct_vouchers').select('no').eq('no', ref)); if (!v.length) E('找不到傳票 ' + ref + '，請先儲存傳票再上傳單據。'); return;
+    }
+    if (/^I\d+$/.test(ref)) {
+      if (U.role === '申請人') E('沒有權限');
+      const v = await q(sb.from('acct_invoices').select('id').eq('id', ref)); if (!v.length) E('找不到發票紀錄 ' + ref + '，請先儲存發票再上傳單據。'); return;
+    }
+    if (ref.charAt(0) === 'P') {
+      const pr = await getPR_(ref), mine = pr.reqBy.toLowerCase() === U.email;
+      if (U.role === '申請人' && !mine) E('只能看自己申請的憑單');
+      if (forEdit) {
+        if (U.role === '申請人' && [PRS.PENDING, PRS.REJECTED].indexOf(pr.status) < 0) E('憑單核准後，申請人就不能再改單據');
+        if (pr.status === PRS.VOID) E('已作廢的憑單不能改單據');
+      }
+      return;
+    }
+    E('不支援的單號：' + ref);
+  }
+  const ext = (name, mime) => (String(name).match(/\.([a-z0-9]{1,5})$/i) || [, mime === 'application/pdf' ? 'pdf' : (mime.split('/')[1] || 'bin')])[1].toLowerCase();
+  async function uploadAttachment(ref, name, mime, b64) {
+    await me(); await attRefCheck_(ref, true);
+    mime = String(mime || '');
+    if (!/^image\/(jpeg|png|gif|webp)$/.test(mime) && mime !== 'application/pdf') E('只能上傳照片（JPG、PNG）或 PDF');
+    const bin = atob(String(b64 || '')), bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    if (!bytes.length) E('檔案是空的');
+    if (bytes.length > ATT_MAX) E('檔案太大（上限 8 MB）');
+    name = String(name || '單據').replace(/[\\\/:*?"<>|]/g, '_').slice(0, 120);
+    const id = 'F' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+    const path = ref + '/' + id + '.' + ext(name, mime);
+    const up = await sb.storage.from('acct').upload(path, new Blob([bytes], { type: mime }), { contentType: mime });
+    if (up.error) throw dbE(up.error);
+    const o = { id, ref: String(ref), name, mime, size: bytes.length, by: U.name, at: new Date().toISOString(), url: path };
+    try { await q(sb.from('acct_attachments').insert(o)); } catch (e) { await sb.storage.from('acct').remove([path]); throw e; }
+    log_('上傳單據', ref, name + '（' + Math.round(bytes.length / 1024) + ' KB）');
+    return mAtt(o);
+  }
+  async function attRow_(id) { const d = await q(sb.from('acct_attachments').select('*').eq('id', id)); if (!d.length) E('找不到這個單據，可能已被刪除，請重新整理。'); return d[0]; }
+  async function getAttachment(id) {
+    await me(); const a = await attRow_(id); await attRefCheck_(a.ref, false);
+    const dl = await sb.storage.from('acct').download(a.url);
+    if (dl.error) E('打不開這個單據（檔案可能已被刪除）。');
+    const buf = new Uint8Array(await dl.data.arrayBuffer());
+    let bin = ''; for (let i = 0; i < buf.length; i += 0x8000) bin += String.fromCharCode.apply(null, buf.subarray(i, i + 0x8000));
+    return { id, name: a.name, mime: a.mime, data: btoa(bin) };
+  }
+  async function trashAttsOf_(ref) {
+    const d = await q(sb.from('acct_attachments').select('id,url').eq('ref', ref));
+    if (!d.length) return 0;
+    await sb.storage.from('acct').remove(d.map(x => x.url).filter(Boolean));
+    await q(sb.from('acct_attachments').delete().eq('ref', ref));
+    return d.length;
+  }
+  async function deleteAttachment(id) {
+    await me(); const a = await attRow_(id); await attRefCheck_(a.ref, true);
+    if (a.url) await sb.storage.from('acct').remove([a.url]);
+    await q(sb.from('acct_attachments').delete().eq('id', id));
+    log_('刪除單據', a.ref, a.name); return true;
+  }
+
+  /* ───── 固定傳票 ───── */
+  async function saveRecurring(r) {
+    await me(); need(['管理者', '輸入員']);
+    const name = String(r.name || '').trim(), day = parseInt(r.day, 10);
+    if (!name) E('請填範本名稱');
+    if (!(day >= 1 && day <= 31)) E('每月幾號要填 1～31（填 31 代表月底）');
+    if (['收入', '支出', '轉帳'].indexOf(r.type) < 0) E('傳票類別錯誤');
+    const accs = await all('acct_accounts', 'code'), am = {}; accs.forEach(a => am[a.code] = a);
+    const lines = (r.lines || []).filter(l => l.acc || Number(l.dr) || Number(l.cr)).map((l, i) => {
+      const a = am[String(l.acc)]; if (!a) E('第 ' + (i + 1) + ' 行：找不到科目「' + l.acc + '」');
+      const dr = r2(l.dr), cr = r2(l.cr);
+      if ((dr > 0) === (cr > 0)) E('第 ' + (i + 1) + ' 行：借方、貸方只能填一邊');
+      if (a.aux === '往來對象' && !l.partner) E('第 ' + (i + 1) + ' 行：科目「' + a.name + '」要填往來對象');
+      return { acc: String(l.acc), dr, cr, dept: String(l.dept || ''), partner: String(l.partner || ''), lmemo: String(l.lmemo || '') };
+    });
+    if (lines.length < 2) E('至少要兩行分錄');
+    if (Math.abs(r2(lines.reduce((x, l) => x + l.dr, 0)) - r2(lines.reduce((x, l) => x + l.cr, 0))) > 0.004) E('借貸不平衡');
+    let o = null;
+    if (r.id) { const d = await q(sb.from('acct_recurring').select('*').eq('id', r.id)); if (!d.length) E('找不到固定傳票 ' + r.id); o = d[0]; }
+    else { const d = await all('acct_recurring', 'id', 'id'); let mx = 0; d.forEach(x => mx = Math.max(mx, parseInt(String(x.id).replace(/^R/, ''), 10) || 0)); o = { id: 'R' + String(mx + 1).padStart(3, '0'), last_ym: null, last_no: null }; }
+    Object.assign(o, { name, day, type: r.type, memo: String(r.memo || ''), lines, active: r.active !== '否', by: U.name, at: new Date().toISOString() });
+    await q(sb.from('acct_recurring').upsert(o));
+    log_(r.id ? '修改固定傳票' : '新增固定傳票', o.id, name);
+    return mRec(o);
+  }
+  async function deleteRecurring(id) {
+    await me(); need(['管理者', '輸入員']);
+    const d = await q(sb.from('acct_recurring').select('*').eq('id', id)); if (!d.length) E('找不到固定傳票 ' + id);
+    await q(sb.from('acct_recurring').delete().eq('id', id)); log_('刪除固定傳票', id, d[0].name); return true;
+  }
+  async function runRecurring(ids, ym, force) {
+    await me(); need(['管理者', '輸入員']);
+    if (!/^\d{4}-\d{2}$/.test(String(ym))) E('月份格式錯誤');
+    const y = +ym.slice(0, 4), m = +ym.slice(5, 7), last = new Date(y, m, 0).getDate();
+    const done = [], skipped = [], errors = [];
+    for (const id of (ids || [])) {
+      const d = await q(sb.from('acct_recurring').select('*').eq('id', id)); const o = d[0];
+      if (!o) { errors.push({ id, msg: '找不到範本' }); continue; }
+      if (o.last_ym && o.last_ym >= ym && !force) { skipped.push({ id, name: o.name, no: o.last_no }); continue; }
+      const date = ym + '-' + p2(Math.min(parseInt(o.day, 10) || 1, last));
+      try {
+        const memo = (o.memo || o.name).replace(/\{月\}/g, String(m)).replace(/\{年\}/g, String(y));
+        const v = await saveVoucherCore_({ date, type: o.type, memo, lines: JSON.parse(JSON.stringify(o.lines || [])) }, '固定傳票');
+        if (!o.last_ym || ym >= o.last_ym) await q(sb.from('acct_recurring').update({ last_ym: ym, last_no: v.no }).eq('id', id));
+        done.push({ id, name: o.name, no: v.no, lines: v.lines });
+      } catch (e) { errors.push({ id, name: o.name, msg: String(e && e.message || e) }); }
+    }
+    return { done, skipped, errors, recurring: (await all('acct_recurring', 'id')).map(mRec) };
+  }
+
+  /* ───── 發票（401 用）───── */
+  async function writeInvoice_(o) {
+    const d = await all('acct_invoices', 'id', 'id'); let mx = 0; d.forEach(r => mx = Math.max(mx, parseInt(String(r.id).replace(/^I/, ''), 10) || 0));
+    o.id = 'I' + String(mx + 1).padStart(5, '0');
+    const row = uInv(o); await q(sb.from('acct_invoices').insert(row)); return mInv(row);
+  }
+  function checkInvoice_(o) {
+    if (['進項', '銷項'].indexOf(o.kind) < 0) E('請選進項或銷項');
+    if (!isDate(o.date)) E('發票日期格式錯誤');
+    const fmts = o.kind === '進項' ? INV_IN : INV_OUT;
+    if (!fmts[o.fmt]) E('格式代號不正確');
+    o.invNo = String(o.invNo || '').trim().toUpperCase();
+    const summary = ['26', '27', '28', '36'].indexOf(o.fmt) >= 0;
+    if (o.invNo && !/^[A-Z]{2}\d{8}$/.test(o.invNo) && o.fmt !== '28') E('發票號碼格式應為 2 個英文字母＋8 碼數字');
+    if (!o.invNo && !summary && !o.note) E('請填發票號碼（彙總登錄請在備註說明張數與期間）');
+    o.taxId = String(o.taxId || '').trim();
+    if (o.taxId && !/^\d{8}$/.test(o.taxId)) E('統編應為 8 碼數字');
+    o.net = r2(o.net); o.tax = r2(o.tax);
+    if (o.net < 0 || o.tax < 0) E('金額請填正數（退回、折讓用格式代號 23／33／34 區分）');
+    if (!(o.net + o.tax > 0)) E('請填金額');
+    if (['應稅', '零稅率', '免稅'].indexOf(o.taxType) < 0) o.taxType = '應稅';
+    if (o.kind === '進項' && ['進貨及費用', '固定資產', '不可扣抵'].indexOf(o.deduct) < 0) o.deduct = '進貨及費用';
+    if (o.kind === '銷項') o.deduct = '';
+    return o;
+  }
+  async function saveInvoice(p) {
+    await me(); need(['管理者', '輸入員']);
+    const o = checkInvoice_({ kind: p.kind, date: p.date, invNo: p.invNo, taxId: p.taxId, cpName: String(p.cpName || ''), fmt: String(p.fmt || ''), net: p.net, tax: p.tax,
+      deduct: p.deduct, taxType: p.taxType, voucherNo: String(p.voucherNo || ''), prNo: '', note: String(p.note || '') });
+    if (o.invNo) { const dup = await q(sb.from('acct_invoices').select('id').eq('kind', o.kind).eq('inv_no', o.invNo)); if (dup.some(x => x.id !== p.id)) E('發票 ' + o.invNo + ' 已經登記過了'); }
+    if (p.id) {
+      const d = await q(sb.from('acct_invoices').select('*').eq('id', p.id)); if (!d.length) E('找不到發票紀錄 ' + p.id);
+      if (d[0].pr_no) E('這張發票由支付憑單 ' + d[0].pr_no + ' 自動登記，請改支付憑單（取消付款後修改）。');
+      o.id = p.id; const row = uInv(o); await q(sb.from('acct_invoices').upsert(row));
+      log_('修改發票', o.id, o.kind + ' ' + o.invNo + ' ' + o.net + '+' + o.tax); return mInv(row);
+    }
+    const r = await writeInvoice_(o); log_('登記發票', r.id, o.kind + ' ' + o.invNo + ' ' + o.net + '+' + o.tax); return r;
+  }
+  async function deleteInvoice(id) {
+    await me(); need(['管理者', '輸入員']);
+    const d = await q(sb.from('acct_invoices').select('*').eq('id', id)); if (!d.length) E('找不到發票紀錄 ' + id);
+    if (d[0].pr_no) E('這張發票由支付憑單 ' + d[0].pr_no + ' 自動登記，要刪除請到支付憑單「取消付款」。');
+    await trashAttsOf_(id); await q(sb.from('acct_invoices').delete().eq('id', id));
+    log_('刪除發票', id, d[0].kind + ' ' + s(d[0].inv_no)); return true;
+  }
+
+  const FN = { getBootstrap, saveVoucher, deleteVoucher, saveMaster, savePayReq, approvePayReq, rejectPayReq, voidPayReq, payPayReq, unpayPayReq,
+    uploadAttachment, getAttachment, deleteAttachment, saveRecurring, deleteRecurring, runRecurring, saveInvoice, deleteInvoice };
+  return { sb, call(fn, args) { if (!FN[fn]) return Promise.reject(new Error('不支援的動作：' + fn)); return FN[fn](...(args || [])); } };
+})();
+
+</script>
+<script>
+/* ═════════════ 常數與狀態 ═════════════ */
+const ROLE = {ADMIN:'管理者', INPUT:'輸入員', VIEW:'檢視者', APPLY:'申請人'};
+const CATS = ['資產','負債','權益','營業收入','營業成本','營業費用','營業外收入','營業外支出','所得稅'];
+const PL_CATS = ['營業收入','營業成本','營業費用','營業外收入','營業外支出','所得稅'];
+const CREDIT_PL = ['營業收入','營業外收入'];
+const IS_MOCK = false;
+const S = {ui:{}, edit:{}};
+const $ = s => document.querySelector(s);
+const main = $('#main');
+
+function call(fn, ...args){
+  if (fn !== 'getBootstrap') S.mut = (S.mut||0) + 1;
+  if (IS_MOCK) return MOCK.call(fn, args);
+  return SBAPI.call(fn, args);
+}
+
+/* ═════════════ 小工具 ═════════════ */
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad = n => String(n).padStart(2,'0');
+const r2 = n => Math.round((+n||0)*100)/100;
+function today(){ const d=new Date(); return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`; }
+function addDays(s,n){ const [y,m,d]=s.split('-').map(Number); const t=new Date(Date.UTC(y,m-1,d+n)); return t.toISOString().slice(0,10); }
+function monthEnd(ym){ const [y,m]=ym.split('-').map(Number); return new Date(Date.UTC(y,m,0)).toISOString().slice(0,10); }
+function addMonths(ym,n){ const [y,m]=ym.split('-').map(Number); const t=new Date(Date.UTC(y,m-1+n,1)); return t.toISOString().slice(0,7); }
+function fyStartMonth(){ return Math.min(12, Math.max(1, parseInt(S.settings['會計年度起始月'],10) || 1)); }
+function fyStart(d){ const m0=fyStartMonth(); const [y,m]=d.split('-').map(Number); return `${m>=m0?y:y-1}-${pad(m0)}-01`; }
+function fyEnd(d){ return addDays(addMonths(fyStart(d).slice(0,7),12)+'-01',-1); }
+function daysBetween(a,b){ return Math.round((Date.parse(b)-Date.parse(a))/86400000); }
+function fmt(n, blankZero){ n=r2(n); if (blankZero && Math.abs(n)<0.005) return ''; return n.toLocaleString('zh-TW',{maximumFractionDigits:2}); }
+function td(n, blankZero, cls=''){ n=r2(n); return `<td class="num ${n<0?'neg':''} ${cls}">${fmt(n,blankZero)}</td>`; }
+function fmtShort(n){ const a=Math.abs(n); if (a>=1e8) return r2(n/1e8).toLocaleString('zh-TW',{maximumFractionDigits:1})+'億'; if (a>=1e4) return (Math.round(n/1e3)/10).toLocaleString('zh-TW')+'萬'; return Math.round(n).toLocaleString('zh-TW'); }
+function pct(a,b){ return b ? (a/b*100).toFixed(1)+'%' : ''; }
+function parseNum(v){ return r2(String(v||'').replace(/,/g,'')); }
+function codeOf(v){ return String(v||'').trim().split(/\s+/)[0]; }
+function toast(msg, err){ const d=document.createElement('div'); d.textContent=msg; if(err) d.className='err'; $('#toast').appendChild(d); setTimeout(()=>d.remove(), err?7000:3200); }
+function errMsg(e){ return (e && (e.message||e)) + ''; }
+const isAdmin = () => S.user.role === ROLE.ADMIN;
+const canInput = () => S.user.role === ROLE.ADMIN || S.user.role === ROLE.INPUT;
+const isApply = () => S.user.role === ROLE.APPLY;          // 申請人：只能用支付憑單
+const canApply = () => canInput() || isApply();
+
+function accName(c){ const a=S.accMap[c]; return a ? a.name : `（未知科目 ${c}）`; }
+function accLabel(c){ return c ? `${c} ${S.accMap[c]?S.accMap[c].name:''}`.trim() : ''; }
+function partnerLabel(c){ return c ? `${c} ${S.partMap[c]?S.partMap[c].name:''}`.trim() : ''; }
+function deptName(c){ return c ? (S.deptMap[c] ? S.deptMap[c].name : c) : ''; }
+function isPL(a){ return PL_CATS.includes(a.cat); }
+function retainedCode(){ return String(S.settings['累積盈虧科目'] || '3351'); }
+function codeList(key){ return String(S.settings[key]||'').split(/[,，\s]+/).filter(Boolean); }
+
+/* ═════════════ 載入 ═════════════ */
+async function boot(){
+  if (IS_MOCK) $('#mockbar').style.display='block';
+  try { const d = await call('getBootstrap'); ingest(d); markSynced(d); renderNav(); go(isApply() ? 'pay' : 'dash'); startAutoSync(); }
+  catch(e){ main.innerHTML = `<div class="card"><h2>無法載入</h2><p>${esc(errMsg(e))}</p><p><a href="./" target="_top">→ 打開宇河子 ERP 登入</a></p></div>`; }
+}
+async function reload(){
+  try { const d = await call('getBootstrap'); ingest(d); markSynced(d); renderNav(); go(S.page, {keepDraft:true}); toast('已更新為最新資料'); }
+  catch(e){ toast(errMsg(e), true); }
+}
+
+/* ═════════════ 自動更新：每 3 分鐘抓一次，正在輸入／編輯時暫停 ═════════════ */
+const AUTO_SYNC_MS = 3*60*1000;
+function dataSig(d){
+  const s = JSON.stringify([d.lines, d.payreqs, d.accounts, d.depts, d.partners, d.banks, d.settings, d.users]);
+  let h = 0; for (let i=0; i<s.length; i++) h = (h*31 + s.charCodeAt(i)) | 0;
+  return s.length + ':' + h;
+}
+function markSynced(d){
+  S.sig = dataSig(d); S.lastSync = Date.now();
+  const t = new Date(); $('#sync').textContent = `已同步 ${pad(t.getHours())}:${pad(t.getMinutes())}`;
+}
+function userBusy(){
+  const a = document.activeElement;
+  const p = S.page || '';
+  return p === 'entry'
+    || ((p.startsWith('m:') || p === 'settings') && Object.keys(S.edit||{}).length > 0)
+    || (p === 'pay' && !!S.prDraft)
+    || document.body.classList.contains('printing')
+    || (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName));
+}
+async function autoSync(){
+  if (S.syncing || document.hidden || userBusy()) return;
+  S.syncing = true;
+  const mut0 = S.mut || 0;
+  try {
+    const d = await call('getBootstrap');
+    if ((S.mut||0) !== mut0 || userBusy()) return;   // 抓的時候有人存檔或開始輸入：這次先不套用
+    if (dataSig(d) === S.sig) { markSynced(d); return; }
+    const y = window.scrollY;
+    ingest(d); markSynced(d); renderNav(); go(S.page, {keepDraft:true}); window.scrollTo(0, y);
+    toast('有新資料，畫面已自動更新');
+  } catch(e) { /* 網路斷線等：下次再試，不打擾 */ }
+  finally { S.syncing = false; }
+}
+function startAutoSync(){
+  setInterval(() => { if (Date.now() - (S.lastSync||0) >= AUTO_SYNC_MS) autoSync(); }, 30*1000);
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden && Date.now() - (S.lastSync||0) >= 60*1000) autoSync();
+  });
+}
+function ingest(d){
+  S.user = d.user; S.settings = d.settings || {};
+  S.acc = (d.accounts||[]).map(a => ({...a, code:String(a.code)})).sort((a,b)=>a.code.localeCompare(b.code));
+  S.depts = (d.depts||[]).map(x => ({...x, code:String(x.code)})).sort((a,b)=>a.code.localeCompare(b.code));
+  S.partners = (d.partners||[]).map(x => ({...x, code:String(x.code)})).sort((a,b)=>a.code.localeCompare(b.code));
+  S.banks = (d.banks||[]).map(x => ({...x, code:String(x.code), acc:String(x.acc)})).sort((a,b)=>a.code.localeCompare(b.code));
+  S.users = d.users || [];
+  S.payreqs = (d.payreqs||[]).map(normPR);
+  S.atts = (d.attachments||[]).map(a => ({...a, id:String(a.id), ref:String(a.ref), size:+a.size||0}));
+  S.recurring = (d.recurring||[]).map(normRec);
+  S.invoices = (d.invoices||[]).map(normInv);
+  const all = (d.lines||[]).map(normLine);
+  S.lines = all.filter(l => l.no && /^\d{4}-\d{2}-\d{2}$/.test(l.date) && !isNaN(Date.parse(l.date)));
+  S.badLines = all.length - S.lines.length;
+  S.edit = {};
+  indexAll();
+  $('#co').textContent = S.settings['公司名稱'] ? `｜${S.settings['公司名稱']}` : '';
+  $('#who').textContent = `${S.user.name}（${S.user.role}）`;
+}
+function normLine(l){
+  return {...l, no:String(l.no), date:String(l.date).slice(0,10), acc:String(l.acc), line:+l.line||0, dr:+l.dr||0, cr:+l.cr||0,
+    dept:String(l.dept||''), partner:String(l.partner||''), due:String(l.due||''), memo:String(l.memo||''), lmemo:String(l.lmemo||''), type:String(l.type||'')};
+}
+function indexAll(){
+  S.accMap = Object.fromEntries(S.acc.map(a=>[a.code,a]));
+  S.deptMap = Object.fromEntries(S.depts.map(a=>[a.code,a]));
+  S.partMap = Object.fromEntries(S.partners.map(a=>[a.code,a]));
+  S.lines.sort((a,b)=> a.date<b.date?-1:a.date>b.date?1: a.no<b.no?-1:a.no>b.no?1: a.line-b.line);
+  S.byNo = {};
+  for (const l of S.lines) (S.byNo[l.no] ||= []).push(l);
+  $('#dl-acc').innerHTML = S.acc.filter(a=>a.active!=='否').map(a=>`<option value="${esc(a.code+' '+a.name)}">`).join('');
+  $('#dl-partner').innerHTML = S.partners.filter(a=>a.active!=='否').map(a=>`<option value="${esc(a.code+' '+a.name)}">`).join('');
+}
+
+/* ═════════════ 導覽 ═════════════ */
+const PAGES = [
+  {id:'dash', label:'儀表板'},
+  {id:'entry', label:'傳票輸入', cond:canInput},
+  {id:'list', label:'傳票查詢'},
+  {id:'pay', label:'支付憑單', badge:()=>prTodo().length},
+  {id:'rec', label:'固定傳票', cond:canInput, badge:()=>recTodo(today().slice(0,7)).length},
+  {grp:'營業稅'},
+  {id:'inv', label:'發票登記'}, {id:'vat', label:'401 申報'},
+  {grp:'財務報表'},
+  {id:'is', label:'損益表'}, {id:'mpl', label:'月別損益'}, {id:'dpl', label:'部門損益'},
+  {id:'bs', label:'資產負債表'}, {id:'tb', label:'試算表'}, {id:'gl', label:'明細帳'},
+  {grp:'往來與資金'},
+  {id:'arap', label:'應收應付'}, {id:'bank', label:'銀行存款'},
+  {grp:'基本資料'},
+  {id:'m:科目', label:'會計科目'}, {id:'m:往來對象', label:'客戶／廠商'}, {id:'m:部門', label:'部門'}, {id:'m:銀行帳戶', label:'銀行帳戶'},
+  {id:'settings', label:'系統設定', cond:isAdmin},
+];
+function renderNav(){
+  $('#nav').innerHTML = PAGES.filter(p => isApply() ? p.id === 'pay' : (!p.cond || p.cond())).map(p => p.grp ? `<div class="grp">${p.grp}</div>`
+    : `<a data-p="${p.id}" class="${S.page===p.id?'on':''}" onclick="go('${p.id}')">${p.label}${p.badge && p.badge() ? `<span class="cnt">${p.badge()}</span>` : ''}</a>`).join('');
+}
+function go(id, opt={}){
+  if (isApply() && id !== 'pay') id = 'pay';
+  if (S.page === 'entry' && id !== 'entry' && S.draftDirty && !confirmLeave()) return;
+  if (id === 'entry' && !opt.keepDraft) { S.draft = null; S.draftDirty = false; }
+  S.page = id;
+  document.querySelectorAll('#nav a').forEach(a => a.classList.toggle('on', a.dataset.p === id));
+  const fn = {dash:pageDash, entry:pageEntry, list:pageList, tb:pageTB, is:pageIS, mpl:pageMPL, dpl:pageDPL, bs:pageBS, gl:pageGL,
+              arap:pageARAP, bank:pageBank, settings:pageSettings, pay:pagePay, rec:pageRec, inv:pageInv, vat:pageVat}[id];
+  try {
+    if (fn) fn(); else if (id.startsWith('m:')) pageMaster(id.slice(2));
+  } catch(e){ console.error(e); main.innerHTML = `<div class="card"><h2>畫面錯誤</h2><pre>${esc(e.stack||e)}</pre></div>`; }
+  window.scrollTo(0,0);
+}
+function confirmLeave(){ return window.confirm('傳票還沒儲存，確定要離開嗎？'); }
+
+/* ═════════════ 期間篩選 ═════════════ */
+function ui(page, defaults){ return S.ui[page] ||= {...defaults}; }
+function defaultPeriod(){ const t=today(); return {from:t.slice(0,7)+'-01', to:monthEnd(t.slice(0,7))}; }
+function presets(){
+  const t=today(), ym=t.slice(0,7), lm=addMonths(ym,-1);
+  const q0 = Math.floor((+ym.slice(5)-1)/3)*3+1, qs=`${ym.slice(0,4)}-${pad(q0)}`;
+  const fs=fyStart(t), lfs=fyStart(addDays(fs,-1));
+  return [['本月',ym+'-01',monthEnd(ym)],['上月',lm+'-01',monthEnd(lm)],['本季',qs+'-01',monthEnd(addMonths(qs,2))],
+          ['本年度',fs,fyEnd(t)],['上年度',lfs,addDays(fs,-1)]];
+}
+function periodHTML(u){
+  return `<label>起<input type="date" data-k="from" value="${u.from}"></label><label>迄<input type="date" data-k="to" value="${u.to}"></label>
+    <div class="presets">${presets().map(p=>`<button class="chip" data-pf="${p[1]}" data-pt="${p[2]}">${p[0]}</button>`).join('')}</div>`;
+}
+// 把 .filters 內 data-k 欄位與 u 綁定，變動時呼叫 rerun
+function bindFilters(u, rerun){
+  const box = main.querySelector('.filters'); if (!box) return;
+  box.querySelectorAll('[data-k]').forEach(el => el.addEventListener('change', () => {
+    let v = el.value;
+    if (el.list && el.list.id === 'dl-acc') v = codeOf(v);
+    if (el.list && el.list.id === 'dl-partner') v = codeOf(v);
+    u[el.dataset.k] = v; rerun();
+  }));
+  box.querySelectorAll('[data-pf]').forEach(b => b.addEventListener('click', () => { u.from=b.dataset.pf; u.to=b.dataset.pt; rerun(); }));
+}
+function head(title, sub, extra=''){
+  return `<div class="pagehead"><h1>${title}</h1>${sub?`<span class="sub">${sub}</span>`:''}<div class="actions">${extra}
+    <button class="btn" onclick="exportCSV('${esc(title)}')">匯出 CSV</button><button class="btn" onclick="window.print()">列印</button></div></div>`;
+}
+function exportCSV(name){
+  const t = main.querySelector('table.grid:not(.vat)') || main.querySelector('table.grid'); if (!t) return toast('這頁沒有表格可以匯出', true);
+  const rows = [...t.querySelectorAll('tr')].filter(tr=>tr.offsetParent!==null).map(tr => [...tr.children].map(c => {
+    const inp = c.querySelector('input,select'); let v = inp ? inp.value : c.innerText.trim();
+    if (c.classList.contains('num')) v = v.replace(/,/g,'');
+    return /[",\n]/.test(v) ? `"${v.replace(/"/g,'""')}"` : v;
+  }).join(','));
+  const blob = new Blob(['﻿'+rows.join('\r\n')], {type:'text/csv;charset=utf-8'});
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `${name}_${today()}.csv`;
+  document.body.appendChild(a); a.click(); setTimeout(()=>{URL.revokeObjectURL(a.href); a.remove();}, 500);
+}
+function accOptions(sel, filter=()=>true, blank='（全部）'){
+  return `<option value="">${blank}</option>` + S.acc.filter(filter).map(a=>`<option value="${a.code}" ${a.code===sel?'selected':''}>${esc(a.code+' '+a.name)}</option>`).join('');
+}
+function deptOptions(sel, blank='（全部）'){
+  return `<option value="">${blank}</option>` + S.depts.map(d=>`<option value="${d.code}" ${d.code===sel?'selected':''}>${esc(d.code+' '+d.name)}</option>`).join('');
+}
+
+/* ═════════════ 計算核心 ═════════════ */
+// 借方為正的餘額；損益科目在會計年度起點之前的累計，轉入累積盈虧
+function balances(pred, fy){
+  const m = {}; let prior = 0;
+  for (const l of S.lines){
+    if (!pred(l)) continue;
+    const a = S.accMap[l.acc]; const x = l.dr - l.cr;
+    if (a && isPL(a) && l.date < fy){ prior += x; continue; }
+    m[l.acc] = (m[l.acc]||0) + x;
+  }
+  if (prior){ const r = retainedCode(); m[r] = (m[r]||0) + prior; }
+  return m;
+}
+const openingBal = from => balances(l => l.date < from, fyStart(from));
+const balAsOf = d => balances(l => l.date <= d, fyStart(d));
+function periodSums(from, to, extra=()=>true){
+  const m = {};
+  for (const l of S.lines){ if (l.date<from || l.date>to || !extra(l)) continue; const o = m[l.acc] ||= {dr:0,cr:0}; o.dr+=l.dr; o.cr+=l.cr; }
+  return m;
+}
+// 損益表結構：cols = [{label, pred}]
+function plRows(cols){
+  const vals = cols.map(c => { const m = {}; for (const l of S.lines){ if (!c.pred(l)) continue; const a=S.accMap[l.acc]; if (!a || !isPL(a)) continue; m[l.acc]=(m[l.acc]||0)+(l.dr-l.cr); } return m; });
+  const disp = (a, x) => CREDIT_PL.includes(a.cat) ? -x : x;
+  const tot = {}; const rows = [];
+  const nz = arr => arr.some(v => Math.abs(v) > 0.004);
+  for (const cat of PL_CATS){
+    const accs = S.acc.filter(a => a.cat === cat);
+    const sub = cols.map(()=>0); const accRows = [];
+    for (const a of accs){
+      const v = vals.map(m => disp(a, m[a.code]||0));
+      v.forEach((x,i)=>sub[i]+=x);
+      if (nz(v)) accRows.push({kind:'acc', code:a.code, label:`${a.code} ${a.name}`, v});
+    }
+    tot[cat] = sub;
+    rows.push({kind:'head', label:cat});
+    rows.push(...accRows);
+    rows.push({kind:'sub', label: cat==='營業收入' ? '營業收入淨額' : cat+'合計', v:sub});
+    const f = fn => cols.map((_,i)=>fn(i));
+    if (cat === '營業成本') rows.push({kind:'total', label:'營業毛利', v:f(i=>tot['營業收入'][i]-tot['營業成本'][i])});
+    if (cat === '營業費用') rows.push({kind:'total', label:'營業淨利', v:f(i=>tot['營業收入'][i]-tot['營業成本'][i]-tot['營業費用'][i])});
+    if (cat === '營業外支出') rows.push({kind:'total', label:'稅前淨利', v:f(i=>tot['營業收入'][i]-tot['營業成本'][i]-tot['營業費用'][i]+tot['營業外收入'][i]-tot['營業外支出'][i])});
+    if (cat === '所得稅') rows.push({kind:'total', label:'本期淨利', v:f(i=>tot['營業收入'][i]-tot['營業成本'][i]-tot['營業費用'][i]+tot['營業外收入'][i]-tot['營業外支出'][i]-tot['所得稅'][i])});
+  }
+  return {rows, revenue: tot['營業收入']};
+}
+// 單月份彙總（儀表板用）
+function monthAgg(){
+  const m = {};
+  for (const l of S.lines){
+    const a = S.accMap[l.acc]; if (!a || !isPL(a)) continue;
+    const o = m[l.date.slice(0,7)] ||= {營業收入:0,營業成本:0,營業費用:0,營業外收入:0,營業外支出:0,所得稅:0};
+    o[a.cat] += CREDIT_PL.includes(a.cat) ? (l.cr-l.dr) : (l.dr-l.cr);
+  }
+  for (const k in m){ const o=m[k]; o.gross=o.營業收入-o.營業成本; o.net=o.gross-o.營業費用+o.營業外收入-o.營業外支出-o.所得稅; }
+  return m;
+}
+function counterparts(l){
+  const others = (S.byNo[l.no]||[]).filter(x => (l.dr>0 ? x.cr>0 : x.dr>0) && x.acc!==l.acc);
+  const names = [...new Set(others.map(x=>accName(x.acc)))];
+  return names.length > 2 ? names.slice(0,2).join('、')+' 等' : names.join('、');
+}
+
+/* ═════════════ 圖表 ═════════════ */
+function niceTicks(min, max, n=4){
+  if (min===max){ max = min + 1; }
+  const raw = (max-min)/n, p = Math.pow(10, Math.floor(Math.log10(raw))), f = raw/p;
+  const step = (f<=1?1:f<=2?2:f<=2.5?2.5:f<=5?5:10)*p;
+  const lo = Math.floor(min/step)*step, hi = Math.ceil(max/step)*step, t=[];
+  for (let v=lo; v<=hi+step/2; v+=step) t.push(r2(v));
+  return t;
+}
+function barPath(x, w, y0, y1){
+  const h = Math.abs(y1-y0); if (h < 0.5) return '';
+  const r = Math.min(4, w/2, h);
+  if (y1 < y0) return `M${x},${y0}V${y1+r}Q${x},${y1} ${x+r},${y1}H${x+w-r}Q${x+w},${y1} ${x+w},${y1+r}V${y0}Z`;
+  return `M${x},${y0}V${y1-r}Q${x},${y1} ${x+r},${y1}H${x+w-r}Q${x+w},${y1} ${x+w},${y1-r}V${y0}Z`;
+}
+function vbars(data, opt={}){
+  const W = 640, H = opt.h || 230, pl = 56, pr = 10, pt = 12, pb = 28;
+  const vals = data.map(d=>d.value);
+  const t = niceTicks(Math.min(0,...vals), Math.max(0,...vals));
+  const lo = t[0], hi = t[t.length-1];
+  const y = v => pt + (hi - v) / (hi - lo || 1) * (H - pt - pb);
+  const band = (W - pl - pr) / data.length, bw = Math.min(26, band*0.55);
+  let s = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(opt.title||'')}">`;
+  for (const v of t) s += `<line class="${v===0?'base':'grid-l'}" x1="${pl}" x2="${W-pr}" y1="${y(v)}" y2="${y(v)}"/><text x="${pl-6}" y="${y(v)+4}" text-anchor="end">${fmtShort(v)}</text>`;
+  data.forEach((d,i) => {
+    const cx = pl + band*i + band/2, x = cx - bw/2;
+    s += `<g class="b" data-tip="${esc(d.tip || d.label+'\n'+fmt(d.value))}"><rect class="hit" x="${pl+band*i}" y="${pt}" width="${band}" height="${H-pt-pb}"/>`
+       + `<path class="bar ${d.value<0?'n':''}" d="${barPath(x,bw,y(0),y(d.value))}"/></g>`
+       + `<text x="${cx}" y="${H-10}" text-anchor="middle">${esc(d.label)}</text>`;
+  });
+  return s + '</svg>';
+}
+function hbars(data){
+  if (!data.length) return '<div class="empty">沒有資料</div>';
+  const max = Math.max(...data.map(d=>Math.abs(d.value))) || 1;
+  return `<div class="hbars">` + data.map(d => `<div class="row" data-tip="${esc(d.label+'\n'+fmt(d.value)+(d.extra?'\n'+d.extra:''))}">
+    <div class="lab">${esc(d.label)}</div><div class="track"><div class="fill" style="width:${Math.max(1,Math.abs(d.value)/max*100)}%;${d.value<0?'background:var(--neg)':''}"></div></div>
+    <div class="val ${d.value<0?'neg':''}">${fmt(d.value)}</div></div>`).join('') + `</div>`;
+}
+document.addEventListener('mousemove', e => {
+  const t = e.target.closest && e.target.closest('[data-tip]'); const tip = $('#tip');
+  if (!t){ tip.style.display='none'; return; }
+  tip.textContent = t.dataset.tip; tip.style.display='block';
+  const w = tip.offsetWidth, h = tip.offsetHeight;
+  tip.style.left = Math.min(window.innerWidth - w - 8, e.clientX + 14) + 'px';
+  tip.style.top = Math.max(8, e.clientY - h - 10) + 'px';
+});
+
+/* ═════════════ 儀表板 ═════════════ */
+function pageDash(){
+  const u = ui('dash', {ym: (S.lines.length ? S.lines[S.lines.length-1].date : today()).slice(0,7)});
+  const agg = monthAgg(); const ym = u.ym, prev = addMonths(ym,-1);
+  const z = {營業收入:0,營業成本:0,營業費用:0,gross:0,net:0};
+  const cur = agg[ym] || z, pm = agg[prev] || z;
+  const end = monthEnd(ym);
+  let ytd = 0; for (let k = fyStart(end).slice(0,7); k <= ym; k = addMonths(k,1)) ytd += (agg[k]||z).net;
+  const bal = balAsOf(end);
+  const bankCodes = [...new Set(S.banks.filter(b=>b.active!=='否').map(b=>b.acc))];
+  const cash = bankCodes.reduce((s,c)=>s+(bal[c]||0),0);
+  const ar = codeList('應收科目').reduce((s,c)=>s+(bal[c]||0),0);
+  const ap = -codeList('應付科目').reduce((s,c)=>s+(bal[c]||0),0);
+  const delta = (a,b) => { if (!b) return '<span class="muted">上月無資料</span>'; const d=(a-b)/Math.abs(b)*100;
+    return `<span class="${d>=0?'up':'down'}">${d>=0?'▲':'▼'} ${Math.abs(d).toFixed(1)}%</span> 比上月`; };
+  const months = []; for (let i=11;i>=0;i--) months.push(addMonths(ym,-i));
+  const mm = k => `${+k.slice(5)}月`;
+  const revData = months.map(k=>({label:mm(k), value:(agg[k]||z).營業收入, tip:`${k}\n營收淨額 ${fmt((agg[k]||z).營業收入)}`}));
+  const netData = months.map(k=>({label:mm(k), value:(agg[k]||z).net, tip:`${k}\n本期淨利 ${fmt((agg[k]||z).net)}`}));
+  const from = ym+'-01';
+  const deptRev = {}, exp = {};
+  for (const l of S.lines){
+    if (l.date<from || l.date>end) continue; const a=S.accMap[l.acc]; if (!a) continue;
+    if (a.cat==='營業收入') deptRev[l.dept] = (deptRev[l.dept]||0) + l.cr - l.dr;
+    if (a.cat==='營業費用') exp[l.acc] = (exp[l.acc]||0) + l.dr - l.cr;
+  }
+  const deptData = Object.entries(deptRev).map(([k,v])=>({label:k?deptName(k):'未分配', value:v})).sort((a,b)=>b.value-a.value);
+  const expData = Object.entries(exp).map(([k,v])=>({label:accName(k), value:v})).sort((a,b)=>b.value-a.value).slice(0,8);
+  const recent = Object.keys(S.byNo).sort((a,b)=>{const x=S.byNo[a][0],y=S.byNo[b][0]; return x.date<y.date?1:x.date>y.date?-1:b.localeCompare(a);}).slice(0,8);
+
+  main.innerHTML = `<div class="pagehead"><h1>儀表板</h1><div class="actions"><label class="muted small">月份 <input type="month" id="d-ym" value="${ym}"></label></div></div>
+  ${canInput() && recTodo(today().slice(0,7)).length ? `<div class="note">本月還有 ${recTodo(today().slice(0,7)).length} 張固定傳票還沒產生（${recTodo(today().slice(0,7)).map(r=>esc(r.name)).join('、')}）。<a class="lnk" onclick="S.ui.rec={ym:'${today().slice(0,7)}'};go('rec')">去產生 →</a></div>` : ''}
+  ${S.badLines ? `<div class="note">試算表的「傳票」工作表有 ${S.badLines} 列不是從網頁輸入的（沒有傳票號或日期格式不對），報表已先略過這些列。請一律從「傳票輸入」記帳，並請管理者把那幾列從試算表刪掉。</div>` : ''}
+  <div class="tiles">
+    <div class="tile"><div class="k">${mm(ym)}營收淨額</div><div class="v">${fmt(cur.營業收入)}</div><div class="d">${delta(cur.營業收入, pm.營業收入)}</div></div>
+    <div class="tile"><div class="k">營業毛利</div><div class="v ${cur.gross<0?'neg':''}">${fmt(cur.gross)}</div><div class="d">毛利率 ${pct(cur.gross,cur.營業收入)||'—'}</div></div>
+    <div class="tile"><div class="k">營業費用</div><div class="v">${fmt(cur.營業費用)}</div><div class="d">占營收 ${pct(cur.營業費用,cur.營業收入)||'—'}</div></div>
+    <div class="tile"><div class="k">本月淨利</div><div class="v ${cur.net<0?'neg':''}">${fmt(cur.net)}</div><div class="d">本年度累計 <b class="${ytd<0?'neg':''}">${fmt(ytd)}</b></div></div>
+    <div class="tile"><div class="k">現金及銀行存款</div><div class="v ${cash<0?'neg':''}">${fmt(cash)}</div><div class="d">${end} 餘額</div></div>
+    <div class="tile"><div class="k">應收帳款</div><div class="v">${fmt(ar)}</div><div class="d"><a class="lnk" onclick="S.ui.arap={...(S.ui.arap||{}),tab:'AR',asOf:'${end}'};go('arap')">看帳齡 →</a></div></div>
+    <div class="tile"><div class="k">應付帳款</div><div class="v">${fmt(ap)}</div><div class="d"><a class="lnk" onclick="S.ui.arap={...(S.ui.arap||{}),tab:'AP',asOf:'${end}'};go('arap')">看帳齡 →</a></div></div>
+  </div>
+  <div class="charts">
+    <div class="card chart"><h2>近 12 個月營收淨額</h2>${vbars(revData,{title:'近 12 個月營收淨額'})}</div>
+    <div class="card chart"><h2>近 12 個月本期淨利</h2>${vbars(netData,{title:'近 12 個月本期淨利'})}</div>
+    <div class="card"><h2>${mm(ym)}各部門營收</h2>${hbars(deptData)}</div>
+    <div class="card"><h2>${mm(ym)}營業費用前 8 名</h2>${hbars(expData)}</div>
+  </div>
+  <div class="card" style="margin-top:14px"><h2>最近的傳票</h2>${recent.length ? `<table class="grid"><thead><tr><th>日期</th><th>傳票號</th><th>類別</th><th>摘要</th><th class="num">金額</th></tr></thead><tbody>
+    ${recent.map(no=>{const ls=S.byNo[no]; return `<tr class="click" onclick="openVoucher('${no}')"><td>${ls[0].date}</td><td>${no}</td><td>${typeBadge(ls[0].type)}</td><td>${esc(ls[0].memo)}</td>${td(ls.reduce((s,l)=>s+l.dr,0))}</tr>`;}).join('')}
+    </tbody></table>` : '<div class="empty">還沒有傳票。'+(canInput()?'<a class="lnk" onclick="go(\'entry\')">新增第一張傳票 →</a>':'')+'</div>'}</div>`;
+  $('#d-ym').addEventListener('change', e => { if (e.target.value){ u.ym = e.target.value; pageDash(); } });
+}
+function typeBadge(t){ return `<span class="badge ${t==='收入'?'in':t==='支出'?'out':''}">${esc(t)}</span>`; }
+
+/* ═════════════ 傳票輸入 ═════════════ */
+function blankLine(){ return {acc:'', lmemo:'', dr:0, cr:0, dept:'', partner:'', due:''}; }
+function newDraft(base){ return {no:'', date: base?.date || today(), type: base?.type || '轉帳', memo:'', lines:[blankLine(), blankLine()]}; }
+function openVoucher(no){
+  const ls = S.byNo[no]; if (!ls) return toast('找不到傳票 '+no, true);
+  const f = ls[0];
+  S.draft = {no, date:f.date, type:f.type, memo:f.memo, origDate:f.date, cby:f.cby, cat:f.cat, mby:f.mby, mat:f.mat,
+    lines: ls.map(l=>({acc:l.acc, lmemo:l.lmemo, dr:l.dr, cr:l.cr, dept:l.dept, partner:l.partner, due:l.due}))};
+  S.draftDirty = false;
+  go('entry', {keepDraft:true});
+}
+function voucherEditable(d){
+  if (!canInput()) return {ok:false, why:'你的角色是「檢視者」，只能查看。'};
+  if (d.tpl) return {ok:true};
+  const cd = S.settings['關帳日'];
+  if (d.no){
+    const pr = S.payreqs.find(p => p.voucherNo === d.no && p.status === '已付款');
+    if (pr) return {ok:false, why:`這張傳票是支付憑單 <a class="lnk" onclick="openPR('${pr.no}')">${pr.no}</a> 付款時自動產生的。要修改，請到支付憑單按「取消付款」後重新登記。`};
+    if (S.user.role===ROLE.INPUT && String(d.cby||'').toLowerCase()!==S.user.email) return {ok:false, why:'這張傳票不是你建立的，輸入員只能查看。'};
+    if (cd && d.origDate <= cd) return {ok:false, why:`這張傳票在關帳日（${cd}）以前，已鎖定。`};
+  }
+  return {ok:true};
+}
+function pageEntry(){
+  if (!S.draft) S.draft = newDraft();
+  const d = S.draft, ed = voucherEditable(d), ro = !ed.ok, cd = S.settings['關帳日'];
+  const dis = ro ? 'disabled' : '';
+  if (d.tpl) return pageTplEntry();
+  const invs = d.no ? (S.invoices||[]).filter(i => i.voucherNo === d.no) : [];
+  main.innerHTML = `<div class="pagehead"><h1>${d.no ? '傳票 '+esc(d.no) : '新增傳票'}</h1>
+    ${d.no ? `<span class="sub">${typeBadge(d.type)}</span>` : ''}
+    <div class="actions">
+      ${d.no && canInput() ? `<button class="btn" onclick="copyVoucher()">複製為新傳票</button>` : ''}
+      ${d.no && canInput() ? `<button class="btn" onclick="tplFromVoucher()" title="以這張傳票當範本，每月一鍵產生">存成固定傳票</button>` : ''}
+      ${d.no && canInput() ? `<button class="btn" onclick="invFromVoucher()" title="登記這張傳票的發票，供 401 申報">登記發票</button>` : ''}
+      ${d.no && !ro ? `<button class="btn danger" onclick="delVoucher()">刪除</button>` : ''}
+      ${canInput() ? `<button class="btn" onclick="go('entry')">＋ 新傳票</button>` : ''}
+      <button class="btn" onclick="window.print()">列印</button>
+    </div></div>
+  ${ro ? `<div class="note">${ed.why}</div>` : cd ? `<div class="muted small" style="margin-bottom:8px">關帳日：${cd}（這天以前的日期不能輸入）</div>` : ''}
+  <div class="card">
+    <div class="formrow">
+      <label>日期<input type="date" id="v-date" value="${d.date}" ${dis}></label>
+      <label>類別<select id="v-type" ${dis}>${['收入','支出','轉帳'].map(t=>`<option ${t===d.type?'selected':''}>${t}</option>`).join('')}</select></label>
+      <label class="grow">摘要<input type="text" id="v-memo" value="${esc(d.memo)}" placeholder="例如：11 月官網銷售入帳" ${dis}></label>
+    </div>
+    <div class="tablewrap" style="border:0"><table class="grid entry"><thead><tr><th style="width:28px">#</th><th>科目</th><th>行摘要</th><th class="num">借方</th><th class="num">貸方</th><th>部門</th><th>往來對象</th><th>到期日</th><th style="width:30px"></th></tr></thead>
+    <tbody id="v-lines"></tbody>
+    <tfoot><tr class="total"><td></td><td colspan="2">合計</td><td class="num" id="v-dr"></td><td class="num" id="v-cr"></td><td colspan="4" id="v-diff"></td></tr></tfoot></table></div>
+    ${ro ? '' : `<div class="btnrow">
+      <button class="btn" onclick="addLine()">＋ 新增一行</button>
+      <button class="btn" onclick="balanceLine()" title="把借貸差額補到最後一行">補平差額</button>
+      <span style="flex:1"></span>
+      <button class="btn pri" id="v-save2" onclick="saveDraft(true)">儲存並新增</button>
+      <button class="btn pri" id="v-save" onclick="saveDraft(false)">儲存</button></div>`}
+    ${d.no ? `<div class="meta">建立：${esc(d.cby)}　${esc(d.cat)}${d.mby?`　｜　最後修改：${esc(d.mby)}　${esc(d.mat)}`:''}</div>` : ''}
+    ${invs.length ? `<div class="meta">已登記發票：${invs.map(i=>`<a class="lnk" onclick="openInv('${i.id}')">${esc(i.kind)} ${esc(i.invNo||'彙總')}　${fmt(i.net)}＋稅 ${fmt(i.tax)}${attsOf(i.id).length ? ' \u{1F4CE}' : ''}</a>`).join('　')}</div>` : ''}
+    ${d.no ? attBox(d.no) : ''}
+  </div>
+  <div class="muted small">小技巧：科目、往來對象可以直接打代號或名稱搜尋；有「往來對象」輔助的科目（應收、應付等）一定要選往來對象，到期日留空會用付款天數自動推算。</div>`;
+  const markDirty = () => { S.draftDirty = true; };
+  $('#v-date').addEventListener('change', e => { d.date = e.target.value; markDirty(); });
+  $('#v-type').addEventListener('change', e => { d.type = e.target.value; markDirty(); });
+  $('#v-memo').addEventListener('input', e => { d.memo = e.target.value; markDirty(); });
+  renderLines(ro);
+  bindAttList();
+}
+function renderLines(ro){
+  const d = S.draft, dis = ro ? 'disabled' : '';
+  $('#v-lines').innerHTML = d.lines.map((l,i) => {
+    const a = S.accMap[l.acc]; const needP = a && a.aux === '往來對象';
+    return `<tr data-i="${i}"><td class="muted">${i+1}</td>
+      <td><input class="acc-in ${l.acc && !a ? 'bad':''}" list="dl-acc" data-f="acc" value="${esc(accLabel(l.acc))}" placeholder="代號或名稱" ${dis}></td>
+      <td><input data-f="lmemo" value="${esc(l.lmemo)}" placeholder="${esc(d.memo)}" ${dis}></td>
+      <td><input class="amt" inputmode="decimal" data-f="dr" value="${l.dr?fmt(l.dr):''}" ${dis}></td>
+      <td><input class="amt" inputmode="decimal" data-f="cr" value="${l.cr?fmt(l.cr):''}" ${dis}></td>
+      <td><select data-f="dept" ${dis}>${deptOptions(l.dept,'')}</select></td>
+      <td><input list="dl-partner" data-f="partner" class="${(needP && !l.partner) || (l.partner && !S.partMap[l.partner]) ? 'bad':''}" value="${esc(partnerLabel(l.partner))}" placeholder="${needP?'必填':''}" ${dis}></td>
+      <td><input type="date" data-f="due" value="${l.due||''}" ${needP && !d.tpl?'':'disabled'} ${dis}></td>
+      <td>${ro?'':`<button class="btn sm" title="刪除這一行" onclick="delLine(${i})">✕</button>`}</td></tr>`;
+  }).join('');
+  if (!ro) $('#v-lines').querySelectorAll('[data-f]').forEach(el => {
+    const i = +el.closest('tr').dataset.i, f = el.dataset.f, l = d.lines[i];
+    el.addEventListener(el.tagName==='SELECT' || f==='acc' || f==='partner' || f==='due' ? 'change' : 'input', () => {
+      S.draftDirty = true;
+      if (f === 'acc'){ l.acc = codeOf(el.value); if (!S.accMap[l.acc]) { const hit = S.acc.find(a=>a.name===el.value.trim()); if (hit) l.acc = hit.code; } fillDue(l); renderLines(false); return; }
+      if (f === 'partner'){ l.partner = codeOf(el.value); if (!S.partMap[l.partner]) { const hit = S.partners.find(p=>p.name===el.value.trim()); if (hit) l.partner = hit.code; } fillDue(l); renderLines(false); return; }
+      if (f === 'dr' || f === 'cr'){ l[f] = parseNum(el.value); if (l[f]) l[f==='dr'?'cr':'dr'] = 0; const o = el.closest('tr').querySelector(`[data-f="${f==='dr'?'cr':'dr'}"]`); if (l[f] && o.value) o.value=''; updTotals(); return; }
+      l[f] = el.value;
+    });
+    if (f==='dr' || f==='cr') el.addEventListener('blur', () => { el.value = l[f] ? fmt(l[f]) : ''; });
+  });
+  updTotals();
+}
+function fillDue(l){
+  if (S.draft.tpl) { l.due = ''; return; }
+  const a = S.accMap[l.acc], p = S.partMap[l.partner];
+  if (!a || a.aux !== '往來對象') { l.due = ''; return; }
+  if (!l.due && p && +p.days > 0) l.due = addDays(S.draft.date, +p.days);
+}
+function updTotals(){
+  const d = S.draft; const dr = r2(d.lines.reduce((s,l)=>s+l.dr,0)), cr = r2(d.lines.reduce((s,l)=>s+l.cr,0));
+  $('#v-dr').textContent = fmt(dr); $('#v-cr').textContent = fmt(cr);
+  const diff = r2(dr-cr), ok = Math.abs(diff) < 0.005 && dr > 0;
+  $('#v-diff').innerHTML = ok ? '<span class="diffok">✓ 借貸平衡</span>' : dr||cr ? `<span class="diffbad">✕ 差額 ${fmt(Math.abs(diff))}（${diff>0?'借方':'貸方'}較多）</span>` : '<span class="muted">請輸入金額</span>';
+  ['#v-save','#v-save2'].forEach(s => { const b=$(s); if (b) b.disabled = !ok; });
+}
+function addLine(){ S.draft.lines.push(blankLine()); renderLines(false); const ins = $('#v-lines').querySelectorAll('tr:last-child input'); if (ins[0]) ins[0].focus(); }
+function delLine(i){ if (S.draft.lines.length <= 2) { S.draft.lines[i] = blankLine(); } else S.draft.lines.splice(i,1); S.draftDirty = true; renderLines(false); }
+function balanceLine(){
+  const d = S.draft; const diff = r2(d.lines.reduce((s,l)=>s+l.dr-l.cr,0));
+  if (Math.abs(diff) < 0.005) return toast('已經平衡了');
+  let l = d.lines.find(x => !x.dr && !x.cr);
+  if (!l){ l = blankLine(); d.lines.push(l); }
+  if (diff > 0) l.cr = diff; else l.dr = -diff;
+  S.draftDirty = true; renderLines(false);
+}
+async function saveDraft(andNew){
+  const d = S.draft;
+  if (d.tpl) return saveTpl();
+  const lines = d.lines.filter(l => l.acc || l.dr || l.cr);
+  for (const [i,l] of lines.entries()){
+    const a = S.accMap[l.acc];
+    if (!a) return toast(`第 ${i+1} 行：請選擇正確的科目`, true);
+    if (a.aux === '往來對象' && !S.partMap[l.partner]) return toast(`第 ${i+1} 行：「${a.name}」要選往來對象`, true);
+    if (!l.dr && !l.cr) return toast(`第 ${i+1} 行：請輸入金額`, true);
+  }
+  ['#v-save','#v-save2'].forEach(s => { const b=$(s); if (b) { b.disabled = true; } });
+  try {
+    const res = await call('saveVoucher', {no:d.no, date:d.date, type:d.type, memo:d.memo, lines});
+    S.lines = S.lines.filter(l => l.no !== res.no).concat(res.lines.map(normLine));
+    indexAll(); S.draftDirty = false;
+    toast(`已儲存傳票 ${res.no}`);
+    if (andNew){ S.draft = newDraft(d); pageEntry(); setTimeout(()=>$('#v-memo').focus(),0); }
+    else openVoucher(res.no);
+  } catch(e){ toast(errMsg(e), true); updTotals(); }
+}
+function copyVoucher(){
+  const d = S.draft;
+  S.draft = {no:'', date:today(), type:d.type, memo:d.memo, lines:d.lines.map(l=>({...l, due:''}))};
+  S.draftDirty = true; pageEntry(); toast('已複製，修改後按儲存就是一張新傳票');
+}
+async function delVoucher(){
+  const d = S.draft;
+  if (!window.confirm(`確定要刪除傳票 ${d.no}？刪除後無法復原（異動紀錄會留存）。`)) return;
+  try { await call('deleteVoucher', d.no); S.lines = S.lines.filter(l=>l.no!==d.no); indexAll(); S.draftDirty=false; toast(`已刪除傳票 ${d.no}`); go('list'); }
+  catch(e){ toast(errMsg(e), true); }
+}
+
+/* ═════════════ 傳票查詢 ═════════════ */
+function pageList(){
+  const u = ui('list', {...defaultPeriod(), type:'', acc:'', dept:'', partner:'', q:''});
+  const q = u.q.trim().toLowerCase();
+  const nos = [];
+  for (const no in S.byNo){
+    const ls = S.byNo[no], f = ls[0];
+    if (f.date < u.from || f.date > u.to) continue;
+    if (u.type && f.type !== u.type) continue;
+    if (u.acc && !ls.some(l=>l.acc===u.acc)) continue;
+    if (u.dept && !ls.some(l=>l.dept===u.dept)) continue;
+    if (u.partner && !ls.some(l=>l.partner===u.partner)) continue;
+    if (q && !(no.includes(q) || ls.some(l => (l.memo+' '+l.lmemo+' '+accName(l.acc)+' '+(S.partMap[l.partner]?.name||'')).toLowerCase().includes(q)))) continue;
+    nos.push(no);
+  }
+  nos.sort((a,b)=>{const x=S.byNo[a][0],y=S.byNo[b][0]; return x.date<y.date?-1:x.date>y.date?1:a.localeCompare(b);});
+  const total = nos.reduce((s,no)=>s+S.byNo[no].reduce((t,l)=>t+l.dr,0),0);
+  const accsOf = (ls, side) => { const n=[...new Set(ls.filter(l=>l[side]>0).map(l=>accName(l.acc)))]; return esc(n.length>2?n.slice(0,2).join('、')+' 等':n.join('、')); };
+  main.innerHTML = head('傳票查詢', `${nos.length} 張，金額合計 ${fmt(total)}`, canInput()?`<button class="btn pri" onclick="go('entry')">＋ 新傳票</button>`:'') + `
+  <div class="filters">${periodHTML(u)}
+    <label>類別<select data-k="type"><option value="">（全部）</option>${['收入','支出','轉帳'].map(t=>`<option ${t===u.type?'selected':''}>${t}</option>`).join('')}</select></label>
+    <label>科目<select data-k="acc">${accOptions(u.acc)}</select></label>
+    <label>部門<select data-k="dept">${deptOptions(u.dept)}</select></label>
+    <label>往來對象<input list="dl-partner" data-k="partner" value="${esc(partnerLabel(u.partner))}" placeholder="（全部）"></label>
+    <label>關鍵字<input type="text" data-k="q" value="${esc(u.q)}" placeholder="摘要、傳票號…"></label>
+  </div>
+  <div class="tablewrap">${nos.length ? `<table class="grid"><thead><tr><th>日期</th><th>傳票號</th><th>類別</th><th>摘要</th><th>借方科目</th><th>貸方科目</th><th class="num">金額</th><th>建立者</th></tr></thead><tbody>
+    ${nos.map(no => { const ls=S.byNo[no], f=ls[0]; return `<tr class="click" onclick="openVoucher('${no}')"><td>${f.date}</td><td>${no}</td><td>${typeBadge(f.type)}</td><td>${esc(f.memo)}</td><td>${accsOf(ls,'dr')}</td><td>${accsOf(ls,'cr')}</td>${td(ls.reduce((s,l)=>s+l.dr,0))}<td class="muted small">${esc(String(f.cby).split('@')[0])}</td></tr>`; }).join('')}
+  </tbody></table>` : '<div class="empty">這個條件下沒有傳票</div>'}</div>`;
+  bindFilters(u, pageList);
+}
+
+/* ═════════════ 財務報表 ═════════════ */
+function plTableHTML(cols, rows, revenue, opt={}){
+  const showPct = opt.pct;
+  return `<table class="grid"><thead><tr><th>科目</th>${cols.map(c=>`<th class="num">${esc(c.label)}</th>${showPct?'<th class="num">%</th>':''}`).join('')}</tr></thead><tbody>
+  ${rows.map(r => r.kind==='head' ? `<tr class="head"><td colspan="${cols.length*(showPct?2:1)+1}">${r.label}</td></tr>`
+    : `<tr class="${r.kind}${r.kind==='acc'&&opt.drill?' click':''}" ${r.kind==='acc'&&opt.drill?`onclick="drillGL('${r.code}')"`:''}><td>${esc(r.label)}</td>${r.v.map((x,i)=>td(x, r.kind==='acc') + (showPct?`<td class="num muted small">${r.kind!=='acc'||Math.abs(x)>0.004?pct(x,revenue[i]):''}</td>`:'')).join('')}</tr>`).join('')}
+  </tbody></table>`;
+}
+function drillGL(code){ const src = S.ui[S.page] || {}; S.ui.gl = {...(S.ui.gl||{}), acc:code, from:src.from||defaultPeriod().from, to:src.to||defaultPeriod().to, partner:'', dept:''}; go('gl'); }
+
+function pageIS(){
+  const u = ui('is', {...defaultPeriod(), dept:''});
+  const dp = l => !u.dept || l.dept === u.dept;
+  const fs = fyStart(u.to);
+  const cols = [{label:`${u.from} ~ ${u.to}`, pred:l=>l.date>=u.from && l.date<=u.to && dp(l)},
+                {label:`本年度累計（${fs} 起）`, pred:l=>l.date>=fs && l.date<=u.to && dp(l)}];
+  const {rows, revenue} = plRows(cols);
+  main.innerHTML = head('損益表', esc(S.settings['公司名稱']||'')) + `<div class="filters">${periodHTML(u)}<label>部門<select data-k="dept">${deptOptions(u.dept)}</select></label></div>
+    <div class="tablewrap">${plTableHTML(cols, rows, revenue, {pct:true, drill:true})}</div><p class="muted small noprint">點科目可以看明細帳。</p>`;
+  bindFilters(u, pageIS);
+}
+function pageMPL(){
+  const u = ui('mpl', {fy: fyStart(today()).slice(0,4), dept:''});
+  const m0 = fyStartMonth(); const start = `${u.fy}-${pad(m0)}`;
+  const dp = l => !u.dept || l.dept === u.dept;
+  const cols = [];
+  for (let i=0;i<12;i++){ const k = addMonths(start,i); cols.push({label:`${k.slice(0,4)}/${k.slice(5)}`, pred:l=>l.date.slice(0,7)===k && dp(l)}); }
+  const endK = addMonths(start,11);
+  cols.push({label:'合計', pred:l=>l.date.slice(0,7)>=start && l.date.slice(0,7)<=endK && dp(l)});
+  const {rows, revenue} = plRows(cols);
+  S.ui.mpl.from = start+'-01'; S.ui.mpl.to = monthEnd(endK);
+  const years = [...new Set(S.lines.map(l=>fyStart(l.date).slice(0,4)).concat([fyStart(today()).slice(0,4)]))].sort();
+  main.innerHTML = head('月別損益', `會計年度 ${u.fy}`) + `<div class="filters"><label>會計年度<select data-k="fy">${years.map(y=>`<option ${y===u.fy?'selected':''}>${y}</option>`).join('')}</select></label>
+    <label>部門<select data-k="dept">${deptOptions(u.dept)}</select></label></div>
+    <div class="tablewrap">${plTableHTML(cols, rows, revenue, {drill:true})}</div>`;
+  bindFilters(u, pageMPL);
+}
+function pageDPL(){
+  const u = ui('dpl', defaultPeriod());
+  const inP = l => l.date>=u.from && l.date<=u.to;
+  const used = new Set(S.lines.filter(inP).map(l=>l.dept));
+  const ds = S.depts.filter(d => d.active!=='否' || used.has(d.code));
+  const cols = ds.map(d => ({label:d.name, pred:l=>inP(l) && l.dept===d.code}));
+  if (used.has('')) cols.push({label:'未分配', pred:l=>inP(l) && !l.dept});
+  cols.push({label:'合計', pred:inP});
+  const {rows, revenue} = plRows(cols);
+  main.innerHTML = head('部門損益', '各部門（通路）的獲利比較') + `<div class="filters">${periodHTML(u)}</div>
+    <div class="tablewrap">${plTableHTML(cols, rows, revenue, {pct:true, drill:true})}</div>
+    <p class="muted small noprint">「未分配」＝傳票沒有填部門的金額，例如共用費用。</p>`;
+  bindFilters(u, pageDPL);
+}
+function pageBS(){
+  const t = today();
+  const u = ui('bs', {asOf: monthEnd(t.slice(0,7)), cmp: addDays(fyStart(t),-1)});
+  const cols = [u.asOf, u.cmp].filter(Boolean);
+  const bals = cols.map(d => balAsOf(d));
+  const curPL = cols.map(d => { let s=0; const fs=fyStart(d); for (const l of S.lines){ if (l.date<fs||l.date>d) continue; const a=S.accMap[l.acc]; if (a && isPL(a)) s += l.cr-l.dr; } return s; });
+  const sec = (cat, sign) => {
+    const rows = S.acc.filter(a=>a.cat===cat).map(a => ({label:`${a.code} ${a.name}`, code:a.code, v:bals.map(b=>sign*(b[a.code]||0))})).filter(r=>r.v.some(x=>Math.abs(x)>0.004));
+    const sub = cols.map((_,i)=>rows.reduce((s,r)=>s+r.v[i],0));
+    return {rows, sub};
+  };
+  const A = sec('資產',1), L = sec('負債',-1), E = sec('權益',-1);
+  E.rows.push({label:'本期損益', v:curPL}); E.sub = E.sub.map((x,i)=>x+curPL[i]);
+  const LE = cols.map((_,i)=>L.sub[i]+E.sub[i]);
+  const ok = cols.every((_,i)=>Math.abs(A.sub[i]-LE[i])<0.01);
+  const rowHTML = r => `<tr class="acc ${r.code?'click':''}" ${r.code?`onclick="S.ui.gl={...(S.ui.gl||{}),acc:'${r.code}',from:fyStart('${u.asOf}'),to:'${u.asOf}',partner:'',dept:''};go('gl')"`:''}><td>${esc(r.label)}</td>${r.v.map(x=>td(x,true)).join('')}</tr>`;
+  const block = (title, s, subLabel) => `<tr class="head"><td colspan="${cols.length+1}">${title}</td></tr>${s.rows.map(rowHTML).join('')}<tr class="sub"><td>${subLabel}</td>${s.sub.map(x=>td(x)).join('')}</tr>`;
+  main.innerHTML = head('資產負債表', ok ? '<span class="ok">✓ 資產＝負債＋權益</span>' : '<span class="neg">✕ 不平衡，請檢查傳票</span>') + `<div class="filters">
+    <label>報表日<input type="date" data-k="asOf" value="${u.asOf}"></label><label>比較日（可留空）<input type="date" data-k="cmp" value="${u.cmp}"></label>
+    <div class="presets"><button class="chip" onclick="S.ui.bs.asOf=monthEnd(today().slice(0,7));pageBS()">本月底</button><button class="chip" onclick="S.ui.bs.asOf=monthEnd(addMonths(today().slice(0,7),-1));pageBS()">上月底</button></div></div>
+    <div class="tablewrap"><table class="grid"><thead><tr><th>科目</th>${cols.map(c=>`<th class="num">${c}</th>`).join('')}</tr></thead><tbody>
+    ${block('資產', A, '資產總計')}${block('負債', L, '負債合計')}${block('權益', E, '權益合計')}
+    <tr class="total"><td>負債及權益總計</td>${LE.map(x=>td(x)).join('')}</tr></tbody></table></div>
+    <p class="muted small noprint">累積盈虧已自動包含以前年度損益，不需要做結帳分錄。點科目可以看明細帳。</p>`;
+  bindFilters(u, pageBS);
+}
+function pageTB(){
+  const u = ui('tb', {...defaultPeriod(), hideZero:'1'});
+  const open = openingBal(u.from), per = periodSums(u.from, u.to);
+  const tot = [0,0,0,0,0,0];
+  const rows = S.acc.map(a => {
+    const o = open[a.code]||0, p = per[a.code]||{dr:0,cr:0}, c = o + p.dr - p.cr;
+    const v = [o>0?o:0, o<0?-o:0, p.dr, p.cr, c>0?c:0, c<0?-c:0];
+    if (u.hideZero==='1' && v.every(x=>Math.abs(x)<0.005)) return '';
+    v.forEach((x,i)=>tot[i]+=x);
+    return `<tr class="click" onclick="S.ui.gl={...(S.ui.gl||{}),acc:'${a.code}',from:'${u.from}',to:'${u.to}',partner:'',dept:''};go('gl')"><td>${a.code}</td><td>${esc(a.name)}</td><td class="muted small">${a.cat}</td>${v.map(x=>td(x,true)).join('')}</tr>`;
+  }).join('');
+  const ok = Math.abs(tot[4]-tot[5]) < 0.01 && Math.abs(tot[2]-tot[3]) < 0.01;
+  const warn = fyStart(u.from) !== fyStart(u.to) ? '<div class="note">起迄跨了會計年度，期初的損益科目會以起日所屬年度計算，建議分年度查詢。</div>' : '';
+  main.innerHTML = head('試算表', ok ? '<span class="ok">✓ 借貸平衡</span>' : '<span class="neg">✕ 不平衡</span>') + `<div class="filters">${periodHTML(u)}
+    <label>零餘額科目<select data-k="hideZero"><option value="1" ${u.hideZero==='1'?'selected':''}>隱藏</option><option value="0" ${u.hideZero==='0'?'selected':''}>顯示</option></select></label></div>${warn}
+    <div class="tablewrap"><table class="grid"><thead><tr><th>代號</th><th>科目</th><th>類別</th><th class="num">期初借方</th><th class="num">期初貸方</th><th class="num">本期借方</th><th class="num">本期貸方</th><th class="num">期末借方</th><th class="num">期末貸方</th></tr></thead>
+    <tbody>${rows || `<tr><td colspan="9" class="empty">沒有資料</td></tr>`}</tbody>
+    <tfoot><tr class="total"><td colspan="3">合計</td>${tot.map(x=>td(x)).join('')}</tr></tfoot></table></div>`;
+  bindFilters(u, pageTB);
+}
+function pageGL(){
+  const u = ui('gl', {...defaultPeriod(), acc:'', partner:'', dept:''});
+  if (!u.acc && S.acc.length) u.acc = (S.acc.find(a=>a.code.startsWith('111')) || S.acc[0]).code;
+  const a = S.accMap[u.acc];
+  const ex = l => l.acc===u.acc && (!u.partner || l.partner===u.partner) && (!u.dept || l.dept===u.dept);
+  let html = '';
+  if (a){
+    const fy = fyStart(u.from);
+    let open = 0;
+    for (const l of S.lines){ if (l.date >= u.from || !ex(l)) continue; if (isPL(a) && l.date < fy) continue; open += l.dr - l.cr; }
+    if (u.acc === retainedCode() && !u.partner && !u.dept) for (const l of S.lines){ const b=S.accMap[l.acc]; if (l.date<fy && b && isPL(b)) open += l.dr - l.cr; }
+    const sgn = a.dir === '借' ? 1 : -1;
+    let bal = open * sgn, sd = 0, sc = 0;
+    const rows = S.lines.filter(l => ex(l) && l.date>=u.from && l.date<=u.to).map(l => {
+      bal += (l.dr - l.cr) * sgn; sd += l.dr; sc += l.cr;
+      return `<tr class="click" onclick="openVoucher('${l.no}')"><td>${l.date}</td><td>${l.no}</td><td>${esc(l.lmemo||l.memo)}</td><td class="muted">${esc(counterparts(l))}</td><td class="small">${esc(deptName(l.dept))}</td><td class="small">${esc(S.partMap[l.partner]?.name||l.partner)}</td>${td(l.dr,true)}${td(l.cr,true)}${td(bal)}</tr>`;
+    }).join('');
+    html = `<div class="tablewrap"><table class="grid"><thead><tr><th>日期</th><th>傳票號</th><th>摘要</th><th>對方科目</th><th>部門</th><th>往來對象</th><th class="num">借方</th><th class="num">貸方</th><th class="num">餘額（${a.dir}）</th></tr></thead><tbody>
+      <tr class="sub"><td colspan="8">期初餘額</td>${td(open*sgn)}</tr>${rows}
+      <tr class="total"><td colspan="6">本期合計／期末餘額</td>${td(sd)}${td(sc)}${td(bal)}</tr></tbody></table></div>`;
+  } else html = '<div class="empty">請選擇科目</div>';
+  main.innerHTML = head('明細帳', a ? esc(`${a.code} ${a.name}（${a.cat}）`) : '') + `<div class="filters">
+    <label>科目<select data-k="acc">${accOptions(u.acc, ()=>true, '請選擇')}</select></label>${periodHTML(u)}
+    <label>部門<select data-k="dept">${deptOptions(u.dept)}</select></label>
+    <label>往來對象<input list="dl-partner" data-k="partner" value="${esc(partnerLabel(u.partner))}" placeholder="（全部）"></label></div>${html}
+    <p class="muted small noprint">點任一列可以打開那張傳票。</p>`;
+  bindFilters(u, pageGL);
+}
+
+/* ═════════════ 應收應付 ═════════════ */
+function aging(kind, asOf){
+  const codes = new Set(codeList(kind==='AR' ? '應收科目' : '應付科目'));
+  const by = {};
+  for (const l of S.lines){
+    if (!codes.has(l.acc) || l.date > asOf) continue;
+    const p = l.partner || '（未填）';
+    const o = by[p] ||= {charges:[], pay:0, lines:[]};
+    const charge = kind==='AR' ? l.dr : l.cr, pay = kind==='AR' ? l.cr : l.dr;
+    if (charge) o.charges.push({date:l.date, due:l.due || addDays(l.date, +(S.partMap[l.partner]?.days)||0), amt:charge});
+    o.pay += pay; o.lines.push(l);
+  }
+  const out = [];
+  for (const [p,o] of Object.entries(by)){
+    let pay = o.pay; const b = [0,0,0,0,0];
+    for (const c of o.charges){ const use = Math.min(pay, c.amt); pay -= use; const rest = c.amt - use; if (rest < 0.005) continue;
+      const od = daysBetween(c.due, asOf); b[od<=0?0:od<=30?1:od<=60?2:od<=90?3:4] += rest; }
+    if (pay > 0.004) b[0] -= pay;
+    const bal = b.reduce((s,x)=>s+x,0);
+    if (Math.abs(bal) > 0.004 || o.lines.some(l=>l.date.slice(0,7)===asOf.slice(0,7))) out.push({p, bal, b, lines:o.lines});
+  }
+  return out.sort((x,y)=>y.bal-x.bal);
+}
+function pageARAP(){
+  const u = ui('arap', {tab:'AR', asOf:today(), sel:''});
+  const rows = aging(u.tab, u.asOf);
+  const tot = [0,0,0,0,0,0]; rows.forEach(r=>{ tot[0]+=r.bal; r.b.forEach((x,i)=>tot[i+1]+=x); });
+  const sel = rows.find(r=>r.p===u.sel);
+  let detail = '';
+  if (sel){
+    let bal = 0; const s = u.tab==='AR' ? 1 : -1;
+    detail = `<div class="card" style="margin-top:14px"><h2>${esc(partnerLabel(sel.p))} 往來明細（至 ${u.asOf}）</h2><table class="grid"><thead><tr><th>日期</th><th>傳票號</th><th>摘要</th><th>科目</th><th>到期日</th><th class="num">${u.tab==='AR'?'應收':'應付'}增加</th><th class="num">收付／沖銷</th><th class="num">餘額</th></tr></thead><tbody>
+      ${sel.lines.map(l=>{ const inc = u.tab==='AR'?l.dr:l.cr, dec = u.tab==='AR'?l.cr:l.dr; bal += (l.dr-l.cr)*s;
+        return `<tr class="click" onclick="openVoucher('${l.no}')"><td>${l.date}</td><td>${l.no}</td><td>${esc(l.lmemo||l.memo)}</td><td>${esc(accName(l.acc))}</td><td>${l.due}</td>${td(inc,true)}${td(dec,true)}${td(bal)}</tr>`; }).join('')}
+      </tbody></table></div>`;
+  }
+  main.innerHTML = head('應收應付', `截至 ${u.asOf}`) + `<div class="tabs noprint"><button class="${u.tab==='AR'?'on':''}" onclick="S.ui.arap.tab='AR';S.ui.arap.sel='';pageARAP()">應收帳款（客戶）</button><button class="${u.tab==='AP'?'on':''}" onclick="S.ui.arap.tab='AP';S.ui.arap.sel='';pageARAP()">應付帳款（廠商）</button></div>
+    <div class="filters"><label>截至日期<input type="date" data-k="asOf" value="${u.asOf}"></label><span class="muted small">計入科目：${codeList(u.tab==='AR'?'應收科目':'應付科目').map(c=>esc(accLabel(c))).join('、')}（可在系統設定修改）</span></div>
+    <div class="tablewrap">${rows.length ? `<table class="grid"><thead><tr><th>${u.tab==='AR'?'客戶':'廠商'}</th><th class="num">餘額</th><th class="num">未到期</th><th class="num">逾期 1–30 天</th><th class="num">31–60 天</th><th class="num">61–90 天</th><th class="num">90 天以上</th></tr></thead><tbody>
+      ${rows.map(r=>`<tr class="click ${r.p===u.sel?'sel':''}" onclick="S.ui.arap.sel='${esc(r.p)}';pageARAP()"><td>${esc(partnerLabel(r.p)||r.p)}</td>${td(r.bal)}${r.b.map(x=>td(x,true)).join('')}</tr>`).join('')}
+      </tbody><tfoot><tr class="total"><td>合計</td>${tot.map(x=>td(x)).join('')}</tr></tfoot></table>` : '<div class="empty">沒有未結清的帳款</div>'}</div>
+    <p class="muted small noprint">帳齡用「先進先出」沖銷：收付款先沖最早的帳；到期日沒填時，用往來對象的付款天數推算。點客戶／廠商看往來明細。</p>${detail}`;
+  bindFilters(u, pageARAP);
+}
+
+/* ═════════════ 銀行存款 ═════════════ */
+function pageBank(){
+  const u = ui('bank', {...defaultPeriod(), sel:''});
+  const banks = S.banks.filter(b=>b.active!=='否');
+  if (!u.sel && banks.length) u.sel = banks[0].code;
+  const end = balAsOf(u.to), open = openingBal(u.from), per = periodSums(u.from, u.to);
+  let tO=0,tI=0,tP=0,tE=0;
+  const list = banks.map(b => { const o=open[b.acc]||0, p=per[b.acc]||{dr:0,cr:0}, e=end[b.acc]||0; tO+=o;tI+=p.dr;tP+=p.cr;tE+=e;
+    return `<tr class="click ${b.code===u.sel?'sel':''}" onclick="S.ui.bank.sel='${b.code}';pageBank()"><td>${esc(b.name)}</td><td class="muted small">${esc(b.bank)} ${esc(b.accountNo)}</td><td class="small">${esc(accLabel(b.acc))}</td>${td(o)}${td(p.dr,true)}${td(p.cr,true)}${td(e)}</tr>`; }).join('');
+  const b = S.banks.find(x=>x.code===u.sel);
+  let detail = '';
+  if (b){
+    let bal = open[b.acc]||0;
+    const ls = S.lines.filter(l=>l.acc===b.acc && l.date>=u.from && l.date<=u.to);
+    detail = `<div class="card" style="margin-top:14px"><h2>${esc(b.name)} 存提明細</h2><table class="grid"><thead><tr><th>日期</th><th>傳票號</th><th>摘要</th><th>對方科目</th><th class="num">存入</th><th class="num">提出</th><th class="num">餘額</th></tr></thead><tbody>
+      <tr class="sub"><td colspan="6">期初餘額</td>${td(bal)}</tr>
+      ${ls.map(l=>{ bal += l.dr-l.cr; return `<tr class="click" onclick="openVoucher('${l.no}')"><td>${l.date}</td><td>${l.no}</td><td>${esc(l.lmemo||l.memo)}</td><td class="muted">${esc(counterparts(l))}</td>${td(l.dr,true)}${td(l.cr,true)}${td(bal)}</tr>`; }).join('')}
+      </tbody></table></div>`;
+  }
+  main.innerHTML = head('銀行存款', '') + `<div class="filters">${periodHTML(u)}</div>
+    <div class="tablewrap">${banks.length?`<table class="grid"><thead><tr><th>帳戶</th><th>銀行／帳號</th><th>科目</th><th class="num">期初</th><th class="num">存入</th><th class="num">提出</th><th class="num">期末餘額</th></tr></thead><tbody>${list}</tbody>
+      <tfoot><tr class="total"><td colspan="3">合計</td>${td(tO)}${td(tI)}${td(tP)}${td(tE)}</tr></tfoot></table>`:'<div class="empty">還沒有設定銀行帳戶（基本資料 → 銀行帳戶）</div>'}</div>${detail}`;
+  bindFilters(u, pageBank);
+}
+
+/* ═════════════ 基本資料 ═════════════ */
+const MASTER = {
+  '科目': {title:'會計科目', key:'code', edit:()=>isAdmin(), fields:[
+    {k:'code',l:'代號',w:80},{k:'name',l:'名稱',w:220},{k:'cat',l:'類別',opts:()=>CATS},{k:'dir',l:'餘額方向',opts:()=>['借','貸']},
+    {k:'aux',l:'輔助',opts:()=>['','往來對象']},{k:'active',l:'啟用',opts:()=>['是','否']}],
+    hint:'「輔助＝往來對象」的科目，輸入傳票時一定要選客戶或廠商，才能算應收應付帳齡。已用過的科目不能刪，可以改成停用。'},
+  '往來對象': {title:'客戶／廠商', key:'code', edit:()=>canInput(), fields:[
+    {k:'code',l:'代號',w:80},{k:'name',l:'名稱',w:200},{k:'kind',l:'類型',opts:()=>['客戶','廠商','客戶及廠商','其他']},
+    {k:'taxId',l:'統編',w:100},{k:'days',l:'付款天數',w:80},{k:'tel',l:'電話',w:120},{k:'note',l:'備註',w:200},{k:'active',l:'啟用',opts:()=>['是','否']}],
+    hint:'付款天數會用來推算應收／應付的到期日（例如月結 30 天填 30）。代號建議客戶用 C 開頭、廠商用 V 開頭。'},
+  '部門': {title:'部門', key:'code', edit:()=>isAdmin(), fields:[{k:'code',l:'代號',w:80},{k:'name',l:'名稱',w:220},{k:'active',l:'啟用',opts:()=>['是','否']}],
+    hint:'部門可以當成「通路／店點」用，例如官網、經銷、快閃店，部門損益就會分開算。'},
+  '銀行帳戶': {title:'銀行帳戶', key:'code', edit:()=>isAdmin(), fields:[
+    {k:'code',l:'代號',w:70},{k:'name',l:'名稱',w:150},{k:'acc',l:'對應科目',opts:()=>['',...S.acc.filter(a=>a.cat==='資產').map(a=>a.code)], lab:c=>c?accLabel(c):''},
+    {k:'bank',l:'銀行／分行',w:160},{k:'accountNo',l:'帳號',w:150},{k:'active',l:'啟用',opts:()=>['是','否']}],
+    hint:'每個銀行帳戶要對應一個資產科目（例如 1113 銀行存款-合庫士林）。新開帳戶時，先到「會計科目」新增科目，再回來這裡新增。'},
+  '使用者': {title:'使用者', key:'email', edit:()=>isAdmin(), fields:[
+    {k:'email',l:'Email',w:240},{k:'name',l:'姓名',w:120},{k:'role',l:'角色',opts:()=>[ROLE.ADMIN,ROLE.INPUT,ROLE.VIEW,ROLE.APPLY]},{k:'active',l:'啟用',opts:()=>['是','否']}]},
+  '設定': {title:'系統設定', key:'key', edit:()=>isAdmin(), fields:[{k:'key',l:'項目',w:160},{k:'value',l:'值',w:300}]},
+};
+function masterData(name){
+  return {'科目':S.acc, '往來對象':S.partners, '部門':S.depts, '銀行帳戶':S.banks, '使用者':S.users,
+          '設定':Object.entries(S.settings).map(([key,value])=>({key,value}))}[name];
+}
+function masterTable(name){
+  const cfg = MASTER[name], ed = cfg.edit();
+  const rows = S.edit[name] ||= JSON.parse(JSON.stringify(masterData(name)));
+  const cell = (f, r, i) => {
+    const v = r[f.k] ?? '';
+    if (!ed) return `<td>${esc(f.lab ? f.lab(v) : v)}</td>`;
+    if (f.opts) return `<td><select data-i="${i}" data-k="${f.k}">${f.opts().map(o=>`<option value="${esc(o)}" ${String(o)===String(v)?'selected':''}>${esc(f.lab?f.lab(o):o)}</option>`).join('')}</select></td>`;
+    return `<td><input data-i="${i}" data-k="${f.k}" value="${esc(v)}" style="min-width:${f.w||100}px"></td>`;
+  };
+  return `<div class="tablewrap"><table class="grid master" data-m="${name}"><thead><tr>${cfg.fields.map(f=>`<th>${f.l}</th>`).join('')}${ed?'<th></th>':''}</tr></thead><tbody>
+    ${rows.map((r,i)=>`<tr data-row="${i}">${cfg.fields.map(f=>cell(f,r,i)).join('')}${ed?`<td><button class="btn sm" title="刪除" onclick="masterDel('${name}',${i})">✕</button></td>`:''}</tr>`).join('')}
+    </tbody></table></div>
+    ${ed ? `<div class="btnrow"><button class="btn" onclick="masterAdd('${name}')">＋ 新增一列</button><span style="flex:1"></span>
+      <button class="btn" onclick="delete S.edit['${name}'];go(S.page)">還原</button><button class="btn pri" onclick="masterSave('${name}')">儲存變更</button></div>` : ''}`;
+}
+function bindMaster(){
+  main.querySelectorAll('table.master [data-k]').forEach(el => el.addEventListener('change', () => {
+    const name = el.closest('table').dataset.m; S.edit[name][+el.dataset.i][el.dataset.k] = el.value;
+  }));
+}
+function masterAdd(name){
+  const cfg = MASTER[name]; const r = {}; cfg.fields.forEach(f => r[f.k] = f.opts ? (f.k==='active'?'是':f.k==='role'?ROLE.INPUT:f.opts()[0]) : '');
+  S.edit[name].push(r); go(S.page);
+  const ins = main.querySelectorAll(`table[data-m="${name}"] tbody tr:last-child input`); if (ins[0]) ins[0].focus();
+}
+function masterDel(name, i){ S.edit[name].splice(i,1); go(S.page); }
+async function masterSave(name){
+  try {
+    const res = await call('saveMaster', name, S.edit[name]);
+    const norm = res.map(x => ({...x, code: x.code!==undefined ? String(x.code) : x.code}));
+    if (name==='科目') S.acc = norm.sort((a,b)=>a.code.localeCompare(b.code));
+    if (name==='往來對象') S.partners = norm.sort((a,b)=>a.code.localeCompare(b.code));
+    if (name==='部門') S.depts = norm.sort((a,b)=>a.code.localeCompare(b.code));
+    if (name==='銀行帳戶') S.banks = norm.map(b=>({...b, acc:String(b.acc)})).sort((a,b)=>a.code.localeCompare(b.code));
+    if (name==='使用者') S.users = res;
+    if (name==='設定') { S.settings = {}; res.forEach(r => S.settings[String(r.key)] = String(r.value)); $('#co').textContent = S.settings['公司名稱'] ? `｜${S.settings['公司名稱']}` : ''; }
+    delete S.edit[name]; indexAll(); toast(`${MASTER[name].title}已儲存`); go(S.page);
+  } catch(e){ toast(errMsg(e), true); }
+}
+function pageMaster(name){
+  const cfg = MASTER[name];
+  main.innerHTML = `<div class="pagehead"><h1>${cfg.title}</h1><span class="sub">${cfg.edit()?'':'（唯讀）'}</span><div class="actions">
+    <input type="text" id="m-q" placeholder="搜尋…" style="width:160px"><button class="btn" onclick="exportCSV('${cfg.title}')">匯出 CSV</button></div></div>
+    ${cfg.hint ? `<div class="muted small" style="margin-bottom:10px">${cfg.hint}</div>` : ''}${masterTable(name)}`;
+  bindMaster();
+  $('#m-q').addEventListener('input', e => { const q = e.target.value.trim().toLowerCase();
+    main.querySelectorAll('table.master tbody tr').forEach(tr => { const t = [...tr.querySelectorAll('input,select')].map(x=>x.value).join(' ').toLowerCase() || tr.innerText.toLowerCase(); tr.style.display = !q || t.includes(q) ? '' : 'none'; }); });
+}
+function pageSettings(){
+  main.innerHTML = `<div class="pagehead"><h1>系統設定</h1></div>
+  <div class="card"><h2>使用者與權限</h2>
+    <div class="muted small" style="margin-bottom:8px">管理者＝全部功能；輸入員＝輸入／修改自己的傳票、維護客戶廠商；檢視者＝只能看；申請人＝只能填、看自己的支付憑單，看不到帳務與報表。<br>
+    <b>人員帳號統一在 ERP 左邊選單「帳號與權限」管理</b>：ERP 系統管理員＝管理者、會計＝輸入員、其他人（店長、店員…）＝申請人。這裡只是對照表，不能在這裡改。</div>${masterTable('使用者')}</div>
+  <div class="card"><h2>公司與帳務設定</h2>
+    <div class="muted small" style="margin-bottom:8px">關帳日：填了之後，這天（含）以前的傳票就不能新增、修改、刪除（格式 2026-11-30）。應收／應付科目：用逗號分隔科目代號。</div>${masterTable('設定')}</div>`;
+  bindMaster();
+}
+
+/* ═════════════ 支付憑單 ═════════════ */
+const PR_TABS = ['待處理','待核准','已核准','已付款','已退回','已作廢','全部'];
+const PAY_METHODS = ['銀行轉帳','現金','支票','信用卡','其他'];
+function normPR(p){
+  return {...p, no:String(p.no), amount:+p.amount||0, tax:+p.tax||0, acc:String(p.acc||''), dept:String(p.dept||''), partner:String(p.partner||''),
+    bank:String(p.bank||''), voucherNo:String(p.voucherNo||''), reqBy:String(p.reqBy||'').toLowerCase(), status:String(p.status||''),
+    dueDate:String(p.dueDate||''), paidDate:String(p.paidDate||''), reqDate:String(p.reqDate||'').slice(0,10), apAt:String(p.apAt||''),
+    payee:String(p.payee||''), purpose:String(p.purpose||''), reqName:String(p.reqName||''), apBy:String(p.apBy||''), paidBy:String(p.paidBy||''),
+    payeeBank:String(p.payeeBank||''), note:String(p.note||''), rejectReason:String(p.rejectReason||''), method:String(p.method||''),
+    invNo:String(p.invNo||''), invDate:String(p.invDate||'').slice(0,10), invFmt:String(p.invFmt||''), sellerTaxId:String(p.sellerTaxId||'')};
+}
+// 等我處理的：管理者＝待核准＋待付款；輸入員＝待付款＋自己被退回的
+function prTodo(){
+  const me = S.user.email;
+  return (S.payreqs||[]).filter(p => isAdmin() ? (p.status==='待核准' || p.status==='已核准')
+    : canInput() ? (p.status==='已核准' || (p.status==='已退回' && p.reqBy===me))
+    : isApply() ? (p.status==='已退回' && p.reqBy===me) : false);
+}
+const stBadge = s => `<span class="st s-${esc(s)}">${esc(s)}</span>`;
+const prMine = p => p.reqBy === S.user.email;
+const prCanEdit = p => ['待核准','已退回'].includes(p.status) && (isAdmin() || (canApply() && prMine(p)));
+const prCanVoid = p => ['待核准','已退回','已核准'].includes(p.status) && (isAdmin() || (canApply() && prMine(p)));
+function bankName(code){ const b = S.banks.find(x=>x.code===code); return b ? b.name : code; }
+function upsertPR(o){ o = normPR(o); const i = S.payreqs.findIndex(p=>p.no===o.no); if (i>=0) S.payreqs[i] = o; else S.payreqs.push(o); return o; }
+function openPR(no){ S.ui.pay = {...(S.ui.pay||{}), tab:'全部', q:'', sel:no, checked:(S.ui.pay&&S.ui.pay.checked)||{}}; S.prDraft = null; go('pay'); }
+function newPR(){ S.prFiles = []; S.prDraft = {no:'', payee:'', partner:'', purpose:'', acc:'', dept:'', amount:0, tax:0, method:'銀行轉帳', dueDate:'', payeeBank:'', note:'', invNo:'', invDate:'', invFmt:'', sellerTaxId:''}; pagePay(); window.scrollTo(0,0); }
+function editPR(no){ S.prFiles = []; const p = S.payreqs.find(x=>x.no===no); S.prDraft = JSON.parse(JSON.stringify(p)); pagePay(); }
+
+function pagePay(){
+  const u = ui('pay', {tab: prTodo().length ? '待處理' : '全部', sel:'', q:'', checked:{}});
+  u.checked ||= {};
+  const todo = new Set(prTodo().map(p=>p.no));
+  const inTab = p => u.tab==='全部' || (u.tab==='待處理' ? todo.has(p.no) : p.status===u.tab);
+  const q = (u.q||'').trim().toLowerCase();
+  const list = S.payreqs.filter(p => inTab(p) && (!q || `${p.no} ${p.payee} ${p.purpose} ${p.reqName}`.toLowerCase().includes(q)))
+    .sort((a,b) => b.no.localeCompare(a.no));
+  const count = t => t==='全部' ? S.payreqs.length : t==='待處理' ? todo.size : S.payreqs.filter(p=>p.status===t).length;
+  const sel = S.prDraft || S.payreqs.find(p=>p.no===u.sel);
+  main.innerHTML = `<div class="pagehead"><h1>支付憑單</h1><span class="sub">${list.length} 張，金額 ${fmt(list.reduce((s,p)=>s+p.amount,0))}</span><div class="actions">
+      ${canApply() ? `<button class="btn pri" onclick="newPR()">＋ 新增支付憑單</button>` : ''}
+      <button class="btn" onclick="printPRs(Object.keys(S.ui.pay.checked).filter(k=>S.ui.pay.checked[k]))">列印勾選的憑單</button>
+      <button class="btn" onclick="exportCSV('支付憑單')">匯出 CSV</button></div></div>
+    <div class="tabs noprint" style="flex-wrap:wrap;align-items:center">${PR_TABS.map(t=>`<button class="${u.tab===t?'on':''}" data-tab="${t}">${t} (${count(t)})</button>`).join('')}
+      <input type="text" id="pr-q" placeholder="搜尋受款人、用途…" value="${esc(u.q||'')}" style="margin-left:auto;width:200px"></div>
+    ${sel ? (S.prDraft ? prForm(S.prDraft) : prView(sel)) : ''}
+    <div class="tablewrap">${list.length ? `<table class="grid"><thead><tr><th style="width:30px"><input type="checkbox" id="pr-all" title="全選"></th><th>單號</th><th>申請日</th><th>申請人</th><th>受款人</th><th>用途說明</th><th>科目</th><th class="num">金額</th><th>預計付款日</th><th>狀態</th></tr></thead><tbody>
+      ${list.map(p=>`<tr class="click ${p.no===u.sel && !S.prDraft ? 'sel':''}" data-no="${p.no}"><td><input type="checkbox" data-ck="${p.no}" ${u.checked[p.no]?'checked':''}></td><td>${p.no}</td><td>${p.reqDate}</td><td>${esc(p.reqName)}</td><td>${esc(p.payee)}</td><td>${esc(p.purpose)}${attsOf(p.no).length ? ` <span class="muted small" title="附單據">\u{1F4CE}${attsOf(p.no).length}</span>` : ''}</td><td class="small">${esc(accName(p.acc))}</td>${td(p.amount)}<td>${p.dueDate}</td><td>${stBadge(p.status)}</td></tr>`).join('')}
+      </tbody></table>` : '<div class="empty">這裡沒有支付憑單</div>'}</div>
+    <p class="muted small noprint">流程：申請（申請人／輸入員／管理者）→ 核准（管理者）→ 登記付款（自動產生支出傳票）。勾選多張可以一起列印，A4 一頁印兩張（A5）。</p>`;
+  main.querySelectorAll('[data-tab]').forEach(b => b.addEventListener('click', () => { u.tab = b.dataset.tab; pagePay(); }));
+  main.querySelectorAll('tr[data-no]').forEach(tr => tr.addEventListener('click', e => {
+    if (e.target.matches('input[type=checkbox]')) return;
+    S.prDraft = null; u.sel = tr.dataset.no; pagePay(); window.scrollTo(0,0);
+  }));
+  main.querySelectorAll('[data-ck]').forEach(c => c.addEventListener('change', () => { u.checked[c.dataset.ck] = c.checked; }));
+  const all = $('#pr-all'); if (all) all.addEventListener('change', () => { list.forEach(p => u.checked[p.no] = all.checked); main.querySelectorAll('[data-ck]').forEach(c => c.checked = all.checked); });
+  $('#pr-q').addEventListener('change', e => { u.q = e.target.value; pagePay(); });
+  if (S.prDraft) bindPRForm(); else bindAttList();
+}
+
+function prView(p){
+  const a = (k, v) => `<div><b>${k}</b>${v || '<span class="muted">—</span>'}</div>`;
+  const banks = S.banks.filter(b=>b.active!=='否');
+  let act = '';
+  if (p.status==='待核准' && isAdmin()) act = `<button class="btn pri" onclick="prAct('approvePayReq','${p.no}')">✓ 核准</button>
+      <span style="flex:1"></span><label>退回原因<input type="text" id="pr-reason" style="width:240px" placeholder="例如：缺發票"></label><button class="btn danger" onclick="prReject('${p.no}')">退回</button>`;
+  else if (p.status==='已核准' && canInput()) act = `<label>付款日<input type="date" id="pr-pdate" value="${today()}"></label>
+      <label>付款帳戶<select id="pr-bank">${banks.map(b=>`<option value="${b.code}" ${(p.method==='現金'?b.acc==='1111':b.acc!=='1111')?'selected':''}>${esc(b.name)}</option>`).join('')}</select></label>
+      <button class="btn pri" onclick="prPay('${p.no}')">確認付款並產生傳票</button>
+      ${isAdmin() ? `<span style="flex:1"></span><label>退回原因<input type="text" id="pr-reason" style="width:200px"></label><button class="btn danger" onclick="prReject('${p.no}')">退回</button>` : ''}`;
+  else if (p.status==='已付款' && isAdmin()) act = `<span class="muted small">付款有誤時可以取消付款，系統會刪除自動產生的傳票，憑單回到「已核准」。</span><span style="flex:1"></span>
+      <button class="btn danger" onclick="prUnpay('${p.no}')">取消付款</button>`;
+  const vExists = p.voucherNo && S.byNo[p.voucherNo];
+  return `<div class="card">
+    <div class="pagehead" style="margin-bottom:10px"><h1 style="font-size:17px">${p.no}</h1>${stBadge(p.status)}<div class="actions">
+      ${prCanEdit(p) ? `<button class="btn" onclick="editPR('${p.no}')">修改</button>` : ''}
+      ${prCanVoid(p) ? `<button class="btn danger" onclick="prVoid('${p.no}')">作廢</button>` : ''}
+      <button class="btn" onclick="printPRs(['${p.no}'])">列印</button>
+      <button class="btn" onclick="S.ui.pay.sel='';pagePay()">關閉</button></div></div>
+    ${p.status==='已退回' ? `<div class="note">退回原因：${esc(p.rejectReason)}（${esc(p.apBy)}　${esc(p.apAt)}）${prCanEdit(p)?'　按「修改」補正後會重新送出。':''}</div>` : ''}
+    <div class="kv">
+      ${a('受款人', esc(p.payee))}${a('往來對象', esc(partnerLabel(p.partner)))}${a('用途說明', esc(p.purpose))}
+      ${a('會計科目', esc(accLabel(p.acc)))}${a('部門', esc(deptName(p.dept)))}
+      ${a('金額（含稅）', `<b style="font-size:16px;color:var(--ink)">${fmt(p.amount)}</b><span class="small muted">新台幣 ${cnAmount(p.amount)}</span>`)}
+      ${a('稅額', p.tax ? fmt(p.tax) : '')}${a('付款方式', esc(p.method))}${a('預計付款日', p.dueDate)}
+      ${a('受款帳戶', esc(p.payeeBank))}${a('備註', esc(p.note))}
+      ${a('發票', p.invNo || p.invFmt ? `${esc(p.invNo||'（無號碼）')}${p.invDate?'　'+p.invDate:''}${p.sellerTaxId?'<br>統編 '+esc(p.sellerTaxId):''}<br><span class="small muted">${esc(p.invFmt ? p.invFmt+' '+(INV_FMT_IN[p.invFmt]||'') : '')}</span>` : '<span class="muted">收據／無發票</span>')}
+      ${a('申請', `${esc(p.reqName)}　${p.reqDate}`)}
+      ${a('核准', p.status!=='已退回' && p.apBy ? `${esc(p.apBy)}　${esc(p.apAt)}` : '')}
+      ${a('付款', p.paidDate ? isApply() ? `${p.paidDate} 已付款` : `${p.paidDate}　${esc(bankName(p.bank))}　${esc(p.paidBy)}<br>傳票 ${vExists ? `<a class="lnk" onclick="openVoucher('${p.voucherNo}')">${p.voucherNo}</a>` : `${p.voucherNo}（找不到，可能已被刪除）`}` : '')}
+    </div>
+    <div class="attbox noprint"><b>單據（${attsOf(p.no).length}）</b>${attList(p.no, true) || '<span class="muted small">還沒有附單據</span>'}
+      ${attCanEdit(p.no) ? `<label class="btn sm">＋ 上傳照片／PDF<input type="file" id="att-up" data-ref="${p.no}" accept="image/&#42;,application/pdf" multiple hidden></label>` : ''}</div>
+    ${act ? `<div class="actbox noprint">${act}</div>` : ''}
+  </div>`;
+}
+
+function prForm(d){
+  const payees = [...new Set(S.payreqs.map(p=>p.payee).concat(S.partners.map(p=>p.name)).filter(Boolean))];
+  return `<div class="card"><h2>${d.no ? '修改支付憑單 '+d.no : '新增支付憑單'}</h2>
+    ${d.status==='已退回' ? `<div class="note">退回原因：${esc(d.rejectReason)}。修改後送出會重新等待核准。</div>` : ''}
+    <datalist id="dl-payee">${payees.map(n=>`<option value="${esc(n)}">`).join('')}</datalist>
+    <div class="prgrid">
+      <label>受款人 *<input data-f="payee" list="dl-payee" value="${esc(d.payee)}" placeholder="公司或個人名稱"></label>
+      <label>往來對象（選填，付廠商貨款時要選）<input data-f="partner" list="dl-partner" value="${esc(partnerLabel(d.partner))}"></label>
+      <label class="wide">用途說明 *<input data-f="purpose" value="${esc(d.purpose)}" placeholder="例如：11 月天母 SOGO 快閃店布置費"></label>
+      <label>會計科目 *<input data-f="acc" list="dl-acc" value="${esc(accLabel(d.acc))}" placeholder="例如 6118 廣告費"></label>
+      <label>部門<select data-f="dept">${deptOptions(d.dept,'（不分部門）')}</select></label>
+      <label>金額（含稅）*<input data-f="amount" inputmode="decimal" value="${d.amount ? fmt(d.amount) : ''}" style="text-align:right"></label>
+      <label>其中稅額（有發票才填）<span style="display:flex;gap:4px"><input data-f="tax" inputmode="decimal" value="${d.tax ? fmt(d.tax) : ''}" style="text-align:right;flex:1"><button class="btn sm" type="button" id="pr-tax5" title="依 5% 營業稅自動計算">5%</button></span></label>
+      <label>付款方式<select data-f="method">${PAY_METHODS.map(m=>`<option ${m===d.method?'selected':''}>${m}</option>`).join('')}</select></label>
+      <label>預計付款日<input type="date" data-f="dueDate" value="${d.dueDate||''}"></label>
+      <label class="wide">受款帳戶（銀行／分行／帳號／戶名）<input data-f="payeeBank" value="${esc(d.payeeBank)}"></label>
+      <label class="wide">備註<input data-f="note" value="${esc(d.note)}"></label>
+      <label>憑證種類<select data-f="invFmt"><option value="">收據／無發票</option>${['21','22','25'].map(k=>`<option value="${k}" ${d.invFmt===k?'selected':''}>${k} ${INV_FMT_IN[k]}</option>`).join('')}</select></label>
+      <label>發票號碼<input data-f="invNo" value="${esc(d.invNo||'')}" placeholder="例如 AB12345678" style="text-transform:uppercase"></label>
+      <label>發票日期<input type="date" data-f="invDate" value="${d.invDate||''}"></label>
+      <label>賣方統編<input data-f="sellerTaxId" value="${esc(d.sellerTaxId||'')}" inputmode="numeric" maxlength="8"></label>
+    </div>
+    <div class="muted small" id="pr-cn" style="margin-top:8px"></div>
+    <div class="attbox"><b>單據照片／PDF</b>
+      ${d.no ? attList(d.no, true) : ''}
+      ${(S.prFiles||[]).map((f,i)=>`<span class="attchip pending">\u{1F4C4} ${esc(f.name)}<button class="x" title="移除" onclick="S.prFiles.splice(${i},1);pagePay()">✕</button></span>`).join('')}
+      <label class="btn sm">＋ 選擇檔案<input type="file" id="pr-files" accept="image/&#42;,application/pdf" multiple hidden></label>
+      <span class="muted small">手機可以直接拍照；送出時會一起上傳（照片會自動縮小）。</span></div>
+    <div class="btnrow"><span style="flex:1"></span><button class="btn" onclick="S.prDraft=null;pagePay()">取消</button><button class="btn pri" id="pr-save" onclick="savePR()">送出申請</button></div>
+  </div>`;
+}
+function bindPRForm(){
+  const d = S.prDraft;
+  const upd = () => { const el = $('#pr-cn'); if (!el) return;
+    el.innerHTML = d.amount ? `大寫：新台幣 <b>${cnAmount(d.amount)}</b>　｜　未稅 ${fmt(d.amount - d.tax)}　稅額 ${fmt(d.tax)}` : ''; };
+  main.querySelectorAll('.prgrid [data-f]').forEach(el => el.addEventListener('change', () => {
+    const f = el.dataset.f; let v = el.value;
+    if (f === 'acc'){ v = codeOf(v); if (!S.accMap[v]) { const hit = S.acc.find(a=>a.name===el.value.trim()); v = hit ? hit.code : v; } el.classList.toggle('bad', !!el.value && !S.accMap[v]); }
+    if (f === 'partner'){ v = codeOf(v); if (!S.partMap[v]) { const hit = S.partners.find(p=>p.name===el.value.trim()); v = hit ? hit.code : (el.value.trim() ? v : ''); } el.classList.toggle('bad', !!el.value && !S.partMap[v]); }
+    if (f === 'amount' || f === 'tax'){ v = parseNum(v); el.value = v ? fmt(v) : ''; }
+    if (f === 'invNo'){ v = v.trim().toUpperCase(); el.value = v; el.classList.toggle('bad', !!v && !/^[A-Z]{2}\d{8}$/.test(v)); if (v && !d.invFmt){ d.invFmt = '21'; main.querySelector('[data-f="invFmt"]').value = '21'; } }
+    if (f === 'sellerTaxId'){ v = v.trim(); el.classList.toggle('bad', !!v && !/^\d{8}$/.test(v)); }
+    d[f] = v;
+    if (f === 'payee' && !d.partner){ const hit = S.partners.find(p=>p.name===v.trim()); if (hit){ d.partner = hit.code; main.querySelector('[data-f="partner"]').value = partnerLabel(hit.code); } }
+    upd();
+  }));
+  $('#pr-tax5').addEventListener('click', () => { d.tax = Math.round(d.amount / 1.05 * 0.05); main.querySelector('[data-f="tax"]').value = d.tax ? fmt(d.tax) : ''; upd(); });
+  $('#pr-files').addEventListener('change', e => { S.prFiles = (S.prFiles||[]).concat([...e.target.files]); pagePay(); });
+  bindAttList();
+  upd();
+}
+async function savePR(){
+  const d = S.prDraft;
+  if (!d.payee.trim()) return toast('請填受款人', true);
+  if (!d.purpose.trim()) return toast('請填用途說明', true);
+  const a = S.accMap[d.acc]; if (!a) return toast('請選擇正確的會計科目', true);
+  if (a.aux === '往來對象' && !S.partMap[d.partner]) return toast(`科目「${a.name}」要選往來對象`, true);
+  if (!(d.amount > 0)) return toast('請填金額', true);
+  if (d.tax < 0 || d.tax >= d.amount) return toast('稅額不正確', true);
+  if (d.invNo && !/^[A-Z]{2}\d{8}$/.test(d.invNo)) return toast('發票號碼格式應為 2 個英文字母＋8 碼數字', true);
+  if (d.sellerTaxId && !/^\d{8}$/.test(d.sellerTaxId)) return toast('賣方統編應為 8 碼數字', true);
+  const b = $('#pr-save'); b.disabled = true; b.textContent = '送出中…';
+  try {
+    const o = upsertPR(await call('savePayReq', d));
+    const files = S.prFiles || []; S.prFiles = [];
+    S.prDraft = null; S.ui.pay.sel = o.no; S.ui.pay.tab = '全部';
+    renderNav(); pagePay(); toast(`已送出支付憑單 ${o.no}，等待核准`);
+    if (files.length) await uploadFiles(o.no, files);
+  } catch(e){ toast(errMsg(e), true); b.disabled = false; b.textContent = '送出申請'; }
+}
+
+/* ═════════════ 單據附件 ═════════════ */
+const attsOf = ref => (S.atts||[]).filter(a => a.ref === ref);
+const isVoucherRef = ref => /^\d{8}-\d{3}$/.test(ref), isInvRef = ref => /^I\d+$/.test(ref);
+function attCanEdit(ref){
+  if (isVoucherRef(ref) || isInvRef(ref)) return canInput();
+  const p = S.payreqs.find(x => x.no === ref); if (!p || p.status === '已作廢') return false;
+  if (isAdmin() || canInput()) return true;
+  return isApply() && prMine(p) && ['待核准','已退回'].includes(p.status);
+}
+function attList(ref, editable){
+  const ed = editable && attCanEdit(ref);
+  return attsOf(ref).map(a => `<span class="attchip"><a class="lnk" data-att="${a.id}">${a.mime==='application/pdf'?'\u{1F4C4}':'\u{1F5BC}'} ${esc(a.name)}</a><span class="muted small">${Math.max(1,Math.round(a.size/1024))} KB</span>${ed ? `<button class="x" title="刪除這個單據" data-attdel="${a.id}">✕</button>` : ''}</span>`).join('');
+}
+function bindAttList(){
+  main.querySelectorAll('[data-att]').forEach(el => el.addEventListener('click', () => viewAtt(el.dataset.att)));
+  main.querySelectorAll('[data-attdel]').forEach(el => el.addEventListener('click', () => delAtt(el.dataset.attdel)));
+  const up = $('#att-up'); if (up) up.addEventListener('change', e => uploadFiles(up.dataset.ref, [...e.target.files]));
+}
+// 照片縮到長邊 1600px、JPEG 品質 0.82；PDF 原檔上傳
+function prepFile(f){
+  return new Promise((res, rej) => {
+    const rd = new FileReader();
+    rd.onerror = () => rej(new Error('讀不到檔案 ' + f.name));
+    if (f.type === 'application/pdf'){
+      if (f.size > 8*1024*1024) return rej(new Error(f.name + ' 超過 8 MB'));
+      rd.onload = () => res({name:f.name, mime:f.type, b64:String(rd.result).split(',')[1]}); rd.readAsDataURL(f); return;
+    }
+    if (!/^image\//.test(f.type)) return rej(new Error(f.name + '：只能上傳照片或 PDF'));
+    rd.onload = () => {
+      const img = new Image();
+      img.onerror = () => rej(new Error(f.name + '：這種圖片格式瀏覽器打不開，請改用 JPG／PNG'));
+      img.onload = () => {
+        const k = Math.min(1, 1600 / Math.max(img.width, img.height));
+        const c = document.createElement('canvas'); c.width = Math.round(img.width*k); c.height = Math.round(img.height*k);
+        const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0,0,c.width,c.height); g.drawImage(img, 0, 0, c.width, c.height);
+        const name = f.name.replace(/\.[^.]+$/, '') + '.jpg';
+        res({name, mime:'image/jpeg', b64:c.toDataURL('image/jpeg', 0.82).split(',')[1]});
+      };
+      img.src = rd.result;
+    };
+    rd.readAsDataURL(f);
+  });
+}
+async function uploadFiles(ref, files){
+  let ok = 0;
+  for (const f of files){
+    toast(`上傳中：${f.name}…`);
+    try { const p = await prepFile(f); const a = await call('uploadAttachment', ref, p.name, p.mime, p.b64); S.atts.push({...a, size:+a.size||0}); ok++; }
+    catch(e){ toast(errMsg(e), true); }
+  }
+  if (ok){ toast(`已上傳 ${ok} 個單據`); refreshAttPage(); }
+}
+// 附件變動後重畫目前頁面（支付憑單／傳票／發票）
+function refreshAttPage(){
+  if (S.page === 'pay') pagePay();
+  else if (S.page === 'entry') pageEntry();
+  else if (S.page === 'inv') pageInv();
+}
+// 傳票、發票的單據區塊
+function attBox(ref){
+  if (!ref) return `<div class="attbox noprint"><b>原始憑證（發票／收據）</b><span class="muted small">儲存後就可以上傳。</span></div>`;
+  return `<div class="attbox noprint"><b>原始憑證（${attsOf(ref).length}）</b>${attList(ref, true) || '<span class="muted small">還沒有附檔</span>'}
+    ${attCanEdit(ref) ? `<label class="btn sm">＋ 上傳 PDF／照片<input type="file" id="att-up" data-ref="${ref}" accept="image/&#42;,application/pdf" multiple hidden></label>` : ''}
+    <span class="muted small">檔案存在 ERP 的雲端儲存區（只有會計、管理員和申請人本人看得到）。</span></div>`;
+}
+async function viewAtt(id){
+  const a = (S.atts||[]).find(x => x.id === id); if (!a) return;
+  const box = $('#viewer'); box.innerHTML = `<div class="vbox"><div class="vhead"><b>${esc(a.name)}</b><span class="muted small">${esc(a.ref)}　${esc(a.by||'')}　${esc(a.at||'')}</span><span style="flex:1"></span><button class="btn sm" id="vw-close">關閉</button></div><div class="vbody"><div class="loading">載入中…</div></div></div>`;
+  box.style.display = 'flex';
+  const close = () => { box.style.display = 'none'; box.innerHTML = ''; if (S.vwUrl){ URL.revokeObjectURL(S.vwUrl); S.vwUrl = null; } };
+  $('#vw-close').onclick = close; box.onclick = e => { if (e.target === box) close(); };
+  try {
+    const r = await call('getAttachment', id);
+    const bin = atob(r.data), u8 = new Uint8Array(bin.length); for (let i=0;i<bin.length;i++) u8[i] = bin.charCodeAt(i);
+    S.vwUrl = URL.createObjectURL(new Blob([u8], {type:r.mime}));
+    const body = box.querySelector('.vbody'); if (!body) return;
+    const dl = `<div style="margin-top:8px"><a class="btn sm" href="${S.vwUrl}" download="${esc(r.name)}">下載</a></div>`;
+    if (r.mime === 'application/pdf'){
+      body.innerHTML = `<div id="pdf-pages"><div class="loading">PDF 載入中…</div></div>` + dl;
+      try { await renderPdf(u8, $('#pdf-pages')); }
+      catch(e){ const pg = $('#pdf-pages'); if (pg) pg.innerHTML = `<div class="note">這個瀏覽器無法直接預覽 PDF，請按「下載」開啟。</div>`; }
+    } else body.innerHTML = `<img src="${S.vwUrl}" alt="">` + dl;
+  } catch(e){ const body = box.querySelector('.vbody'); if (body) body.innerHTML = `<div class="note">${esc(errMsg(e))}</div>`; }
+}
+// 網頁在 Google 的保護框架裡，瀏覽器不讓內嵌 PDF，所以用 pdf.js 畫成圖片（用到時才載入）
+const PDFJS_BASE = ['https:', '', 'cdnjs.cloudflare.com', 'ajax', 'libs', 'pdf.js', '3.11.174'].join('/');
+function loadScript(src){
+  return new Promise((res, rej) => { const s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = () => rej(new Error('載入失敗 ' + src)); document.head.appendChild(s); });
+}
+async function renderPdf(u8, box){
+  if (!window.pdfjsLib){ await loadScript(PDFJS_BASE + '/pdf.min.js'); await loadScript(PDFJS_BASE + '/pdf.worker.min.js'); }
+  const pdf = await window.pdfjsLib.getDocument({data: u8.slice()}).promise;
+  box.innerHTML = '';
+  const w = Math.min(900, (box.clientWidth || 800));
+  for (let i = 1; i <= Math.min(pdf.numPages, 30); i++){
+    const page = await pdf.getPage(i);
+    const v0 = page.getViewport({scale:1}), k = (w / v0.width) * (window.devicePixelRatio || 1);
+    const vp = page.getViewport({scale:k});
+    const c = document.createElement('canvas'); c.width = vp.width; c.height = vp.height;
+    c.style.width = '100%'; c.style.maxWidth = w + 'px'; c.style.display = 'block'; c.style.margin = '0 auto 8px'; c.style.background = '#fff';
+    box.appendChild(c);
+    await page.render({canvasContext: c.getContext('2d'), viewport: vp}).promise;
+  }
+}
+async function delAtt(id){
+  const a = (S.atts||[]).find(x => x.id === id); if (!a) return;
+  if (!window.confirm(`確定要刪除單據「${a.name}」？（檔案會移到雲端硬碟的垃圾桶）`)) return;
+  try { await call('deleteAttachment', id); S.atts = S.atts.filter(x => x.id !== id); toast('已刪除單據'); refreshAttPage(); }
+  catch(e){ toast(errMsg(e), true); }
+}
+async function prAct(fn, no, ...args){
+  try {
+    const r = await call(fn, no, ...args);
+    const req = upsertPR(r.req || r);
+    if (r.voucher){ S.lines = S.lines.filter(l=>l.no!==r.voucher.no).concat(r.voucher.lines.map(normLine)); }
+    if (r.deletedNo){ S.lines = S.lines.filter(l=>l.no!==r.deletedNo); }
+    if (r.invoice) S.invoices.push(normInv(r.invoice));
+    if (r.deletedInvoices) S.invoices = S.invoices.filter(i => !r.deletedInvoices.includes(i.id));
+    indexAll(); renderNav(); S.ui.pay.sel = req.no; pagePay();
+    toast(`${req.no}：${req.status}${r.voucher ? '，已產生傳票 '+r.voucher.no : ''}${r.deletedNo ? '，已刪除傳票 '+r.deletedNo : ''}`);
+  } catch(e){ toast(errMsg(e), true); }
+}
+function prReject(no){ const r = ($('#pr-reason')||{}).value || ''; if (!r.trim()) return toast('請先填退回原因', true); prAct('rejectPayReq', no, r.trim()); }
+function prVoid(no){ if (window.confirm(`確定要作廢支付憑單 ${no}？`)) prAct('voidPayReq', no); }
+function prUnpay(no){ if (window.confirm(`確定要取消 ${no} 的付款？系統會刪除它產生的傳票。`)) prAct('unpayPayReq', no); }
+function prPay(no){
+  const date = $('#pr-pdate').value, bank = $('#pr-bank') ? $('#pr-bank').value : '';
+  if (!date) return toast('請填付款日', true);
+  if (!bank) return toast('請先在「基本資料 → 銀行帳戶」設定付款帳戶', true);
+  prAct('payPayReq', no, {date, bank});
+}
+
+// 金額中文大寫，例如 10050 → 壹萬零伍拾元整
+function cnAmount(n){
+  n = r2(n); if (n < 0) return '負' + cnAmount(-n);
+  const D = '零壹貳參肆伍陸柒捌玖', U = ['仟','佰','拾',''], B = ['','萬','億','兆'];
+  let int = Math.floor(n); const dec = Math.round((n - int) * 100);
+  let s = '';
+  if (int === 0) s = '零';
+  else {
+    const groups = []; while (int > 0){ groups.push(int % 10000); int = Math.floor(int / 10000); }
+    let zero = false;
+    for (let gi = groups.length - 1; gi >= 0; gi--){
+      const g = groups[gi];
+      if (g === 0){ zero = true; continue; }
+      if (s && g < 1000) zero = true;
+      const ds = [Math.floor(g/1000), Math.floor(g/100)%10, Math.floor(g/10)%10, g%10];
+      let gs = '', z = false;
+      ds.forEach((dg,i) => { if (dg === 0){ if (gs) z = true; } else { if (z){ gs += '零'; z = false; } gs += D[dg] + U[i]; } });
+      if (zero && s) s += '零';
+      zero = false; s += gs + B[gi];
+    }
+  }
+  s += '元';
+  if (!dec) return s + '整';
+  const j = Math.floor(dec/10), f = dec % 10;
+  if (j) s += D[j] + '角'; else s += '零';
+  if (f) s += D[f] + '分';
+  return s;
+}
+
+function printPRs(nos){
+  const ps = nos.map(no => S.payreqs.find(p=>p.no===no)).filter(Boolean);
+  if (!ps.length) return toast('請先在清單左邊勾選要列印的憑單', true);
+  const co = esc(S.settings['公司名稱'] || '');
+  $('#printArea').innerHTML = ps.map((p,i) => `<div class="pv ${i%2===1 && i<ps.length-1 ? 'pb':''}">
+    <div class="stamp">${esc(p.status)}</div>
+    <div class="t">支付憑單</div><div class="co">${co}</div>
+    <div class="meta"><span>單號：${p.no}</span><span>申請日：${p.reqDate}</span><span>預計付款日：${p.dueDate || '—'}</span></div>
+    <table style="table-layout:fixed"><colgroup><col style="width:15%"><col style="width:35%"><col style="width:15%"><col style="width:35%"></colgroup>
+      <tr><th>受款人</th><td colspan="3">${esc(p.payee)}${p.partner ? `（${esc(S.partMap[p.partner] && S.partMap[p.partner].name === p.payee ? p.partner : partnerLabel(p.partner))}）` : ''}</td></tr>
+      <tr><th>用途說明</th><td colspan="3">${esc(p.purpose)}</td></tr>
+      <tr><th>會計科目</th><td>${esc(accLabel(p.acc))}</td><th>部門</th><td>${esc(deptName(p.dept)) || '—'}</td></tr>
+      <tr><th>金額</th><td class="amt">NT$ ${fmt(p.amount)}</td><th>其中稅額</th><td>${p.tax ? fmt(p.tax) : '—'}</td></tr>
+      <tr><th>金額大寫</th><td colspan="3" class="amt">新台幣 ${cnAmount(p.amount)}</td></tr>
+      <tr><th>付款方式</th><td>${esc(p.method)}</td><th>受款帳戶</th><td>${esc(p.payeeBank) || '—'}</td></tr>
+      <tr><th>付款紀錄</th><td colspan="3">${p.paidDate ? `${p.paidDate} 由 ${esc(bankName(p.bank))} 付款　傳票 ${p.voucherNo}` : '&nbsp;'}</td></tr>
+      <tr><th>發票</th><td>${p.invNo ? esc(p.invNo) + (p.invDate ? '　' + p.invDate : '') : '收據／無發票'}</td><th>附單據</th><td>${attsOf(p.no).length ? attsOf(p.no).length + ' 件（電子檔）' : '—'}</td></tr>
+      ${p.note ? `<tr><th>備註</th><td colspan="3">${esc(p.note)}</td></tr>` : ''}
+    </table>
+    <table class="sign" style="margin-top:6px"><tr><th style="text-align:center;width:20%">核准</th><th style="text-align:center;width:20%">會計</th><th style="text-align:center;width:20%">出納</th><th style="text-align:center;width:20%">申請人</th><th style="text-align:center;width:20%">領款人</th></tr>
+      <tr><td>${p.apBy && ['已核准','已付款'].includes(p.status) ? `<span class="who">${esc(p.apBy)}<br>${esc(p.apAt.slice(0,10))}</span>` : ''}</td><td></td>
+      <td>${p.paidBy ? `<span class="who">${esc(p.paidBy)}<br>${p.paidDate}</span>` : ''}</td><td><span class="who">${esc(p.reqName)}</span></td><td></td></tr></table>
+  </div>`).join('');
+  document.body.classList.add('printing');
+  setTimeout(() => { window.print(); document.body.classList.remove('printing'); }, 60);
+}
+
+/* ═════════════ 固定傳票（每月範本） ═════════════ */
+function normRec(r){
+  let lines = []; try { lines = JSON.parse(r.lines || '[]'); } catch(e){}
+  return {...r, id:String(r.id), name:String(r.name||''), day:String(r.day||'1'), type:String(r.type||'轉帳'), memo:String(r.memo||''),
+    active:String(r.active||'是'), lastYm:String(r.lastYm||''), lastNo:String(r.lastNo||''), lines:lines.map(l=>({...l, dr:+l.dr||0, cr:+l.cr||0}))};
+}
+// 某月還沒產生的（啟用中、且最後產生月份早於該月）
+function recTodo(ym){ return (S.recurring||[]).filter(r => r.active !== '否' && (!r.lastYm || r.lastYm < ym)); }
+function upsertRec(o){ o = normRec(o); const i = S.recurring.findIndex(r=>r.id===o.id); if (i>=0) S.recurring[i] = o; else S.recurring.push(o); return o; }
+function pageRec(){
+  const u = ui('rec', {ym: today().slice(0,7)});
+  const list = S.recurring.slice().sort((a,b) => (+a.day)-(+b.day) || a.id.localeCompare(b.id));
+  const todo = recTodo(u.ym);
+  const st = r => r.active === '否' ? '<span class="muted">停用</span>'
+    : r.lastYm === u.ym ? `<span class="diffok">✓ 已產生</span> <a class="lnk" onclick="openVoucher('${r.lastNo}')">${r.lastNo}</a>`
+    : r.lastYm > u.ym ? `<span class="muted">已產生到 ${r.lastYm}</span>` : '<span class="diffbad">未產生</span>';
+  main.innerHTML = `<div class="pagehead"><h1>固定傳票</h1><span class="sub">${list.length} 個範本</span><div class="actions">
+      <label class="muted small">月份 <input type="month" id="rec-ym" value="${u.ym}"></label>
+      <button class="btn pri" ${todo.length?'':'disabled'} onclick="runRec(recTodo(S.ui.rec.ym).map(r=>r.id), false)">產生 ${+u.ym.slice(5)} 月全部未產生的（${todo.length}）</button>
+      <button class="btn" onclick="newTpl()">＋ 新增範本</button></div></div>
+    <div class="muted small" style="margin-bottom:10px">房租、薪資、勞健保這類每月固定的帳：先做成範本，每月按一下就會依範本產生傳票（日期＝當月的「每月幾號」，遇小月自動改月底）。也可以在任何一張傳票按「存成固定傳票」。</div>
+    <div class="tablewrap">${list.length ? `<table class="grid"><thead><tr><th>代號</th><th>範本名稱</th><th>每月</th><th>類別</th><th>傳票摘要</th><th class="num">金額</th><th>${+u.ym.slice(5)} 月狀態</th><th></th></tr></thead><tbody>
+      ${list.map(r => `<tr><td>${r.id}</td><td>${esc(r.name)}</td><td>${r.day} 號</td><td>${typeBadge(r.type)}</td><td>${esc(r.memo)}</td>${td(r.lines.reduce((s,l)=>s+l.dr,0))}<td>${st(r)}</td>
+        <td style="white-space:nowrap">${r.active !== '否' ? `<button class="btn sm" onclick="runRecOne('${r.id}')">產生</button> ` : ''}<button class="btn sm" onclick="editTpl('${r.id}')">修改</button></td></tr>`).join('')}
+      </tbody></table>` : '<div class="empty">還沒有固定傳票範本。按右上「＋ 新增範本」，或打開一張傳票按「存成固定傳票」。</div>'}</div>`;
+  $('#rec-ym').addEventListener('change', e => { if (e.target.value){ u.ym = e.target.value; pageRec(); } });
+}
+function runRecOne(id){
+  const r = S.recurring.find(x=>x.id===id), ym = S.ui.rec.ym;
+  if (r.lastYm && r.lastYm >= ym && !window.confirm(`「${r.name}」${r.lastYm === ym ? '這個月已經產生過' : '已經產生到 '+r.lastYm}，確定要再產生一張 ${ym} 的傳票？`)) return;
+  runRec([id], true);
+}
+async function runRec(ids, force){
+  if (!ids.length) return;
+  try {
+    const res = await call('runRecurring', ids, S.ui.rec.ym, force);
+    for (const d of res.done) S.lines = S.lines.filter(l=>l.no!==d.no).concat(d.lines.map(normLine));
+    S.recurring = res.recurring.map(normRec); indexAll(); renderNav(); pageRec();
+    if (res.done.length) toast(`已產生 ${res.done.length} 張傳票：${res.done.map(d=>d.no).join('、')}`);
+    if (res.skipped.length) toast(`${res.skipped.length} 個範本這個月已產生過，略過`);
+    res.errors.forEach(e => toast(`${e.name||e.id}：${e.msg}`, true));
+  } catch(e){ toast(errMsg(e), true); }
+}
+function newTpl(){ S.draft = {tpl:{id:'', name:'', day:'5', active:'是'}, type:'支出', memo:'{月}月', lines:[blankLine(), blankLine()]}; S.draftDirty = false; go('entry', {keepDraft:true}); }
+function editTpl(id){
+  const r = S.recurring.find(x=>x.id===id);
+  S.draft = {tpl:{id:r.id, name:r.name, day:r.day, active:r.active}, type:r.type, memo:r.memo, lines:r.lines.map(l=>({...blankLine(), ...l, due:''}))};
+  S.draftDirty = false; go('entry', {keepDraft:true});
+}
+function tplFromVoucher(){
+  const d = S.draft;
+  S.draft = {tpl:{id:'', name:d.memo.replace(/^\d{1,2}\s*月(份)?/, '').trim() || d.memo, day:String(+d.date.slice(8,10)), active:'是'},
+    type:d.type, memo:d.memo.replace(/^\d{1,2}(\s*)月/, '{月}$1月'), lines:d.lines.map(l=>({...l, due:''}))};
+  S.draftDirty = true; pageEntry(); toast('已帶入這張傳票的分錄，確認名稱和每月幾號後按「儲存範本」');
+}
+function pageTplEntry(){
+  const d = S.draft, t = d.tpl;
+  main.innerHTML = `<div class="pagehead"><h1>${t.id ? '修改固定傳票 '+esc(t.id) : '新增固定傳票範本'}</h1><div class="actions"><button class="btn" onclick="S.draftDirty=false;S.draft=null;go('rec')">回固定傳票</button></div></div>
+  <div class="muted small" style="margin-bottom:8px">範本本身不會記帳；到「固定傳票」按「產生」才會做出當月的傳票。摘要裡的 <b>{月}</b> 會換成月份，例如「{月}月辦公室租金」→「12月辦公室租金」。</div>
+  <div class="card">
+    <div class="formrow">
+      <label class="grow">範本名稱<input type="text" id="t-name" value="${esc(t.name)}" placeholder="例如：辦公室租金"></label>
+      <label>每月幾號<input type="number" id="t-day" min="1" max="31" value="${esc(t.day)}" style="width:80px"></label>
+      <label>類別<select id="v-type">${['收入','支出','轉帳'].map(x=>`<option ${x===d.type?'selected':''}>${x}</option>`).join('')}</select></label>
+      <label class="grow">傳票摘要<input type="text" id="v-memo" value="${esc(d.memo)}" placeholder="{月}月辦公室租金"></label>
+      <label>啟用<select id="t-active"><option>是</option><option ${t.active==='否'?'selected':''}>否</option></select></label>
+    </div>
+    <div class="tablewrap" style="border:0"><table class="grid entry"><thead><tr><th style="width:28px">#</th><th>科目</th><th>行摘要</th><th class="num">借方</th><th class="num">貸方</th><th>部門</th><th>往來對象</th><th>到期日</th><th style="width:30px"></th></tr></thead>
+    <tbody id="v-lines"></tbody>
+    <tfoot><tr class="total"><td></td><td colspan="2">合計</td><td class="num" id="v-dr"></td><td class="num" id="v-cr"></td><td colspan="4" id="v-diff"></td></tr></tfoot></table></div>
+    <div class="btnrow"><button class="btn" onclick="addLine()">＋ 新增一行</button><button class="btn" onclick="balanceLine()">補平差額</button><span style="flex:1"></span>
+      ${t.id ? `<button class="btn danger" onclick="delTpl()">刪除範本</button>` : ''}<button class="btn pri" id="v-save" onclick="saveTpl()">儲存範本</button></div>
+  </div>`;
+  const dirty = () => { S.draftDirty = true; };
+  $('#t-name').addEventListener('input', e => { t.name = e.target.value; dirty(); });
+  $('#t-day').addEventListener('input', e => { t.day = e.target.value; dirty(); });
+  $('#t-active').addEventListener('change', e => { t.active = e.target.value; dirty(); });
+  $('#v-type').addEventListener('change', e => { d.type = e.target.value; dirty(); });
+  $('#v-memo').addEventListener('input', e => { d.memo = e.target.value; dirty(); });
+  renderLines(false);
+}
+async function saveTpl(){
+  const d = S.draft, t = d.tpl;
+  if (!t.name.trim()) return toast('請填範本名稱', true);
+  if (!(+t.day >= 1 && +t.day <= 31)) return toast('每月幾號要填 1～31', true);
+  const lines = d.lines.filter(l => l.acc || l.dr || l.cr);
+  for (const [i,l] of lines.entries()){
+    const a = S.accMap[l.acc];
+    if (!a) return toast(`第 ${i+1} 行：請選擇正確的科目`, true);
+    if (a.aux === '往來對象' && !S.partMap[l.partner]) return toast(`第 ${i+1} 行：「${a.name}」要選往來對象`, true);
+  }
+  const b = $('#v-save'); if (b) b.disabled = true;
+  try {
+    const o = upsertRec(await call('saveRecurring', {id:t.id, name:t.name, day:t.day, type:d.type, memo:d.memo, active:t.active,
+      lines:lines.map(l=>({acc:l.acc, dr:l.dr, cr:l.cr, dept:l.dept, partner:l.partner, lmemo:l.lmemo}))}));
+    S.draftDirty = false; S.draft = null; renderNav(); go('rec'); toast(`已儲存固定傳票 ${o.id}「${o.name}」`);
+  } catch(e){ toast(errMsg(e), true); updTotals(); }
+}
+async function delTpl(){
+  const t = S.draft.tpl;
+  if (!window.confirm(`確定要刪除固定傳票範本「${t.name}」？（已產生的傳票不受影響）`)) return;
+  try { await call('deleteRecurring', t.id); S.recurring = S.recurring.filter(r=>r.id!==t.id); S.draftDirty = false; S.draft = null; renderNav(); go('rec'); toast('已刪除範本'); }
+  catch(e){ toast(errMsg(e), true); }
+}
+
+/* ═════════════ 發票登記 ═════════════ */
+const INV_FMT_IN = {'21':'三聯式／電子計算機發票','22':'二聯式收銀機發票／載有稅額之其他憑證','23':'進貨退出或折讓','25':'三聯式收銀機發票／電子發票',
+  '26':'彙總登錄（三聯式）','27':'彙總登錄（其他憑證）','28':'海關代徵營業稅繳納證'};
+const INV_FMT_OUT = {'31':'三聯式／電子計算機發票','32':'二聯式／二聯式收銀機發票','33':'銷貨退回或折讓（三聯式）','34':'銷貨退回或折讓（二聯式）',
+  '35':'三聯式收銀機發票／電子發票','36':'免用統一發票'};
+const INV_RETURN = ['23','33','34'];   // 退回、折讓：申報時要扣除
+function normInv(i){
+  return {...i, id:String(i.id), kind:String(i.kind||''), date:String(i.date||'').slice(0,10), invNo:String(i.invNo||''), taxId:String(i.taxId||''),
+    cpName:String(i.cpName||''), fmt:String(i.fmt||''), net:+i.net||0, tax:+i.tax||0, deduct:String(i.deduct||''), taxType:String(i.taxType||'應稅'),
+    voucherNo:String(i.voucherNo||''), prNo:String(i.prNo||''), note:String(i.note||'')};
+}
+function vatPeriod(d){ const y = +d.slice(0,4), m = +d.slice(5,7), p = Math.ceil(m/2); return {y, p, from:`${y}-${pad(p*2-1)}-01`, to:monthEnd(`${y}-${pad(p*2)}`)}; }
+function openInv(id){ const i = S.invoices.find(x=>x.id===id); if (!i) return; S.invDraft = {...i}; go('inv'); }
+function newInv(kind, base){
+  S.invFiles = [];
+  S.invDraft = {id:'', kind, date:today(), invNo:'', taxId:'', cpName:'', fmt: kind==='進項' ? '21' : '35', net:0, tax:0,
+    deduct:'進貨及費用', taxType:'應稅', voucherNo:'', prNo:'', note:'', ...(base||{})};
+  if (S.page === 'inv') { pageInv(); window.scrollTo(0,0); } else go('inv');
+}
+// 從傳票帶入：借 1268 → 進項；貸 2171 → 銷項
+function invFromVoucher(){
+  const d = S.draft;
+  const inTax = r2(d.lines.filter(l=>l.acc==='1268').reduce((s,l)=>s+l.dr-l.cr,0));
+  const outTax = r2(d.lines.filter(l=>l.acc==='2171').reduce((s,l)=>s+l.cr-l.dr,0));
+  const kind = outTax > 0 && !inTax ? '銷項' : '進項', tax = kind==='進項' ? inTax : outTax;
+  const pl = d.lines.find(l=>l.partner); const p = pl && S.partMap[pl.partner];
+  const netLines = kind==='進項' ? d.lines.filter(l=>l.dr && l.acc!=='1268') : d.lines.filter(l=>l.cr && S.accMap[l.acc] && S.accMap[l.acc].cat==='營業收入');
+  const net = r2(netLines.reduce((s,l)=>s+(kind==='進項'?l.dr:l.cr),0));
+  const fixed = kind==='進項' && netLines.some(l=>/^1[45]/.test(l.acc));
+  newInv(kind, {date:d.date, voucherNo:d.no, taxId:p?.taxId||'', cpName:p?.name||'', net, tax, deduct: fixed ? '固定資產' : '進貨及費用', note:d.memo});
+}
+function pageInv(){
+  const u = ui('inv', {...vatPeriod(today()), kind:'', q:''});
+  const q = (u.q||'').trim().toLowerCase();
+  const list = S.invoices.filter(i => i.date >= u.from && i.date <= u.to && (!u.kind || i.kind===u.kind)
+    && (!q || `${i.invNo} ${i.taxId} ${i.cpName} ${i.note} ${i.voucherNo} ${i.prNo}`.toLowerCase().includes(q)))
+    .sort((a,b) => a.kind.localeCompare(b.kind) || a.date.localeCompare(b.date) || a.invNo.localeCompare(b.invNo));
+  const sgn = i => INV_RETURN.includes(i.fmt) ? -1 : 1;
+  const tot = k => list.filter(i=>i.kind===k).reduce((s,i)=>({net:s.net+sgn(i)*i.net, tax:s.tax+sgn(i)*i.tax, n:s.n+1}), {net:0,tax:0,n:0});
+  const ti = tot('進項'), to = tot('銷項'), d = S.invDraft;
+  main.innerHTML = `<div class="pagehead"><h1>發票登記</h1><span class="sub">銷項 ${to.n} 張，稅額 ${fmt(to.tax)}　｜　進項 ${ti.n} 張，稅額 ${fmt(ti.tax)}</span><div class="actions">
+      ${canInput() ? `<button class="btn pri" onclick="newInv('進項')">＋ 進項發票</button><button class="btn pri" onclick="newInv('銷項')">＋ 銷項發票</button>` : ''}
+      <button class="btn" onclick="exportCSV('發票明細')">匯出 CSV</button></div></div>
+    ${d ? invForm(d) : ''}
+    <div class="filters">${periodHTML(u)}
+      <label>進銷項<select data-k="kind"><option value="">（全部）</option>${['進項','銷項'].map(k=>`<option ${u.kind===k?'selected':''}>${k}</option>`).join('')}</select></label>
+      <label>搜尋<input type="text" data-k="q" value="${esc(u.q)}" placeholder="號碼、統編、名稱"></label></div>
+    <div class="tablewrap">${list.length ? `<table class="grid"><thead><tr><th>進銷項</th><th>發票日期</th><th>發票號碼</th><th>格式</th><th>對方統編</th><th>對方名稱</th><th class="num">銷售額</th><th class="num">稅額</th><th>課稅別／扣抵</th><th>傳票</th><th>支付憑單</th><th>憑證檔</th></tr></thead><tbody>
+      ${list.map(i=>`<tr class="click ${d && d.id===i.id ? 'sel':''}" data-inv="${i.id}"><td>${i.kind}</td><td>${i.date}</td><td>${esc(i.invNo)}</td><td title="${esc((i.kind==='進項'?INV_FMT_IN:INV_FMT_OUT)[i.fmt]||'')}">${i.fmt}</td><td>${esc(i.taxId)}</td><td>${esc(i.cpName)}</td>${td(sgn(i)*i.net)}${td(sgn(i)*i.tax)}<td class="small">${esc(i.taxType)}${i.deduct?'／'+esc(i.deduct):''}</td><td>${i.voucherNo ? `<a class="lnk" onclick="event.stopPropagation();openVoucher('${i.voucherNo}')">${i.voucherNo}</a>` : ''}</td><td>${i.prNo ? `<a class="lnk" onclick="event.stopPropagation();openPR('${i.prNo}')">${i.prNo}</a>` : ''}</td><td>${(n => n ? `\u{1F4CE} ${n}` : '<span class="muted small">缺</span>')(attsOf(i.id).length + (i.prNo ? attsOf(i.prNo).length : 0))}</td></tr>`).join('')}
+      </tbody></table>` : '<div class="empty">這段期間沒有登記發票。支付憑單填了發票號碼，付款時會自動登記；其他發票請按右上「＋ 進項發票／＋ 銷項發票」，或在傳票按「登記發票」。</div>'}</div>`;
+  bindFilters(u, pageInv);
+  main.querySelectorAll('tr[data-inv]').forEach(tr => tr.addEventListener('click', () => { S.invFiles = []; S.invDraft = {...S.invoices.find(x=>x.id===tr.dataset.inv)}; pageInv(); window.scrollTo(0,0); }));
+  if (d) bindInvForm();
+}
+function invForm(d){
+  const ro = !canInput() || !!d.prNo;
+  const fmts = d.kind === '進項' ? INV_FMT_IN : INV_FMT_OUT, dis = ro ? 'disabled' : '';
+  return `<div class="card"><h2>${d.id ? `${d.kind}發票 ${esc(d.invNo||d.id)}` : `登記${d.kind}發票`}</h2>
+    ${d.prNo ? `<div class="note">這張發票是支付憑單 <a class="lnk" onclick="openPR('${d.prNo}')">${d.prNo}</a> 付款時自動登記的。要修改請到支付憑單「取消付款」後改發票欄位，再重新付款。</div>` : ''}
+    <div class="prgrid">
+      <label>進銷項<select data-f="kind" ${dis}>${['進項','銷項'].map(k=>`<option ${d.kind===k?'selected':''}>${k}</option>`).join('')}</select></label>
+      <label>發票日期 *<input type="date" data-f="date" value="${d.date}" ${dis}></label>
+      <label>發票號碼<input data-f="invNo" value="${esc(d.invNo)}" placeholder="AB12345678" style="text-transform:uppercase" ${dis}></label>
+      <label>格式代號 *<select data-f="fmt" ${dis}>${Object.entries(fmts).map(([k,v])=>`<option value="${k}" ${d.fmt===k?'selected':''}>${k} ${v}</option>`).join('')}</select></label>
+      <label>${d.kind==='進項'?'賣方':'買方'}統編<input data-f="taxId" value="${esc(d.taxId)}" inputmode="numeric" maxlength="8" placeholder="${d.kind==='銷項'?'個人消費者免填':''}" ${dis}></label>
+      <label>${d.kind==='進項'?'賣方':'買方'}名稱<input data-f="cpName" list="dl-cp" value="${esc(d.cpName)}" ${dis}></label>
+      <label>銷售額（未稅）*<input data-f="net" inputmode="decimal" value="${d.net?fmt(d.net):''}" style="text-align:right" ${dis}></label>
+      <label>稅額<span style="display:flex;gap:4px"><input data-f="tax" inputmode="decimal" value="${d.tax?fmt(d.tax):''}" style="text-align:right;flex:1" ${dis}>${ro?'':'<button class="btn sm" type="button" id="inv-tax5" title="銷售額 × 5%">5%</button>'}</span></label>
+      <label>課稅別<select data-f="taxType" ${dis}>${['應稅','零稅率','免稅'].map(k=>`<option ${d.taxType===k?'selected':''}>${k}</option>`).join('')}</select></label>
+      ${d.kind==='進項' ? `<label>扣抵類別<select data-f="deduct" ${dis}>${['進貨及費用','固定資產','不可扣抵'].map(k=>`<option ${d.deduct===k?'selected':''}>${k}</option>`).join('')}</select></label>` : ''}
+      <label>傳票號（選填）<input data-f="voucherNo" value="${esc(d.voucherNo)}" ${dis}></label>
+      <label class="wide">備註（彙總登錄請寫張數與期間）<input data-f="note" value="${esc(d.note)}" ${dis}></label>
+    </div>
+    <datalist id="dl-cp">${[...new Set(S.partners.map(p=>p.name).concat(S.invoices.map(i=>i.cpName)).filter(Boolean))].map(n=>`<option value="${esc(n)}">`).join('')}</datalist>
+    <div class="muted small" style="margin-top:6px">退回、折讓請選格式 ${d.kind==='進項'?'23':'33／34'}，金額照填正數，申報時會自動扣除。${d.id ? `　登記：${esc(d.by||'')}　${esc(d.at||'')}` : ''}</div>
+    ${d.prNo ? '' : d.id ? attBox(d.id) : ro ? '' : `<div class="attbox"><b>原始憑證（發票 PDF／照片）</b>
+      ${(S.invFiles||[]).map((f,i)=>`<span class="attchip pending">\u{1F4C4} ${esc(f.name)}<button class="x" title="移除" onclick="S.invFiles.splice(${i},1);pageInv()">✕</button></span>`).join('')}
+      <label class="btn sm">＋ 選擇檔案<input type="file" id="inv-files" accept="image/&#42;,application/pdf" multiple hidden></label>
+      <span class="muted small">按「儲存」時會一起上傳。</span></div>`}
+    <div class="btnrow"><span style="flex:1"></span>
+      ${d.id && !ro ? `<button class="btn danger" onclick="delInv()">刪除</button>` : ''}
+      <button class="btn" onclick="S.invDraft=null;S.invFiles=[];pageInv()">${ro ? '關閉' : '取消'}</button>
+      ${ro ? '' : `<button class="btn pri" id="inv-save" onclick="saveInv()">儲存</button>`}</div>
+  </div>`;
+}
+function bindInvForm(){
+  const d = S.invDraft;
+  main.querySelectorAll('.prgrid [data-f]').forEach(el => el.addEventListener('change', () => {
+    const f = el.dataset.f; let v = el.value;
+    if (f === 'net' || f === 'tax'){ v = parseNum(v); el.value = v ? fmt(v) : ''; }
+    if (f === 'invNo'){ v = v.trim().toUpperCase(); el.value = v; el.classList.toggle('bad', !!v && !/^[A-Z]{2}\d{8}$/.test(v)); }
+    if (f === 'taxId'){ v = v.trim(); el.classList.toggle('bad', !!v && !/^\d{8}$/.test(v)); }
+    if (f === 'cpName' && !d.taxId){ const p = S.partners.find(x=>x.name===v.trim()); if (p && p.taxId){ d.taxId = String(p.taxId); main.querySelector('[data-f="taxId"]').value = d.taxId; } }
+    d[f] = v;
+    if (f === 'kind'){ d.fmt = v==='進項' ? '21' : '35'; pageInv(); }
+  }));
+  const b5 = $('#inv-tax5'); if (b5) b5.addEventListener('click', () => { d.tax = Math.round(d.net * 0.05); main.querySelector('[data-f="tax"]').value = d.tax ? fmt(d.tax) : ''; });
+  const fi = $('#inv-files'); if (fi) fi.addEventListener('change', e => { S.invFiles = (S.invFiles||[]).concat([...e.target.files]); pageInv(); });
+  bindAttList();
+}
+async function saveInv(){
+  const d = S.invDraft;
+  if (d.invNo && !/^[A-Z]{2}\d{8}$/.test(d.invNo) && d.fmt !== '28') return toast('發票號碼格式應為 2 個英文字母＋8 碼數字', true);
+  if (d.taxId && !/^\d{8}$/.test(d.taxId)) return toast('統編應為 8 碼數字', true);
+  if (!(d.net + d.tax > 0)) return toast('請填金額', true);
+  const b = $('#inv-save'); b.disabled = true;
+  try {
+    const o = normInv(await call('saveInvoice', d));
+    S.invoices = S.invoices.filter(i => i.id !== o.id).concat([o]);
+    const files = S.invFiles || []; S.invFiles = [];
+    toast(`已儲存${o.kind}發票 ${o.invNo || o.id}`);
+    if (files.length){ S.invDraft = {...o}; pageInv(); await uploadFiles(o.id, files); }
+    else { S.invDraft = null; pageInv(); }
+  } catch(e){ toast(errMsg(e), true); b.disabled = false; }
+}
+async function delInv(){
+  const d = S.invDraft;
+  if (!window.confirm(`確定要刪除${d.kind}發票 ${d.invNo || d.id}？`)) return;
+  try { await call('deleteInvoice', d.id); S.invoices = S.invoices.filter(i => i.id !== d.id); S.invDraft = null; pageInv(); toast('已刪除'); }
+  catch(e){ toast(errMsg(e), true); }
+}
+
+/* ═════════════ 營業稅 401 申報參考 ═════════════ */
+function pageVat(){
+  const cur = vatPeriod(today());
+  const u = ui('vat', {y:cur.y, p:cur.p, carry:0});
+  const from = `${u.y}-${pad(u.p*2-1)}-01`, to = monthEnd(`${u.y}-${pad(u.p*2)}`);
+  const inv = S.invoices.filter(i => i.date >= from && i.date <= to);
+  const sum = (arr) => arr.reduce((s,i)=>({net:s.net+i.net, tax:s.tax+i.tax, n:s.n+1}), {net:0,tax:0,n:0});
+  const out = inv.filter(i=>i.kind==='銷項'), inn = inv.filter(i=>i.kind==='進項');
+  const outRow = (label, arr) => { const s = sum(arr); return {label, ...s}; };
+  const taxable = out.filter(i=>i.taxType==='應稅');
+  const outRows = [
+    outRow('31 三聯式／電子計算機發票', taxable.filter(i=>i.fmt==='31')),
+    outRow('35 三聯式收銀機發票／電子發票', taxable.filter(i=>i.fmt==='35')),
+    outRow('32 二聯式／二聯式收銀機發票', taxable.filter(i=>i.fmt==='32')),
+    outRow('36 免用統一發票', taxable.filter(i=>i.fmt==='36')),
+    outRow('減：33／34 銷貨退回及折讓', taxable.filter(i=>['33','34'].includes(i.fmt))),
+  ];
+  const outTot = {net: outRows.slice(0,4).reduce((s,r)=>s+r.net,0) - outRows[4].net, tax: outRows.slice(0,4).reduce((s,r)=>s+r.tax,0) - outRows[4].tax};
+  const zero = sum(out.filter(i=>i.taxType==='零稅率' && !['33','34'].includes(i.fmt))), exempt = sum(out.filter(i=>i.taxType==='免稅' && !['33','34'].includes(i.fmt)));
+  const ded = inn.filter(i=>i.deduct!=='不可扣抵');
+  const g = (cat, ret) => sum(ded.filter(i => i.deduct===cat && (ret ? i.fmt==='23' : i.fmt!=='23')));
+  const inRows = [
+    {label:'進貨及費用', ...g('進貨及費用', false)}, {label:'固定資產', ...g('固定資產', false)},
+    {label:'減：23 進貨退出及折讓（進貨及費用）', ...g('進貨及費用', true)}, {label:'減：23 進貨退出及折讓（固定資產）', ...g('固定資產', true)},
+  ];
+  const inTot = {net: inRows[0].net + inRows[1].net - inRows[2].net - inRows[3].net, tax: inRows[0].tax + inRows[1].tax - inRows[2].tax - inRows[3].tax};
+  const nonDed = sum(inn.filter(i=>i.deduct==='不可扣抵'));
+  const carry = +u.carry || 0;
+  const pay = r2(outTot.tax - inTot.tax - carry);
+  // 跟帳上比對：期間內 2171 銷項稅額、1268 進項稅額的發生額
+  const led = acc => r2(S.lines.filter(l=>l.acc===acc && l.date>=from && l.date<=to).reduce((s,l)=>s+(acc==='2171' ? l.cr-l.dr : l.dr-l.cr),0));
+  const lo = led('2171'), li = led('1268');
+  const chk = (a,b,name) => Math.abs(a-b) < 1 ? `<span class="diffok">✓ ${name}與帳上一致</span>` : `<span class="diffbad">✕ ${name}：發票 ${fmt(a)}，帳上 ${fmt(b)}，差 ${fmt(r2(a-b))}</span>`;
+  const row = (r, neg) => `<tr><td class="k">${esc(r.label)}</td><td class="num">${r.n||''}</td>${td(neg?-r.net:r.net, true)}${td(neg?-r.tax:r.tax, true)}</tr>`;
+  const years = []; for (let y = cur.y - 2; y <= cur.y + 1; y++) years.push(y);
+  main.innerHTML = `<div class="pagehead"><h1>營業稅 401 申報參考</h1><span class="sub">${from} ～ ${to}</span><div class="actions">
+      <label class="muted small">年度 <select id="vat-y">${years.map(y=>`<option ${y===u.y?'selected':''}>${y}</option>`).join('')}</select></label>
+      <label class="muted small">期別 <select id="vat-p">${[1,2,3,4,5,6].map(p=>`<option value="${p}" ${p===u.p?'selected':''}>${p*2-1}–${p*2} 月</option>`).join('')}</select></label>
+      <button class="btn" onclick="exportCSV('401明細_${u.y}_${u.p}期')">匯出明細 CSV</button><button class="btn" onclick="window.print()">列印</button></div></div>
+    <div class="muted small" style="margin-bottom:10px">依「發票登記」的資料彙總，供自行申報或交給會計師核對。正式申報以財政部電子申報繳稅服務網為準；零稅率退稅限額等特殊規定未計入。申報期限：每單月 15 日前申報前兩個月。</div>
+    <div class="charts">
+      <div class="card"><h2>銷項</h2><table class="grid vat"><thead><tr><th>項目</th><th class="num">張數</th><th class="num">銷售額</th><th class="num">稅額</th></tr></thead><tbody>
+        ${outRows.slice(0,4).map(r=>row(r)).join('')}${row(outRows[4], true)}
+        <tr class="sum"><td>應稅銷售額合計</td><td></td>${td(outTot.net)}${td(outTot.tax)}</tr>
+        <tr><td class="k">零稅率銷售額</td><td class="num">${zero.n||''}</td>${td(zero.net, true)}<td></td></tr>
+        <tr><td class="k">免稅銷售額</td><td class="num">${exempt.n||''}</td>${td(exempt.net, true)}<td></td></tr>
+      </tbody></table><div class="small" style="margin-top:6px">${chk(outTot.tax, lo, '銷項稅額')}</div></div>
+      <div class="card"><h2>進項（可扣抵）</h2><table class="grid vat"><thead><tr><th>項目</th><th class="num">張數</th><th class="num">金額</th><th class="num">稅額</th></tr></thead><tbody>
+        ${row(inRows[0])}${row(inRows[1])}${row(inRows[2], true)}${row(inRows[3], true)}
+        <tr class="sum"><td>可扣抵進項合計</td><td></td>${td(inTot.net)}${td(inTot.tax)}</tr>
+        <tr><td class="k">不可扣抵（不計入）</td><td class="num">${nonDed.n||''}</td>${td(nonDed.net, true)}${td(nonDed.tax, true)}</tr>
+      </tbody></table><div class="small" style="margin-top:6px">${chk(inTot.tax + nonDed.tax, li, '進項稅額（含不可扣抵）')}</div></div>
+    </div>
+    <div class="card" style="margin-top:14px"><h2>稅額計算</h2><table class="vat" style="min-width:420px"><tbody>
+      <tr><td class="k">本期銷項稅額</td>${td(outTot.tax)}</tr>
+      <tr><td class="k">減：本期可扣抵進項稅額</td>${td(-inTot.tax)}</tr>
+      <tr><td class="k">減：上期累積留抵稅額 <input type="text" id="vat-carry" inputmode="decimal" value="${carry?fmt(carry):''}" placeholder="0" style="width:110px;text-align:right"></td>${td(-carry)}</tr>
+      <tr class="sum"><td>${pay >= 0 ? '本期應實繳稅額' : '本期累積留抵稅額'}</td>${td(Math.abs(pay))}</tr>
+    </tbody></table></div>
+    <div class="card" style="margin-top:14px"><h2>發票明細（${inv.length} 張）</h2>${inv.length ? `<table class="grid"><thead><tr><th>進銷項</th><th>格式</th><th>發票日期</th><th>發票號碼</th><th>對方統編</th><th>對方名稱</th><th>課稅別</th><th>扣抵類別</th><th class="num">銷售額</th><th class="num">稅額</th></tr></thead><tbody>
+      ${inv.slice().sort((a,b)=>b.kind.localeCompare(a.kind)||a.fmt.localeCompare(b.fmt)||a.date.localeCompare(b.date)).map(i=>`<tr class="click" onclick="openInv('${i.id}')"><td>${i.kind}</td><td>${i.fmt}</td><td>${i.date}</td><td>${esc(i.invNo)}</td><td>${esc(i.taxId)}</td><td>${esc(i.cpName)}</td><td>${esc(i.taxType)}</td><td>${esc(i.deduct)}</td>${td(i.net)}${td(i.tax)}</tr>`).join('')}
+      </tbody></table>` : '<div class="empty">這一期還沒有登記發票。到左邊「發票登記」新增。</div>'}</div>`;
+  $('#vat-y').addEventListener('change', e => { u.y = +e.target.value; pageVat(); });
+  $('#vat-p').addEventListener('change', e => { u.p = +e.target.value; pageVat(); });
+  $('#vat-carry').addEventListener('change', e => { u.carry = parseNum(e.target.value); pageVat(); });
+}
+
+/* ═════════════ 預覽模式（示範資料，只在非 Google 環境使用）═════════════ */
+const MOCK = {
+  db: null,
+  call(fn, args){ return new Promise((res, rej) => setTimeout(() => { try { res(JSON.parse(JSON.stringify(this[fn](...args)))); } catch(e){ rej(e); } }, 120)); },
+  init(){
+    const A = [['1111','現金','資產','借'],['1113','銀行存款-合庫士林','資產','借'],['1141','應收帳款','資產','借','往來對象'],['1142','應收帳款-金流平台','資產','借','往來對象'],
+      ['1231','商品存貨','資產','借'],['1268','進項稅額','資產','借'],['1441','辦公設備','資產','借'],['1449','累計折舊-辦公設備','資產','貸'],
+      ['2141','應付帳款','負債','貸','往來對象'],['2171','銷項稅額','負債','貸'],['2161','應付費用','負債','貸'],['2311','股東往來','負債','貸'],
+      ['3111','資本','權益','貸'],['3351','累積盈虧','權益','貸'],['4111','銷貨收入','營業收入','貸'],['4171','銷貨退回','營業收入','借'],
+      ['5111','銷貨成本','營業成本','借'],['5121','進口費用（運費、關稅）','營業成本','借'],['6111','薪資支出','營業費用','借'],['6112','租金支出','營業費用','借'],
+      ['6115','運費','營業費用','借'],['6118','廣告費','營業費用','借'],['6124','折舊','營業費用','借'],['6129','手續費（金流、平台）','營業費用','借'],['6132','專櫃抽成','營業費用','借'],['6139','雜項費用','營業費用','借'],
+      ['7111','利息收入','營業外收入','貸'],['7521','匯兌損失','營業外支出','借'],['8111','所得稅費用','所得稅','借']];
+    let seed = 7; const rnd = (a,b) => { seed = (seed*9301+49297)%233280; return Math.round(a + (b-a)*seed/233280); };
+    const lines = []; const counter = {};
+    const V = (date, type, memo, ls) => { const p=date.replace(/-/g,'')+'-'; counter[p]=(counter[p]||0)+1; const no=p+String(counter[p]).padStart(3,'0');
+      ls.forEach((l,i)=>lines.push({no,date,type,memo,line:i+1,acc:l[0],dr:l[1]||0,cr:l[2]||0,dept:l[3]||'',partner:l[4]||'',due:l[5]||'',lmemo:'',cby:'henry@example.com',cat:date+' 10:00:00',mby:'',mat:''})); };
+    V('2025-12-31','轉帳','開帳',[['1113',1800000],['1231',1200000],['1441',120000],['1449',0,20000],['2141',0,600000,'','V001'],['3111',0,1000000],['3351',0,1500000]]);
+    for (let m = 1; m <= 11; m++){
+      const ym = `2026-${String(m).padStart(2,'0')}`, peak = [1,2,10,11,12].includes(m) ? 2.4 : 1;
+      const web = Math.round(rnd(180000,320000)*peak), deal = Math.round(rnd(150000,400000)*peak), pop = m>=10 ? rnd(400000,700000) : 0;
+      const rev = x => Math.round(x/1.05), tax = x => x - Math.round(x/1.05);
+      V(ym+'-05','收入',`${m}月官網銷售入帳`,[['1142',web,0,'','P001'],['4111',0,rev(web),'D01'],['2171',0,tax(web)]]);
+      V(ym+'-10','轉帳',`${m}月經銷出貨`,[['1141',deal,0,'','C001',`${ym}-28`],['4111',0,rev(deal),'D02'],['2171',0,tax(deal)]]);
+      if (pop) V(ym+'-20','收入',`${m}月 POP UP 營收`,[['1113',pop],['4111',0,rev(pop),'D03'],['2171',0,tax(pop)]]);
+      const sales = rev(web)+rev(deal)+rev(pop);
+      V(ym+'-25','轉帳',`${m}月銷貨成本`,[['5111',Math.round(sales*0.48),0,'D99'],['1231',0,Math.round(sales*0.48)]]);
+      V(ym+'-08','支出',`${m}月金流平台撥款`,[['1113',Math.round(web*0.97)],['6129',web-Math.round(web*0.97),0,'D01'],['1142',0,web,'','P001']]);
+      if (m>1) V(ym+'-15','收入',`收${m-1}月經銷貨款`,[['1113',Math.round(deal*0.9)],['1141',0,Math.round(deal*0.9),'','C001']]);
+      V(ym+'-05','支出',`${m}月薪資`,[['6111',rnd(90000,110000),0,'D99'],['1113',0,0]]);
+      const last = lines.filter(l=>l.memo===`${m}月薪資`); last[1].cr = last[0].dr;
+      V(ym+'-01','支出',`${m}月辦公室租金`,[['6112',25000,0,'D99'],['1113',0,25000]]);
+      const ad = Math.round(rnd(20000,60000)*peak); V(ym+'-18','支出',`${m}月廣告投放`,[['6118',ad,0,'D01'],['1113',0,ad]]);
+      if (pop) V(ym+'-28','轉帳',`${m}月百貨專櫃抽成`,[['6132',Math.round(pop*0.22),0,'D03'],['2161',0,Math.round(pop*0.22)]]);
+      if ([3,6,9].includes(m)) { const buy = rnd(700000,1200000); V(ym+'-12','轉帳','D.O.N 進貨',[['1231',buy],['2141',0,buy,'','V001',`${ym}-28`]]); V(ym+'-27','支出','支付 D.O.N 貨款',[['2141',buy,0,'','V001'],['7521',rnd(3000,9000)],['1113',0,0]]); const l2=lines.filter(l=>l.memo==='支付 D.O.N 貨款'&&l.date===ym+'-27'); l2[2].cr=l2[0].dr+l2[1].dr; }
+      V(ym+'-28','轉帳',`${m}月折舊`,[['6124',2000,0,'D99'],['1449',0,2000]]);
+    }
+    this.db = {
+      settings:{'公司名稱':'宇河子有限公司（示範）','統一編號':'00000000','會計年度起始月':'1','關帳日':'','應收科目':'1131,1141,1142','應付科目':'2131,2141','累積盈虧科目':'3351'},
+      accounts:A.map(a=>({code:a[0],name:a[1],cat:a[2],dir:a[3],aux:a[4]||'',active:'是'})),
+      depts:[{code:'D01',name:'官網',active:'是'},{code:'D02',name:'經銷批發',active:'是'},{code:'D03',name:'POP UP 快閃店',active:'是'},{code:'D99',name:'總公司',active:'是'}],
+      partners:[{code:'V001',name:'D.O.N CO.,LTD',kind:'廠商',days:'0',active:'是'},{code:'C001',name:'示範選物店',kind:'客戶',days:'30',active:'是'},{code:'P001',name:'Shopify／綠界金流',kind:'客戶',days:'7',active:'是'}],
+      banks:[{code:'B00',name:'現金',acc:'1111',bank:'',accountNo:'',active:'是'},{code:'B01',name:'合庫士林',acc:'1113',bank:'合作金庫 士林分行',accountNo:'',active:'是'}],
+      users:[{email:'henry@example.com',name:'Henry（示範）',role:'管理者',active:'是'}],
+      lines,
+      payreqs:[
+        {no:'P20261201-001',reqDate:'2026-12-01',reqBy:'staff@example.com',reqName:'助理小王',payee:'好設計工作室',partner:'',purpose:'天母 SOGO 快閃店布置費',acc:'6139',dept:'D03',amount:31500,tax:1500,method:'銀行轉帳',dueDate:'2026-12-10',payeeBank:'台新銀行 天母分行 2001-01-0012345',note:'附發票 AB12345678',status:'待核准',apBy:'',apAt:'',rejectReason:'',paidDate:'',bank:'',voucherNo:'',paidBy:'',updAt:''},
+        {no:'P20261202-001',reqDate:'2026-12-02',reqBy:'henry@example.com',reqName:'Henry（示範）',payee:'D.O.N CO.,LTD',partner:'V001',purpose:'支付 11 月追加貨款',acc:'2141',dept:'',amount:250000,tax:0,method:'銀行轉帳',dueDate:'2026-12-05',payeeBank:'',note:'',status:'已核准',apBy:'Henry（示範）',apAt:'2026-12-02 10:00:00',rejectReason:'',paidDate:'',bank:'',voucherNo:'',paidBy:'',updAt:''},
+        {no:'P20261202-002',reqDate:'2026-12-02',reqBy:'staff@example.com',reqName:'助理小王',payee:'王小明',partner:'',purpose:'快閃店臨時工讀 3 天',acc:'6111',dept:'D03',amount:4800,tax:0,method:'現金',dueDate:'',payeeBank:'',note:'',status:'已退回',apBy:'Henry（示範）',apAt:'2026-12-02 15:00:00',rejectReason:'請附簽收單',paidDate:'',bank:'',voucherNo:'',paidBy:'',updAt:''}
+      ]
+    };
+  },
+  getBootstrap(){ if (!this.db) this.init(); const d=this.db;
+    if (!d.recurring){
+      d.attachments = []; d.files = {};
+      d.recurring = [
+        {id:'R001',name:'辦公室租金',day:'1',type:'支出',memo:'{月}月辦公室租金',lines:JSON.stringify([{acc:'6112',dr:25000,cr:0,dept:'D99'},{acc:'1113',dr:0,cr:25000}]),active:'是',lastYm:'2026-11',lastNo:'',by:'Henry（示範）',at:''},
+        {id:'R002',name:'折舊',day:'31',type:'轉帳',memo:'{月}月折舊',lines:JSON.stringify([{acc:'6124',dr:2000,cr:0,dept:'D99'},{acc:'1449',dr:0,cr:2000}]),active:'是',lastYm:'2026-11',lastNo:'',by:'Henry（示範）',at:''}];
+      d.invoices = [
+        {id:'I00001',kind:'銷項',date:'2026-11-05',invNo:'',taxId:'',cpName:'官網消費者（彙總）',fmt:'35',net:Math.round(d.lines.filter(l=>l.memo==='11月官網銷售入帳'&&l.acc==='4111')[0].cr),tax:d.lines.filter(l=>l.memo==='11月官網銷售入帳'&&l.acc==='2171')[0].cr,deduct:'',taxType:'應稅',voucherNo:'',prNo:'',note:'11月官網電子發票彙總'},
+        {id:'I00002',kind:'進項',date:'2026-11-18',invNo:'QA20261118',taxId:'24549210',cpName:'示範廣告公司',fmt:'25',net:38000,tax:1900,deduct:'進貨及費用',taxType:'應稅',voucherNo:'',prNo:'',note:''}];
+    }
+    return {user:{email:'henry@example.com',name:'Henry（示範）',role:'管理者'}, settings:d.settings, accounts:d.accounts, depts:d.depts, partners:d.partners, banks:d.banks, lines:d.lines, payreqs:d.payreqs, users:d.users,
+      attachments:d.attachments, recurring:d.recurring, invoices:d.invoices}; },
+  uploadAttachment(ref, name, mime, b64){ const id='F'+Date.now()+Math.floor(Math.random()*1000); this.db.files[id]=b64; const o={id,ref,name,mime,size:Math.round(b64.length*0.75),by:'Henry（示範）',at:this._now()}; this.db.attachments.push(o); return o; },
+  getAttachment(id){ const a=this.db.attachments.find(x=>x.id===id); return {id, name:a.name, mime:a.mime, data:this.db.files[id]}; },
+  deleteAttachment(id){ this.db.attachments=this.db.attachments.filter(x=>x.id!==id); return true; },
+  saveRecurring(r){ let o=r.id?this.db.recurring.find(x=>x.id===r.id):null; if(!o){o={id:'R'+String(this.db.recurring.length+1).padStart(3,'0'),lastYm:'',lastNo:''}; this.db.recurring.push(o);} Object.assign(o,{name:r.name,day:String(r.day),type:r.type,memo:r.memo,active:r.active||'是',lines:JSON.stringify(r.lines),by:'Henry（示範）',at:this._now()}); return o; },
+  deleteRecurring(id){ this.db.recurring=this.db.recurring.filter(x=>x.id!==id); return true; },
+  runRecurring(ids, ym, force){ const done=[],skipped=[],errors=[];
+    for (const id of ids){ const o=this.db.recurring.find(x=>x.id===id); if (o.lastYm && o.lastYm>=ym && !force){ skipped.push({id,name:o.name}); continue; }
+      const last=new Date(+ym.slice(0,4), +ym.slice(5), 0).getDate(), dd=Math.min(+o.day,last);
+      const v=this.saveVoucher({date:ym+'-'+String(dd).padStart(2,'0'), type:o.type, memo:o.memo.replace(/\{月\}/g,String(+ym.slice(5))), lines:JSON.parse(o.lines)});
+      if (!o.lastYm || ym>=o.lastYm){ o.lastYm=ym; o.lastNo=v.no; } done.push({id,name:o.name,no:v.no,lines:v.lines}); }
+    return {done,skipped,errors,recurring:this.db.recurring}; },
+  saveInvoice(p){ let o=p.id?this.db.invoices.find(x=>x.id===p.id):null; if(!o){ o={id:'I'+String(this.db.invoices.length+1).padStart(5,'0')}; this.db.invoices.push(o);} Object.assign(o,{...p,id:o.id,invNo:(p.invNo||'').toUpperCase(),by:'Henry（示範）',at:this._now()}); return o; },
+  deleteInvoice(id){ this.db.invoices=this.db.invoices.filter(x=>x.id!==id); return true; },
+  _pr(no){ const p = this.db.payreqs.find(x=>x.no===no); if (!p) throw new Error('找不到 '+no); return p; },
+  _now(){ return new Date().toISOString().slice(0,19).replace('T',' '); },
+  savePayReq(p){
+    let o = p.no ? this._pr(p.no) : null;
+    if (!o){ const t=new Date().toISOString().slice(0,10), pre='P'+t.replace(/-/g,'')+'-'; const mx=Math.max(0,...this.db.payreqs.filter(x=>x.no.startsWith(pre)).map(x=>+x.no.slice(pre.length)));
+      o = {no:pre+String(mx+1).padStart(3,'0'), reqDate:t, reqBy:'henry@example.com', reqName:'Henry（示範）'}; this.db.payreqs.push(o); }
+    Object.assign(o, {payee:p.payee, partner:p.partner||'', purpose:p.purpose, acc:p.acc, dept:p.dept||'', amount:+p.amount, tax:+p.tax||0, method:p.method, dueDate:p.dueDate||'', payeeBank:p.payeeBank||'', note:p.note||'',
+      invNo:(p.invNo||'').toUpperCase(), invDate:p.invDate||'', invFmt:p.invFmt||'', sellerTaxId:p.sellerTaxId||'',
+      status:'待核准', apBy:'', apAt:'', rejectReason:'', paidDate:'', bank:'', voucherNo:'', paidBy:''});
+    return o;
+  },
+  approvePayReq(no){ const o=this._pr(no); if (o.status!=='待核准') throw new Error('只有待核准可以核准'); Object.assign(o,{status:'已核准',apBy:'Henry（示範）',apAt:this._now()}); return o; },
+  rejectPayReq(no, reason){ const o=this._pr(no); Object.assign(o,{status:'已退回',rejectReason:reason,apBy:'Henry（示範）',apAt:this._now()}); return o; },
+  voidPayReq(no){ const o=this._pr(no); o.status='已作廢'; return o; },
+  payPayReq(no, info){
+    const o=this._pr(no); if (o.status!=='已核准') throw new Error('只有已核准可以付款');
+    const bank=this.db.banks.find(b=>b.code===info.bank);
+    const lines=[{acc:o.acc,dr:o.amount-o.tax,cr:0,dept:o.dept,partner:o.partner,lmemo:o.payee}];
+    if (o.tax) lines.push({acc:'1268',dr:o.tax,cr:0,lmemo:o.payee});
+    lines.push({acc:bank.acc,dr:0,cr:o.amount,lmemo:o.payee});
+    const v=this.saveVoucher({date:info.date,type:'支出',memo:'支付憑單 '+o.no+'：'+o.purpose,lines});
+    Object.assign(o,{status:'已付款',paidDate:info.date,bank:bank.code,voucherNo:v.no,paidBy:'Henry（示範）'});
+    let invoice=null;
+    if (o.invNo || o.tax){ invoice={id:'I'+String(this.db.invoices.length+1).padStart(5,'0'),kind:'進項',date:o.invDate||info.date,invNo:o.invNo||'',taxId:o.sellerTaxId||'',cpName:o.payee,fmt:o.invFmt||(o.invNo?'21':'22'),net:o.amount-o.tax,tax:o.tax,deduct:'進貨及費用',taxType:'應稅',voucherNo:v.no,prNo:o.no,note:'',by:'Henry（示範）',at:this._now()}; this.db.invoices.push(invoice); }
+    return {req:o, voucher:v, invoice};
+  },
+  unpayPayReq(no){ const o=this._pr(no); const d=o.voucherNo; this.deleteVoucher(d); Object.assign(o,{status:'已核准',paidDate:'',bank:'',voucherNo:'',paidBy:''});
+    const di=this.db.invoices.filter(i=>i.prNo===no).map(i=>i.id); this.db.invoices=this.db.invoices.filter(i=>i.prNo!==no); return {req:o, deletedNo:d, deletedInvoices:di}; },
+  saveVoucher(v){
+    const dr = v.lines.reduce((s,l)=>s+(+l.dr||0),0), cr = v.lines.reduce((s,l)=>s+(+l.cr||0),0);
+    if (Math.abs(dr-cr) > 0.004) throw new Error('借貸不平衡');
+    let no = v.no; const old = this.db.lines.find(l=>l.no===no);
+    if (!no){ const p=v.date.replace(/-/g,'')+'-'; const mx=Math.max(0,...this.db.lines.filter(l=>l.no.startsWith(p)).map(l=>+l.no.slice(p.length))); no=p+String(mx+1).padStart(3,'0'); }
+    this.db.lines = this.db.lines.filter(l=>l.no!==no);
+    const now = new Date().toISOString().slice(0,19).replace('T',' ');
+    const rows = v.lines.map((l,i)=>({no,date:v.date,type:v.type,memo:v.memo,line:i+1,acc:l.acc,dr:+l.dr||0,cr:+l.cr||0,dept:l.dept||'',partner:l.partner||'',due:l.due||'',lmemo:l.lmemo||'',
+      cby:old?old.cby:'henry@example.com',cat:old?old.cat:now,mby:old?'henry@example.com':'',mat:old?now:''}));
+    this.db.lines.push(...rows); return {no, lines:rows};
+  },
+  deleteVoucher(no){ this.db.lines = this.db.lines.filter(l=>l.no!==no); return true; },
+  saveMaster(name, rows){
+    const k = {'科目':'accounts','往來對象':'partners','部門':'depts','銀行帳戶':'banks','使用者':'users'}[name];
+    if (name==='設定'){ this.db.settings = {}; rows.forEach(r=>this.db.settings[r.key]=r.value); return rows; }
+    this.db[k] = rows.filter(r=>String(r.code||r.email||'').trim()); return this.db[k];
+  }
+};
+
+window.addEventListener('beforeunload', e => { if (S.page==='entry' && S.draftDirty){ e.preventDefault(); e.returnValue=''; } });
+boot();
+</script>
+</body>
+</html>
