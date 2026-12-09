@@ -2320,7 +2320,7 @@ function applySalesOverrides(){
   <button class="btn sm" onclick="salReload()">↻ 重新讀取</button>
   <button class="btn sm" onclick="salExport()">⬇ 匯出明細 Excel</button></div>
  <div id="salSum" class="muted" style="font-size:13px;margin-bottom:8px"></div>
- <div class="card" style="padding:0;overflow:auto;max-height:46vh"><table><thead><tr><th>單號</th><th>銷售日期</th><th>店倉</th><th>通路</th><th>類型</th><th>來源</th><th style="text-align:right">件數</th><th style="text-align:right">金額</th><th>狀態</th><th>備註</th></tr></thead><tbody id="salList"></tbody></table></div>
+ <div class="card" style="padding:0;overflow:auto;max-height:46vh"><table><thead><tr><th>單號</th><th>銷售日期</th><th>時間</th><th>店倉</th><th>通路</th><th>類型</th><th>來源</th><th style="text-align:right">件數</th><th style="text-align:right">金額</th><th>狀態</th><th>備註</th></tr></thead><tbody id="salList"></tbody></table></div>
  <div id="salDet" style="margin-top:14px"></div>`;
  const ref=document.getElementById('p-shop');ref.parentNode.insertBefore(sec,ref);
  const _g=go;go=function(p){_g(p);if(p==='shop')ttl.textContent='Shopify 訂單';if(p==='sales'){document.querySelectorAll('#nav a[data-p]').forEach(x=>x.classList.toggle('on',x.dataset.p==='sales'));ttl.textContent='銷售單';drawSales()}};
@@ -2344,14 +2344,14 @@ const salSrc=s=>s.src==='日曜'?'日曜匯入':s.src==='POS'?'POS':s.shop_order
 const salE=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 async function salReload(){SAL=null;SALL={};SALCUR=null;drawSales()}
 async function drawSales(){
- if(!SAL){salList.innerHTML='<tr><td colspan="10" class="muted">讀取中…</td></tr>';
-  try{SAL=(await fetchAll('sales','*','no')).sort((a,b)=>String(b.date).localeCompare(String(a.date))||b.no.localeCompare(a.no))}catch(e){salList.innerHTML=`<tr><td colspan="10" style="color:var(--bad)">讀取失敗：${salE(e.message||e)}</td></tr>`;return}}
+ if(!SAL){salList.innerHTML='<tr><td colspan="11" class="muted">讀取中…</td></tr>';
+  try{SAL=(await fetchAll('sales','*','no')).sort((a,b)=>String(b.date).localeCompare(String(a.date))||b.no.localeCompare(a.no))}catch(e){salList.innerHTML=`<tr><td colspan="11" style="color:var(--bad)">讀取失敗：${salE(e.message||e)}</td></tr>`;return}}
  if(salSt.options.length<=1){const cs=[...new Set(SAL.map(s=>s.store))];salSt.innerHTML='<option value="">全部店倉</option>'+cs.map(c=>`<option value="${c}">${salE(salSN(c))}</option>`).join('')}
  const st=salSt.value,sr=salSrc.value,f=salF.value,t=salT.value,q=salQ.value.trim().toLowerCase();
  const L=SAL.filter(s=>(!st||s.store===st)&&(!sr||(sr==='EC'?!!s.shop_order:s.src===sr))&&(!f||s.date>=f)&&(!t||s.date<=t)&&(!q||(s.no+' '+(s.memo||'')+' '+(s.shop_order||'')).toLowerCase().includes(q)));
  const ok=L.filter(s=>s.st!=='已作廢');
  salSum.innerHTML=`共 <b>${L.length}</b> 張　件數 <b>${ok.reduce((a,s)=>a+(+s.qty||0),0).toLocaleString()}</b>　金額 <b>$${ok.reduce((a,s)=>a+(+s.amount||0),0).toLocaleString()}</b>`+(L.length>ok.length?'（已作廢不計）':'');
- salList.innerHTML=L.length?L.map(s=>`<tr class="click${SALCUR===s.no?' on':''}" onclick="salShow('${s.no}')" style="${SALCUR===s.no?'background:#eef3ff':''}${s.st==='已作廢'?';opacity:.5;text-decoration:line-through':''}"><td class="mono">${salE(s.no)}</td><td>${s.date}</td><td>${salE(salSN(s.store))}</td><td>${salE(s.channel||'')}</td><td>${salE(s.kind||'銷售')}</td><td>${salSrc(s)}</td><td style="text-align:right">${(+s.qty||0).toLocaleString()}</td><td style="text-align:right">$${(+s.amount||0).toLocaleString()}</td><td>${salE(s.st||'')}</td><td class="muted" style="font-size:12px">${salE(s.memo||'')}${s.shop_order?' '+salE(s.shop_order):''}</td></tr>`).join(''):'<tr><td colspan="10" class="muted">沒有符合條件的銷售單</td></tr>';
+ salList.innerHTML=L.length?L.map(s=>`<tr class="click${SALCUR===s.no?' on':''}" onclick="salShow('${s.no}')" style="${SALCUR===s.no?'background:#eef3ff':''}${s.st==='已作廢'?';opacity:.5;text-decoration:line-through':''}"><td class="mono">${salE(s.no)}</td><td>${s.date}</td><td>${s.ts?new Date(s.ts).toLocaleTimeString('zh-TW',{timeZone:'Asia/Taipei',hour12:false,hour:'2-digit',minute:'2-digit'}):''}</td><td>${salE(salSN(s.store))}</td><td>${salE(s.channel||'')}</td><td>${salE(s.kind||'銷售')}</td><td>${salSrc(s)}</td><td style="text-align:right">${(+s.qty||0).toLocaleString()}</td><td style="text-align:right">$${(+s.amount||0).toLocaleString()}</td><td>${salE(s.st||'')}</td><td class="muted" style="font-size:12px">${salE(s.memo||'')}${s.shop_order?' '+salE(s.shop_order):''}</td></tr>`).join(''):'<tr><td colspan="11" class="muted">沒有符合條件的銷售單</td></tr>';
  window.__SALF=L;
 }
 async function salLines(nos){const need=nos.filter(n=>!SALL[n]);
@@ -2362,7 +2362,7 @@ async function salShow(no){SALCUR=no;drawSales();const s=SAL.find(x=>x.no===no);
  let L;try{L=await salLines([no])}catch(e){salDet.innerHTML=`<div style="color:var(--bad)">讀取明細失敗：${salE(e.message||e)}</div>`;return}
  const P=window.__P||[],nm=c=>(P.find(p=>p.code===c)||{}).name||(c==='BAG'?'購物袋':c);
  const tq=L.reduce((a,l)=>a+l.qty,0),ta=L.reduce((a,l)=>a+(+l.amount||0),0),tl=L.reduce((a,l)=>a+(+l.list_price||0)*l.qty,0);
- salDet.innerHTML=`<div class="card"><div style="display:flex;gap:16px;flex-wrap:wrap;align-items:center;margin-bottom:10px"><b class="mono" style="font-size:15px">${salE(no)}</b><span>${s.date}</span><span>${salE(salSN(s.store))}</span><span>${salSrc(s)}</span>${s.cashier?`<span>收銀：${salE(s.cashier)}</span>`:''}${s.member?`<span>會員：${salE(s.member)}</span>`:''}${s.inv?`<span>發票：${salE(s.inv)}</span>`:''}</div>
+ salDet.innerHTML=`<div class="card"><div style="display:flex;gap:16px;flex-wrap:wrap;align-items:center;margin-bottom:10px"><b class="mono" style="font-size:15px">${salE(no)}</b><span>${s.date}</span><span>${salE(salSN(s.store))}</span><span>${salSrc(s)}</span>${s.cashier?`<span>收銀：${salE(s.cashier)}</span>`:''}${s.member?`<span>會員：${salE(s.member)}</span>`:''}${s.inv?`<span>發票：${salE(s.inv)}</span>`:''}${s.ts?`<span>結帳 ${new Date(s.ts).toLocaleString('zh-TW',{timeZone:'Asia/Taipei',hour12:false})}</span>`:''}${s.pays&&Object.keys(s.pays).length?`<span>收款：${Object.entries(s.pays).map(([k,v])=>salE(k)+' '+(+v).toLocaleString()).join('、')}</span>`:''}${s.ref_no?`<span>原單：${salE(s.ref_no)}</span>`:''}${s.memo?`<span class="muted">${salE(s.memo)}</span>`:''}</div>
  <div style="overflow:auto"><table><thead><tr><th>#</th><th>貨號</th><th>品名</th><th>顏色</th><th>尺碼</th><th style="text-align:right">數量</th><th style="text-align:right">吊牌價</th><th style="text-align:right">售價</th><th style="text-align:right">折扣</th><th style="text-align:right">金額</th><th>條碼</th></tr></thead><tbody>
  ${L.map((l,i)=>`<tr><td>${i+1}</td><td class="mono">${salE(l.code)}</td><td>${salE(nm(l.code))}</td><td>${salE(l.color||'')}</td><td>${salE(l.size||'')}</td><td style="text-align:right">${l.qty}</td><td style="text-align:right">${(+l.list_price||0).toLocaleString()}</td><td style="text-align:right">${l.qty?Math.round((+l.amount||0)/l.qty).toLocaleString():''}</td><td style="text-align:right">${(+l.discount||0).toLocaleString()}</td><td style="text-align:right">${(+l.amount||0).toLocaleString()}</td><td class="mono">${salE(l.barcode||'')}</td></tr>`).join('')}
  <tr style="font-weight:700"><td colspan="5" style="text-align:right">合計</td><td style="text-align:right">${tq}</td><td style="text-align:right">${tl.toLocaleString()}</td><td></td><td style="text-align:right">${(tl-ta).toLocaleString()}</td><td style="text-align:right">${ta.toLocaleString()}</td><td></td></tr></tbody></table></div></div>`}
@@ -2474,11 +2474,11 @@ function RB2(k){const adm=rpCost();const [f,t]=rpRange();
    R.push([d,'週'+RPW[new Date(d+'T00:00:00Z').getUTCDay()],a.q,a.a,p.q,p.a,H(up(a.a-p.a),a.a-p.a)]);if(R.length>400)break}
   return {t:'每日對比',d:'每天的銷量、金額，跟上週同一天比（不含電商運費）。',f:rpOS('empty',[['','隱藏沒營業的日子'],['1','顯示每一天']],''),
    C:['日期','星期','銷量','金額','上週同日銷量','上週同日金額','增減'],R,foot:['合計','',R.reduce((x,r)=>x+r[2],0),R.reduce((x,r)=>x+r[3],0),R.reduce((x,r)=>x+r[4],0),R.reduce((x,r)=>x+r[5],0),'']}}
- case 'hr':{const L=rpSales().filter(l=>l.src==='POS'&&l.ts),o={};
+ case 'hr':{const L=rpSales().filter(l=>l.ts&&l.ch!=='電商'),o={};
   L.forEach(l=>{const h=new Date(l.ts).toLocaleString('en-GB',{timeZone:'Asia/Taipei',hour:'2-digit',hour12:false});const a=o[h]=o[h]||{q:0,a:0,n:new Set()};a.q+=l.q;a.a+=l.amt;a.n.add(l.no)});
   const T=L.reduce((x,l)=>x+l.amt,0);
   const R=Object.keys(o).sort().map(h=>[h+':00～'+h+':59',o[h].n.size,o[h].q,o[h].a,o[h].n.size?Math.round(o[h].a/o[h].n.size):0,H(bar(T?o[h].a/T*100:0),o[h].a)]);
-  return {t:'時段分析',d:'依結帳時間（每小時）看單數、件數、客單價。只有 POS 開的單有時間；日曜匯入的是每天彙總，沒有時段。',C:['時段','單數','件數','金額','客單價','佔比'],R,empty:'還沒有 POS 銷售（日曜匯入的資料沒有時間）'}}
+  return {t:'時段分析',d:'依結帳時間（每小時）看單數、件數、客單價。（門市；電商不算）。日曜轉入的 A11 用 POS 單的結帳時間。',C:['時段','單數','件數','金額','客單價','佔比'],R,empty:'這段期間沒有門市銷售'}}
  case 'disc':{const L=rpSales(),B=[['原價',x=>x>=.995],['9 折以上',x=>x>=.9],['8～9 折',x=>x>=.8],['7～8 折',x=>x>=.7],['6～7 折',x=>x>=.6],['6 折以下',x=>true]],o=B.map(()=>({q:0,g:0,a:0})),rt={q:0,g:0,a:0};
   L.forEach(l=>{if(l.q<0){rt.q+=l.q;rt.g+=l.gross;rt.a+=l.amt;return}const r=l.gross?l.amt/l.gross:1;const i=B.findIndex(([,fn])=>fn(r));o[i].q+=l.q;o[i].g+=l.gross;o[i].a+=l.amt});
   const T=o.reduce((x,a)=>x+a.a,0);
@@ -2494,10 +2494,10 @@ function RB2(k){const adm=rpCost();const [f,t]=rpRange();
  case 'day':{const R=RD.PD.filter(d=>(!RF.st||d.store===RF.st)&&rpInRange(String(d.to_ts||d.created_at).slice(0,10))).map(d=>[d.no,SN(d.store),d.mac||'',String(d.from_ts||'').slice(0,16).replace('T',' '),String(d.to_ts||'').slice(0,16).replace('T',' '),d.cnt||0,d.qty||0,+d.amount||0,
    H(+d.diff?`<b style="color:${+d.diff<0?'var(--bad)':'var(--ok)'}">${rpN(+d.diff)}</b>`:'0',+d.diff||0),d.resp||'',d.by_name||'']);
   return {t:'日結對帳',d:'POS 每次日結的紀錄：帳面 vs 實交，差異（短收紅、溢收綠）與責任人。',C:['日結單號','店倉','機號','起','迄','單數','件數','金額','溢短收','責任人','日結人'],R,empty:'還沒有 POS 日結紀錄'}}
- case 'pay':{const S=RD.S.filter(s=>s.src==='POS'&&s.st!=='已作廢'&&rpInRange(String(s.date))&&(!RF.st||s.store===RF.st)),o={};
+ case 'pay':{const S=RD.S.filter(s=>s.pays&&Object.keys(s.pays).length&&s.st!=='已作廢'&&rpInRange(String(s.date))&&(!RF.st||s.store===RF.st)),o={};
   S.forEach(s=>Object.entries(s.pays||{}).forEach(([k,v])=>{const a=o[k]=o[k]||{n:0,a:0};a.n++;a.a+=+v||0}));const T=Object.values(o).reduce((x,a)=>x+a.a,0);
   const R=Object.entries(o).sort((a,b)=>b[1].a-a[1].a).map(([k,a])=>[k,a.n,a.a,H(bar(T?a.a/T*100:0),a.a)]);
-  return {t:'收款方式統計',d:'POS 各收款方式（現金、信用卡、行動支付…）的筆數與金額。日曜匯入的銷售沒有收款方式。',C:['收款方式','筆數','金額','佔比'],R,empty:'還沒有 POS 銷售',foot:['合計',R.reduce((x,r)=>x+r[1],0),T,'']}}
+  return {t:'收款方式統計',d:'POS 各收款方式（現金、信用卡、行動支付…）的筆數與金額。A11 為日曜 POS 單的收款資料。',C:['收款方式','筆數','金額','佔比'],R,empty:'這段期間沒有收款資料',foot:['合計',R.reduce((x,r)=>x+r[1],0),T,'']}}
  case 'docs':{const ty=RO.dt||'';const R=[];
   (window.DOCS||DOCS).forEach(d=>{if(ty&&d.type!==ty)return;if(!rpInRange(d.date))return;if(RF.st&&![d.wh,d.from,d.to].includes(RF.st))return;if(d.type==='採購'&&!rpCost())return;
    const S=(ITYPES[d.type]||{}).st||[];R.push([d.type,H(goDoc(d.no),d.no),d.date,SN(d.from||d.wh),d.to?SN(d.to):'',d.lines.reduce((x,l)=>x+(+l.q||0),0),S[d.st]||d.st,d.memo||''])});
