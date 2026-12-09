@@ -265,8 +265,8 @@ h3{margin:0 0 12px;font-size:15px}
       <a data-p="ioIn" style="padding-left:46px;font-size:13px;opacity:.9">入庫</a>
       <a data-p="ioOut" style="padding-left:46px;font-size:13px;opacity:.9">出庫</a>
       <a data-p="count">📋 盤點<span class="tag-later">草稿</span></a>
-      <a onclick="openPOS()">🧾 POS 收銀<span class="tag-later">第 3 段草稿</span></a>
-      <a data-p="shop">🛒 Shopify 訂單<span class="tag-later">第 3 段草稿</span></a>
+      <a onclick="openPOS()">🧾 POS 收銀</a>
+      <a data-p="shop">🛒 Shopify 訂單</a>
       <div class="grp">系統</div>
       <a data-p="users">👤 帳號與權限</a>
     </nav>
@@ -1506,7 +1506,7 @@ function posLogout(){if(PO.lines.length)return posMsg('這張單還沒結帳，�
 
 // ---------- 主畫面 ----------
 function posMainHtml(){const u=pUser(PO.cashier),T=pTot(),m=PO.mem,tsk=POSKU.find(x=>x.brand==='TAION');
- const empty=`<div style="text-align:center;color:var(--muted);padding:46px 10px">掃描條碼或輸入貨號開始開單<br><span style="font-size:12px">示意條碼：<span class="mono">${POSKU[3].bc}</span>（${POSKU[3].code} ${POSKU[3].size}）、<span class="mono">${tsk.bc}</span>（TAION）；也可以直接打貨號 TAION-001ZML-1 或品名「背心」</span></div>`;
+ const empty=`<div style="text-align:center;color:var(--muted);padding:46px 10px">掃描條碼或輸入貨號開始開單<br><span style="font-size:12px">例：<span class="mono">${POSKU[3].bc}</span>（${POSKU[3].code} ${POSKU[3].size}）、<span class="mono">${tsk.bc}</span>（TAION）；也可以直接打貨號 TAION-001ZML-1 或品名「背心」</span></div>`;
  const top=`<div class="pz-top"><b id="pzClock">${pTs()}</b><span>店號：<b>${PO.store}</b></span><span>店名：<b>${stName(PO.store)}</b></span><span>POS機號：<b>${PO.mac}</b></span><span style="opacity:.7;font-size:13px">${pCo(PO.store)}</span>${PO.ret?`<span style="background:#c0392b;padding:3px 10px;border-radius:5px;font-size:14px">退換貨模式・原單 ${PO.ret}</span>`:''}<span class="x"><!-- 12/7 Henry 決定直接用建議版；日曜版程式（posRyBody）保留，PO.lay='ry' 可叫回 --><button onclick="posWhy()">ⓘ 版面說明</button><button onclick="posLogout()">🔒 登出</button><button onclick="closePOS()">✕ 回 ERP</button></span></div>`;
  return top+(PO.lay==='new'?posNewBody(T,u,m,empty):posRyBody(T,u,m,empty))}
 function posRyBody(T,u,m,empty){const dis=PO.pre?'':'disabled',dd=[...Array(10)].map((_,i)=>{const d=new Date();d.setDate(d.getDate()+i+1);return pTs(d).slice(5,10)});if(!PO.pi.d)PO.pi.d=dd[1];
@@ -2170,6 +2170,137 @@ function applyInvOverrides(){
  const _pi=poImport;poImport=function(no){_pi(no);const d=DOC(),po=DOCS.find(x=>x.no===no);if(d&&po){d.lines.forEach((x,i)=>{const pl=po.lines.find(y=>y.bc===x.bc);if(pl){x.fp=pl.fp;if(pl.cost)x.cost=pl.cost}});if(po.rate&&d.fee&&!d.fee.rate)d.fee.rate=String(po.rate);if(po.ship&&!d.ship)d.ship=po.ship;if(po.ref&&!d.ref)d.ref=po.ref;drawInv();const m=document.getElementById('scanMsg');if(m)m.innerHTML=`<span style="color:var(--ok)">✔ 已帶入 ${po.no}：${d.lines.length} 行、${d.lines.reduce((a,x)=>a+x.q,0)} 件。</span> <b>下一步：</b>核對下方明細的數量（沒到的改少或刪掉）→ 上方填實際匯率／費用 → 右上「審核 →」`;if(m)m.scrollIntoView({behavior:'smooth',block:'center'});if(d.db)invSave(d).catch(e=>toast('儲存失敗：'+dbMsg(e)))}};
 }
 
+// ===== POS 收銀＋會員、Shopify 訂單：正式版（Henry 12/9）=====
+// 核心收銀（開單、改價、付款、退換貨、查詢／補印、作廢、查庫存、日結、其它收支）與會員接資料庫；
+// 交班、抵用券、維修、調貨、贈品、進店數、打卡、加價購、活動預購、自訂鍵仍是示意版（畫面標示）。
+const POS_NOPOS=['倉庫庫點','電商','經銷櫃點'];
+const posStores=()=>STORES.filter(s=>s.st!=='停用中'&&!POS_NOPOS.includes(s.t));
+const posMyStores=()=>{const all=['系統管理員','主管／督導','會計'].includes(ME.role);return posStores().filter(s=>all||s.code===ME.home_store)};
+const posMe=()=>(USERS.find(u=>u.uid===ME.id)||{}).id||ME.name;
+const posTs=t=>t?pTs(new Date(t)):'';
+const mapMem=m=>({card:m.card,n:m.name,ph:m.phone.replace(/^(\d{4})(\d{3})(\d{3})$/,'$1-$2-$3'),pt:m.points||0,disc:+m.disc||1,bal:0,lv:m.level||'一般',car:m.carrier||''});
+let SHDONE=new Set(),SHL=0;
+
+function applyPosOverrides(){
+ // ---- 櫃點設定：店倉主檔裡不是倉庫／電商／經銷的都能開 POS ----
+ Object.keys(POSCFG).forEach(k=>delete POSCFG[k]);
+ posStores().forEach(s=>{const d=(window.__DETAIL||{})[s.code]||{};POSCFG[s.code]={mac:d.mac||'001',ar:d.ar||'',inv:d.inv||'dept',last:''}});
+ const my=posMyStores();PO.store=(my[0]||{}).code||'';PO.mac=PO.store?POSCFG[PO.store].mac:'001';PO.cashier=posMe();
+ MEMS.length=0;GIFTS.forEach(g=>g.stk=0);
+ // ---- 庫存＝資料庫 ----
+ pStk=function(b,st){return (STOCK[st]||{})[b]||0};
+ posSeed=function(){};
+ // ---- 開 POS／登入 ----
+ const _open=openPOS;
+ openPOS=function(){if(!posMyStores().length){alert(posStores().length?'你的帳號沒有綁定可以開 POS 的櫃點（所屬店倉），請系統管理員到「帳號與權限」設定':'目前沒有可以開 POS 的櫃點。\n\n店倉主檔裡類型不是「倉庫庫點／電商／經銷櫃點」的櫃點才能開 POS；新開快閃店建檔後就能用。');return}
+  if(!posMyStores().some(s=>s.code===PO.store)){PO.store=posMyStores()[0].code;PO.mac=POSCFG[PO.store].mac}PO.cashier=posMe();_open()};
+ posLoginHtml=function(){const my=posMyStores();
+  return `<div class="pz-top"><b>POS 收銀登入</b><span style="opacity:.7;font-size:13px">收銀員＝目前登入 ERP 的帳號</span><span class="x"><button onclick="closePOS()">✕ 回 ERP</button></span></div>
+  <div class="pz-login"><div class="box"><h3 style="font-size:18px">🧾 POS 收銀登入</h3>
+  <label>店倉（這台機器綁定的櫃點）</label><select onchange="PO.store=this.value;PO.mac=POSCFG[this.value].mac;posDraw()">${my.map(s=>`<option value="${s.code}" ${s.code===PO.store?'selected':''}>${s.n}</option>`).join('')}</select>
+  <label>POS 機號</label><input value="${PO.mac}" disabled>
+  <label>收銀員</label><input value="${esc(ME.name)}（${esc(ME.role)}）" disabled>
+  <button class="btn pri" style="width:100%;margin-top:18px;padding:11px;font-size:15px" onclick="posLogin()">登入收銀</button>
+  <div class="muted" style="font-size:12px;margin-top:12px;line-height:1.7">・機號由總部在店倉資料設定（預設 001）<br>・經銷櫃點是賣斷給經銷商，不在這裡開 POS<br>・結帳會直接扣本櫃庫存、寫入銷售單</div></div></div>`};
+ posLogin=async function(){const c=POSCFG[PO.store];
+  if(!c.ar)return pzModal('⛔ 不能開 POS',`<div class="pz-warn">店倉【${stName(PO.store)}】所屬的「應收客戶」還沒設定，不能開 POS 單。</div><div style="font-size:13px;line-height:1.9">請系統管理員到「倉庫／櫃點 › ${stName(PO.store)} › 基本資料」補上應收客戶（例如百貨公司）再開，不然月底百貨對帳會對不起來。</div>`,'<button class="btn pri" onclick="pzClose()">知道了</button>',540);
+  try{await posLoad(PO.store)}catch(e){return pzModal('讀取失敗',`<div class="pz-warn">${esc(dbMsg(e))}</div>`,'<button class="btn pri" onclick="pzClose()">知道了</button>',460)}
+  PO.login=true;PO.cashier=posMe();PO.shift={by:PO.cashier,at:pTs()};const td=pTs().slice(0,10);PO.seq=PO.sales.filter(s=>s.store===PO.store&&s.mac===PO.mac&&s.ts.slice(0,10)===td).length+1;PO.msg='';posDraw();
+  const days=c.last?Math.floor((Date.now()-new Date(c.last.replace(' ','T')))/864e5):0;
+  if(days>=2)pzModal('⚠ 很久沒日結',`<div class="pz-warn" style="font-size:14px">${stName(PO.store)}　POS ${PO.mac} 上次日結：<b>${c.last}</b>，已經 <b>${days}</b> 天沒日結。</div><div style="font-size:13px;line-height:1.9">沒日結的話，這段期間所有收款會擠進下一次日結，短收、溢收查不出是哪一天。</div>`,`<button class="btn" onclick="pzClose()">稍後再說</button><button class="btn pri" onclick="posDay()">現在先日結</button>`,560)};
+ // ---- 會員 ----
+ posCardOK=async function(){const ph=pzCph.value.replace(/-/g,'').trim(),n=pzCn.value.trim();if(!/^09\d{8}$/.test(ph)||!n)return pzCe2.textContent='⚠ 手機（09 開頭 10 碼）和姓名必填';if(MEMS.some(m=>m.ph.replace(/-/g,'')===ph))return pzCe2.textContent='⚠ 這支手機已經是會員';
+  const row={card:pzCk.value.trim()||'M'+ph.slice(2),name:n,phone:ph,carrier:pzCc.value.trim()||null,birth:pzCb.value||null,email:pzCe.value.trim()||null,store:PO.store,created_by:ME.name};
+  const {data,error}=await sb.from('members').insert(row).select().single();if(error)return pzCe2.textContent='⚠ 建立失敗：'+(/duplicate|23505/.test(error.message+error.code)?'手機或卡號已經存在':dbMsg(error));
+  const m=mapMem(data);MEMS.push(m);PO.mem=m;posRecalc();pzClose();posMsg('新會員 '+n+'（'+m.card+'）已帶入','ok');posDraw()};
+ // ---- 結帳 ----
+ const _pay=posPay;posPay=function(pre){if(pre)return posMsg('活動預購（收訂金）還是示意版，請先用一般結帳','warn');return _pay(false)};
+ posPayOK=async function(){const T=pTot(),c=POSCFG[PO.store],err=m=>{pzPayErr.textContent='⚠ '+m};let pays={},chg=0,due=T.amt;
+  if(T.amt<0)pays[PY.rf]=T.amt;
+  else{const pd=pPaid(),cash=+PY.pays['現金']||0;if(pd<due)return err('還差 $'+pn(due-pd));if(pd-cash>due)return err('刷卡／電子支付超過應收，只有現金可以找零');const pt=+PY.pays['積分']||0;if(pt&&(!PO.mem||pt>PO.mem.pt))return err('積分不足');if(c.inv!=='dept'&&PY.inv.t==='ban'&&!/^\d{8}$/.test(PY.inv.ban))return err('統編要 8 碼數字');
+   chg=pd-due;PAYS.forEach(m=>{const v=+PY.pays[m]||0;if(v)pays[m]=v})}
+  const inv=c.inv==='dept'?'發票由百貨開立'+(PY.inv.seq?'　百貨序號 '+PY.inv.seq:''):T.amt<0?'折讓（發票另行處理）':`發票另開　${({cloud:'雲端',car:'載具 '+PY.inv.car,ban:'統編 '+PY.inv.ban,npo:'捐贈 '+PY.inv.npo,paper:'紙本'})[PY.inv.t]}`;
+  const memo=(PO.useDate?'【補登日期】':'')+PO.memo,kind=PO.ret?'退換貨':'銷售';
+  const L=PO.lines.map(l=>({bc:l.x?'':l.bc,code:l.code,color:l.color||'',size:l.size||'',q:l.q,orig:l.orig,price:lp(l),guide:l.guide||(l.x?'':PO.cashier),auth:l.auth||'',wh:l.wh||PO.store}));
+  const b=pzM.querySelector('.ft .pri');if(b){if(b.disabled)return;b.disabled=true;b.textContent='存檔中…'}
+  const {data,error}=await sb.rpc('pos_checkout',{p:{store:PO.store,mac:PO.mac,kind,member:PO.mem?PO.mem.card:'',total:T.amt,orig:T.orig,due,pays,chg,inv,ret:PO.ret||'',memo,lines:L}});
+  if(error){if(b){b.disabled=false;b.textContent='確認'+(T.amt<0?'退款':'結帳')}return err('存檔失敗：'+dbMsg(error))}
+  const s={no:data.no,ts:posTs(data.ts),store:PO.store,mac:PO.mac,cashier:PO.cashier,lines:PO.lines.map(l=>({...l,price:lp(l),guide:l.guide||(l.x?'':PO.cashier)})),orig:T.orig,total:T.amt,due,pays,chg,mem:PO.mem?{card:PO.mem.card,n:PO.mem.n,ph:PO.mem.ph}:null,inv,kind,ret:PO.ret,st:data.st,pt:data.pt||0,memo};
+  if(data.st==='完成')s.lines.forEach(l=>{if(!l.x&&l.bc){const w=l.wh||PO.store;(STOCK[w]=STOCK[w]||{})[l.bc]=((STOCK[w]||{})[l.bc]||0)-l.q}});
+  if(PO.mem)PO.mem.pt+=s.pt-(+pays['積分']||0);
+  PO.sales.push(s);PO.seq++;posClear();PO.msg='';posDraw();posReceipt(s)};
+ posSt=async function(no,st){const {error}=await sb.rpc('pos_status',{p_no:no,p_st:st});if(error){posMsg('失敗：'+dbMsg(error),'bad');return pzModal('失敗',`<div class="pz-warn">${esc(dbMsg(error))}</div>`,'<button class="btn pri" onclick="pzClose()">知道了</button>',420)}
+  const s=PO.sales.find(x=>x.no===no);s.st=st;try{await refreshStock()}catch(e){}posShow(no)};
+ // ---- 列印 ----
+ posReceipt=function(s,t){window.__RC=s;pzModal(t||'✔ 結帳完成',rcHtml(s),`<button class="btn" onclick="posPrintRc()">🖨 列印</button><button class="btn pri" onclick="pzClose()">完成，下一位</button>`,440)};
+ const _show=posShow;posShow=function(no){_show(no);window.__RC=PO.sales.find(x=>x.no===no);const b=[...pzM.querySelectorAll('.ft button')].find(x=>/補印/.test(x.textContent));if(b)b.setAttribute('onclick','posPrintRc(1)')};
+ // ---- 其它收支、日結 ----
+ posOtherAdd=async function(cb){const a=+pzOa.value;if(!a)return;const o={store:PO.store,mac:PO.mac,io:pzOio.value,reason:pzOr.value,amt:a,memo:pzOm.value,by_name:ME.name};
+  const {data,error}=await sb.from('pos_cash').insert(o).select().single();if(error)return alert('存檔失敗：'+dbMsg(error));
+  PO.other.push({store:PO.store,ts:posTs(data.ts),io:o.io,r:o.reason,amt:a,memo:o.memo,by:PO.cashier});window[cb]()};
+ posDjOK=async function(){const v=pDjDiff();if(v===null)return pzDjErr.textContent='⚠ 請輸入實交現金';if(v!==0&&!DJ.resp.length)return pzDjErr.textContent='⚠ 有溢收／短收，要添加責任人';
+  const d=pDayData(),pre=PO.store+PO.mac+pYmd();const {count}=await sb.from('pos_days').select('no',{count:'exact',head:true}).like('no',pre+'%');
+  const no=pre+'-'+((count||0)+1),amt=d.S.reduce((a,s)=>a+s.total,0),qty=d.S.reduce((a,s)=>a+s.lines.reduce((b,l)=>b+l.q,0),0);
+  const {data,error}=await sb.from('pos_days').insert({no,store:PO.store,mac:PO.mac,from_ts:d.from?new Date(d.from.replace(' ','T')).toISOString():null,book:d.book,act:DJ.act,diff:v,resp:DJ.resp.map(id=>pUser(id).n),memo:DJ.memo||null,cnt:d.S.length,qty,amount:amt,by_name:ME.name}).select().single();
+  if(error)return pzDjErr.textContent='⚠ 存檔失敗：'+dbMsg(error);
+  const to=posTs(data.to_ts);PO.days.push({no,store:PO.store,from:d.from,to,diff:v,resp:DJ.resp.slice()});POSCFG[PO.store].last=to;
+  pzModal('✔ 日結完成',`<div style="font-size:14px;line-height:2">日結編號 <b class="mono">${no}</b><br>區間 ${d.from||'—'} ~ ${to}<br>${d.S.length} 筆、${qty} 件、營業額 $${pn(amt)}　溢短收 ${v===0?'0':(v<0?'短收 ':'溢收 ')+pn(Math.abs(v))}${v?'　責任人 '+DJ.resp.map(id=>pUser(id).n).join('、'):''}</div><div class="muted" style="font-size:12px;margin-top:10px">日結已存檔。會計傳票（應收－${esc(POSCFG[PO.store].ar)}／銷貨收入）之後串接會計帳時自動產生。</div>`,`<button class="btn pri" onclick="pzClose()">完成</button>`,580)};
+ // ---- 還沒接資料庫的功能：畫面標示「示意」----
+ ['posShift','posCash','posCoupon','posRepair','posXfer','posGift','posTraffic','posClock','posAddon','posCustom'].forEach(n=>{const o=window[n];if(typeof o!=='function'||o.__d)return;
+  window[n]=function(...a){const r=o.apply(this,a);try{const bd=pzM.querySelector('.bd');if(bd&&!bd.querySelector('.pzDemo'))bd.insertAdjacentHTML('afterbegin',n==='posCash'?'<div class="note pzDemo" style="margin:0 0 10px">存入／提出會存檔並帶到日結；開錢櫃要等收銀硬體串接</div>':'<div class="pz-warn pzDemo">示意版：這個功能還沒接資料庫，操作不會存檔</div>')}catch(e){}return r};window[n].__d=1});
+ posMore=function(){pzModal('更多功能（第 2 頁）',`<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px">${[['重印交易明細','posReprint()'],['今日報表','posRpt()'],['抵用券（示意）','posCoupon()'],['補登結帳日期','pzClose();posUseDate(!PO.useDate)'],['斷網怎麼辦','posOffline()']].map(([l,f])=>`<button class="btn" style="padding:14px" onclick="${f}">${l}</button>`).join('')}</div>`,'',520)};
+
+ // ===== Shopify 訂單 =====
+ Object.keys(NONMERCH).forEach(k=>delete NONMERCH[k]); // ECO BAG 也有條碼、有庫存 → 一起扣
+ shSkuMap=function(){const M={};POSKU.filter(k=>k.brand==='TAION'&&!k.x).forEach(k=>{M[k.code+'-'+k.color.split(' ')[0]+'-'+k.size]=k;M[k.bc]=k});const eb=POSKU.find(k=>k.bc==='2000000000015');if(eb)M['TAION-ECOBAG']=eb;return M};
+ shStk=function(bc){return SHSTK[bc]={qh:(STOCK.W01||{})[bc]||0,web:(STOCK.E01||{})[bc]||0}};
+ const _plan=shPlan;shPlan=function(o){if(SHDONE.has(o.no))return {a:'skip',t:'12/4 以前在日曜已經入帳（調撥＋銷售），略過',c:'gray'};
+  if(o.date&&o.date.slice(0,10)<'2026-12-05'&&!SHO.find(x=>x.no===o.no))return {a:'skip',t:'12/4 以前的訂單（日曜時期處理），略過；真的要補扣請先匯入再按「手動出貨」',c:'gray'};return _plan(o)};
+ shApply=async function(){const btn=document.querySelector('#shM .btn.pri');if(btn){if(btn.disabled)return;btn.disabled=true;btn.textContent='匯入中…'}
+  let c=0,q=0;const bad=[];
+  for(const o of SHPV.L){const p=shPlan(o);if(p.a==='skip'&&!p.mark)continue;const ex=SHO.find(x=>x.no===o.no);
+   const st=p.a==='cancel'||(p.a==='skip'&&p.mark)?'已取消':shSt(o);
+   const ded=p.a==='cancel'?(ex?ex.lines.filter(l=>l.k&&ex.ded.includes(l.sku)):[]):(p.toDed||[]);
+   const {data,error}=await sb.rpc('shop_apply',{p:{order:shRow(o,st),act:p.a==='skip'?'mark':p.a,ded:ded.map(l=>({sku:l.sku,bc:l.k.bc,q:l.q,price:l.price,all:true})),to:'W01'}});
+   if(error)bad.push(o.no+'：'+dbMsg(error));else{c++;q+=data.q||0}}
+  closeM('shM');await shDb();try{await refreshStock()}catch(e){}SHCUR=(SHO[0]||{}).no||'';drawShop();
+  shMsg.innerHTML=`<span style="color:var(--ok)">✔ 已處理 ${c} 張訂單、扣庫存 ${q} 件</span>`+(bad.length?`<div style="color:var(--bad)">⚠ ${bad.length} 張失敗：${esc(bad.join('；'))}</div>`:'');if(bad.length)alert('有 '+bad.length+' 張訂單匯入失敗：\n'+bad.join('\n'))};
+ shShipOK=async function(no){const o=SHO.find(x=>x.no===no),L=o.lines.filter(l=>l.k&&!o.ded.includes(l.sku));
+  const {error}=await sb.rpc('shop_apply',{p:{order:{no,st:'已出貨',tn:shTn.value},act:'ship',ded:L.map(l=>({sku:l.sku,bc:l.k.bc,q:l.q,price:l.price}))}});if(error)return alert('出貨失敗：'+dbMsg(error));
+  closeM('shM');await shDb();try{await refreshStock()}catch(e){}drawShop()};
+ shRetOK=async function(no){const o=SHO.find(x=>x.no===no),L=o.lines.filter(l=>l.k&&o.ded.includes(l.sku)),to=shMB.querySelector('select').value.startsWith('全虹')?'W01':'W03',R=[];
+  shMB.querySelectorAll('.shRn').forEach(e=>{const k=Math.min(+e.value||0,+e.max);if(k>0){const l=L[+e.dataset.i];R.push({sku:l.sku,bc:l.k.bc,q:k,price:l.price,all:k>=l.q})}});
+  if(!R.length)return closeM('shM');const n=R.reduce((a,x)=>a+x.q,0),full=n>=L.reduce((a,l)=>a+l.q,0);
+  const {error}=await sb.rpc('shop_apply',{p:{order:{no,st:full?'已退貨':'部分退貨'},act:'ret',ded:R,to}});if(error)return alert('退貨失敗：'+dbMsg(error));
+  closeM('shM');await shDb();try{await refreshStock()}catch(e){}drawShop()};
+ const _ds=drawShop;drawShop=function(){if(!SHL){SHL=1;shDb().then(()=>drawShop()).catch(e=>{SHL=0;toast('讀取 Shopify 訂單失敗：'+dbMsg(e))})}
+  _ds();const n=shopBody.querySelector('.note');if(n)n.innerHTML='流程：Shopify 後台「訂單 › 匯出」orders_export.csv → 這裡匯入 → 系統用 SKU（貨號-色號-尺碼）對條碼 → <b>已出貨</b>的品項自動「全虹倉 → Shopify倉」調撥，再開電商銷售單扣 Shopify倉；同一張單重匯只處理新出貨的品項，不會重複扣。<br>12/4 以前的訂單（#1049 以前）在日曜已經入帳，匯入時自動略過。取消／退貨會沖回全虹倉（或瑕疵倉）。';
+  shopBody.querySelectorAll('a.rg').forEach(a=>{if(/shSampleCsv/.test(a.getAttribute('onclick')||''))a.remove()})};
+}
+function shRow(o,st){const c=String(o.date||'').match(/^(\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2})(:\d{2})?\s*([+-]\d{2})?:?(\d{2})?/);
+ return {no:o.no,created:c?`${c[1]}T${c[2]}${c[3]||':00'}${c[4]||'+08'}:${c[5]||'00'}`:null,cust:o.cust,pay:o.pay,ful:o.ful,ship:o.ship,total:o.total,st,
+  lines:o.lines.map(l=>({sku:l.sku,name:l.name,q:l.q,price:l.price,lf:l.lf,bc:l.k?l.k.bc:null}))}}
+async function shDb(){const [os,ss]=await Promise.all([fetchAll('shop_orders','*','no'),fetchAll('sales','no,kind,qty,amount,memo,ts,shop_order','no').then(r=>r.filter(x=>x.shop_order))]);
+ SHDONE=new Set(os.filter(o=>o.st==='日曜已入帳').map(o=>o.no));const M=shSkuMap(),by={};ss.forEach(s=>(by[s.shop_order]=by[s.shop_order]||[]).push(s));
+ SHO.length=0;os.filter(o=>o.st!=='日曜已入帳').sort((a,b)=>String(b.created||'').localeCompare(String(a.created||''))||b.no.localeCompare(a.no)).forEach(o=>SHO.push({no:o.no,date:posTs(o.created).slice(0,16),cust:o.cust||'',pay:o.pay||'',ship:o.ship||'',total:+o.total||0,st:o.st||'',ded:o.ded||[],tn:o.tn||'',
+  lines:(o.lines||[]).map(l=>({...l,k:(l.bc&&POSKU.find(k=>k.bc===l.bc))||M[l.sku]||null,nm:''})),
+  docs:(by[o.no]||[]).sort((a,b)=>a.no.localeCompare(b.no)).map(s=>({no:s.no,t:s.kind,d:`${s.qty>0?'扣':'回'} ${Math.abs(s.qty)} 件　${s.memo||''}`,at:posTs(s.ts).slice(0,16)}))}))}
+async function posLoad(st){
+ const since=new Date(Date.now()-90*864e5).toISOString();
+ const [mem,ss,cash,day]=await Promise.all([fetchAll('members','*','card'),sb.from('sales').select('*').eq('store',st).eq('src','POS').gte('ts',since).order('ts').limit(5000),
+  sb.from('pos_cash').select('*').eq('store',st).gte('ts',since).order('ts'),sb.from('pos_days').select('*').eq('store',st).order('to_ts',{ascending:false}).limit(1)]);
+ for(const r of [ss,cash,day])if(r.error)throw r.error;
+ MEMS.length=0;mem.forEach(m=>MEMS.push(mapMem(m)));
+ const nos=ss.data.map(s=>s.no);let ls=[];for(let i=0;i<nos.length;i+=200){const {data,error}=await sb.from('sale_lines').select('*').in('sale_no',nos.slice(i,i+200));if(error)throw error;ls=ls.concat(data)}
+ const lb={};ls.forEach(l=>(lb[l.sale_no]=lb[l.sale_no]||[]).push(l));
+ PO.sales=PO.sales.filter(s=>s.store!==st).concat(ss.data.map(s=>{const m=s.member&&MEMS.find(x=>x.card===s.member);return {no:s.no,ts:posTs(s.ts),store:s.store,mac:s.mac||'001',cashier:s.cashier,orig:+s.orig||0,total:+s.amount||0,due:+s.due||0,pays:s.pays||{},chg:+s.chg||0,inv:s.inv||'',kind:s.kind,ret:s.ref_no,st:s.st,pt:s.points||0,memo:s.memo||'',
+  mem:m?{card:m.card,n:m.n,ph:m.ph}:s.member?{card:s.member,n:s.member,ph:''}:null,
+  lines:(lb[s.no]||[]).sort((a,b)=>a.line-b.line).map(l=>{const k=l.barcode&&POSKU.find(x=>x.bc===l.barcode);return {...(k||{}),bc:l.barcode||'',code:l.code,name:k?k.name:(l.code==='BAG'?'購物袋':l.code),color:l.color||'',size:l.size||'',q:l.qty,price:+l.price,orig:+l.list_price,guide:l.guide||'',auth:l.auth||'',wh:l.wh,x:!l.barcode,unit:k?k.unit:'個'}})}}));
+ PO.other=PO.other.filter(o=>o.store!==st).concat(cash.data.map(o=>({store:o.store,ts:posTs(o.ts),io:o.io,r:o.reason,amt:+o.amt,memo:o.memo||'',by:o.by_name})));
+ POSCFG[st].last=day.data[0]?posTs(day.data[0].to_ts):''}
+function posPrintRc(re){const s=window.__RC;if(!s)return;const w=window.open('','_blank','width=420,height=700');if(!w)return alert('瀏覽器擋住了列印視窗，請允許彈出視窗');
+ w.document.write(`<ht${''}ml><he${''}ad><title>${s.no}</title><style>body{font-family:'Noto Sans TC',sans-serif;font-size:12px;width:280px;margin:8px}.pz-rc{line-height:1.6}</style></head><body>${rcHtml(re?{...s,reprint:1}:s)}<script>window.onload=()=>{window.print()}<\/script></bo${''}dy></ht${''}ml>`);w.document.close()}
+
 async function fetchAll(t,cols,order){let out=[],from=0;for(;;){const {data,error}=await sb.from(t).select(cols).order(order).range(from,from+999);if(error)throw error;out=out.concat(data);if(data.length<1000)break;from+=1000}return out}
 async function sbLogin(){lgErr.textContent='';lgBtn.disabled=true;lgBtn.textContent='登入中…';
  const {error}=await sb.auth.signInWithPassword({email:lgEmail.value.trim(),password:lgPw.value});
@@ -2207,8 +2338,8 @@ async function boot(){
    STOCK={};stk0.forEach(x=>{(STOCK[x.store_code]=STOCK[x.store_code]||{})[x.barcode]=x.qty})}
   if(!window.__appjs)document.querySelectorAll('script.appjs').forEach(s=>{window.__appjs=1;const n=document.createElement('script');n.textContent=s.textContent;document.body.appendChild(n)});
   meName.textContent=me.name;meRole.textContent=me.role;
-  applyUserOverrides();applyHomeOverrides();applyPoOverrides();applyInvOverrides();
-  const REAL=['home','products','detail','stores','store','users','acct'];let curPg='home';const tag=()=>{demoTag.style.display=REAL.includes(curPg)||(curPg==='inv'&&invMode!=='count')?'none':''};
+  applyUserOverrides();applyHomeOverrides();applyPoOverrides();applyInvOverrides();applyPosOverrides();
+  const REAL=['home','products','detail','stores','store','users','acct','shop'];let curPg='home';const tag=()=>{demoTag.style.display=REAL.includes(curPg)||(curPg==='inv'&&invMode!=='count')?'none':''};
   const _go=go;go=function(p){_go(p);curPg=p;tag();if(p==='acct'&&!acctFrame.src)acctFrame.src='acct.html'};const _di=drawInv;drawInv=function(){_di();tag()};
   login.style.display='none';window.__booted=1;window.__booting=0;
  }catch(e){window.__booting=0;console.error(e);login.style.display='flex';lgErr.textContent='讀取資料失敗：'+(e.message||e)}
