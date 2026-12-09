@@ -824,11 +824,11 @@ function uScope(u){const sc=eff(u),dis=u.grp?'disabled':'',F3=['m','v','t'];
    <div style="font-size:13px;font-weight:600;margin:8px 0 6px">🔍 查庫存　<span class="muted mono" style="font-weight:400">示意：76776 黑 US8</span></div>
    <div style="max-height:260px;overflow:auto"><table><thead><tr><th>櫃點</th><th style="text-align:right">庫存</th></tr></thead><tbody>${V.map(x=>`<tr><td>${x.n}${x.code===u.home?' <span class="pill p-pri" style="font-size:10px">所屬</span>':''}</td><td style="text-align:right">${(x.code.charCodeAt(1)*7+x.code.charCodeAt(2)*3)%6}</td></tr>`).join('')||'<tr><td colspan="2" class="muted">（看不到任何櫃）</td></tr>'}</tbody></table></div>
    <div style="font-size:13px;font-weight:600;margin:16px 0 6px">🔁 開調撥單</div>
-   <div style="display:grid;grid-template-columns:auto 1fr;gap:8px;align-items:center;font-size:13px"><span>調出櫃</span><select id="dOut" onchange="drawDemoIn()" style="border:1px solid var(--line);border-radius:6px;padding:5px;font-family:inherit">${M.map(x=>`<option value="${x.code}">${x.code} ${x.n}</option>`).join('')||'<option value="">（沒有可管理的櫃，不能開調撥）</option>'}</select><span>調入櫃</span><select id="dIn" style="border:1px solid var(--line);border-radius:6px;padding:5px;font-family:inherit"></select></div>
+   <div style="display:grid;grid-template-columns:auto 1fr;gap:8px;align-items:center;font-size:13px"><span>調出櫃</span><select id="dOut" onchange="drawDemoIn()" style="border:1px solid var(--line);border-radius:6px;padding:5px;font-family:inherit">${M.map(x=>`<option value="${x.code}">${x.n}</option>`).join('')||'<option value="">（沒有可管理的櫃，不能開調撥）</option>'}</select><span>調入櫃</span><select id="dIn" style="border:1px solid var(--line);border-radius:6px;padding:5px;font-family:inherit"></select></div>
    <div class="muted" style="font-size:12px;margin-top:8px">調入櫃只列出「可調給」有勾的櫃（<b id="dInN"></b>）。調入櫃點收後才算完成，路上顯示「在途」</div></div>
  </div>`}
 function setGrp(v){const u=U();if(!v){u.sc=JSON.parse(JSON.stringify(eff(u)));u.grp=''}else u.grp=v;drawUser()}
-function drawDemoIn(){const u=U(),sc=eff(u),o=dOut.value;const T=STORES.filter(x=>sc[x.code].t&&x.code!==o);dIn.innerHTML=o?T.map(x=>`<option>${x.code} ${x.n}</option>`).join(''):'';dInN.textContent=o?T.length+' 個':'0 個'}
+function drawDemoIn(){const u=U(),sc=eff(u),o=dOut.value;const T=STORES.filter(x=>sc[x.code].t&&x.code!==o);dIn.innerHTML=o?T.map(x=>`<option value="${x.code}">${x.n}</option>`).join(''):'';dInN.textContent=o?T.length+' 個':'0 個'}
 function tgl(code,f,on){const x=U().sc[code];x[f]=on?1:0;if(f==='m'&&on){x.v=1;x.t=1}drawUser()}
 function tglG(codes,f,on){codes.split(',').forEach(c=>{const x=U().sc[c];x[f]=on?1:0;if(f==='m'&&on){x.v=1;x.t=1}});drawUser()}
 // 店倉權限組編輯
@@ -860,7 +860,7 @@ function uBrand(u){const all=u.brands==='all';
  <div class="muted" style="font-size:12px;margin-top:14px">影響看得到的商品、庫存、銷售報表；POS 掃到沒有權限的品牌會提示「無此品牌權限」</div></div>`}
 function tglB(b,on){const u=U();if(on)u.brands.push(b);else u.brands=u.brands.filter(x=>x!==b);drawUser()}
 const PII={SK001:['0912-***-***'],SK090:['0922-***-***']};
-tRole.innerHTML+=ROLES.map(r=>`<option>${r}</option>`).join('');tHome.innerHTML+='<option value="HQ">（總部）</option>'+STORES.map(x=>`<option value="${x.code}">${x.code} ${x.n}</option>`).join('');tBrand.innerHTML+=BRANDS.map(b=>`<option>${b}</option>`).join('');
+tRole.innerHTML+=ROLES.map(r=>`<option>${r}</option>`).join('');tHome.innerHTML+='<option value="HQ">（總部）</option>'+STORES.map(x=>`<option value="${x.code}">${x.n}</option>`).join('');tBrand.innerHTML+=BRANDS.map(b=>`<option>${b}</option>`).join('');
 function drawUTable(){const q=tq2.value.trim().toLowerCase(),r=tRole.value,h=tHome.value,b=tBrand.value,pii=tPii.checked;
  const L=USERS.filter(u=>(tOff2.checked||u.st!=='停用')&&(!q||(u.id+u.n).toLowerCase().includes(q))&&(!r||u.role===r)&&(!h||(h==='HQ'?!u.home:u.home===h))&&(!b||u.brands==='all'||u.brands.includes(b)));
  const cnt=(u,f)=>Object.values(eff(u)).filter(x=>x[f]).length;
@@ -883,7 +883,7 @@ let winOpen=false,invMode='inv',invType='調撥',curDoc='AT2612000061',showImp=f
 const DOC=()=>DOCS.find(d=>d.no===curDoc);
 const isAdmin=()=>!!ME&&['系統管理員','會計'].includes(ME.role);
 const staffScope=()=>{const u=USERS.find(x=>x.uid===ME.id)||{};return eff({...u,grp:ROLEG[ME.role]||'sales',home:u.home||ME.home_store||''})};
-const SN=c=>c?c+' '+stName(c):'—';
+const SN=c=>c?(stName(c)||c):'—';
 function drawInv(){
  invTypes.innerHTML=INVM[invMode].k.length<2?'':`<span style="display:inline-flex;border:1px solid var(--line);border-radius:7px;overflow:hidden;background:#fff">${INVM[invMode].k.map((k,i)=>{const n=DOCS.filter(d=>d.type===k&&d.st<ITYPES[k].st.length-1).length;return `<a onclick="invType='${k}';const f=DOCS.find(d=>d.type==='${k}');if(f)curDoc=f.no;drawInv()" style="padding:7px 18px;font-size:14px;cursor:pointer;${i?'border-left:1px solid var(--line);':''}${invType===k?'background:var(--pri);color:#fff;font-weight:600':''}">${k}${n?` <span style="font-size:11px;opacity:.8">(${n} 未完成)</span>`:''}</a>`}).join('')}</span>`;
  if(selT!==invType){SEL.clear();selT=invType;invSku.value=''}const sk=invSku.value.trim().toLowerCase();
@@ -906,7 +906,7 @@ function detCols0(tr){if(['採購','收貨'].includes(invType))return ['單號',
 function drawDet(D){
  if(dfT!==invType){DF={};DSORT=null;dfOpen=null;dfT=invType}
  const tr=invType==='調撥'||invType==='補貨';
- if(!qFrom.options.length){const o='<option value="">（全部）</option>'+STORES.map(s=>`<option value="${s.code}">${s.code} ${s.n}</option>`).join('');qFrom.innerHTML=o;qTo.innerHTML=o}
+ if(!qFrom.options.length){const o='<option value="">（全部）</option>'+STORES.map(s=>`<option value="${s.code}">${s.n}</option>`).join('');qFrom.innerHTML=o;qTo.innerHTML=o}
  qToW.style.display=tr?'':'none';qFromL.textContent=tr?'調出店倉':['採購','收貨'].includes(invType)?'入庫倉':'店倉';
  const k=invSku.value.trim().toLowerCase();
  const base=D.filter(d=>(!qFrom.value||(tr?d.from:d.wh)===qFrom.value)&&(!tr||!qTo.value||d.to===qTo.value)).flatMap(d=>d.lines.map(x=>({no:d.no,'單號':d.no,'開單日期':d.date,'狀態':ITYPES[d.type].st[d.st],'調出':SN(d.from),'調入':SN(d.to),'店倉':SN(d.wh||d.from),'原因':d.reason||'','條碼':x.bc,'貨號':x.code,'品名':x.name,'顏色':x.color,'尺碼':x.size,'數量':x.q,'收貨數':x.r==null?'':x.r,'單據日期':d.date,'廠商':d.vendor||'','入庫倉':SN(d.wh),'吊牌價':x.price,'成本價':x.cost??Math.round(x.price*.48),'成本額':(x.cost??Math.round(x.price*.48))*x.q,'盤點日期':d.date,'盤點方式':d.mode||'','箱號':(x.bx||[]).join('、'),'帳面數':x.book??'','實盤數':x.q,'差異':x.book==null?'':x.q-x.book,'差異金額':x.book==null?'':(x.q-x.book)*(x.price||0),'差異成本':x.book==null?'':(x.q-x.book)*Math.round(x.price*.48)}))).filter(r=>!k||(r['條碼']+r['貨號']+r['品名']).toLowerCase().includes(k));
@@ -1174,9 +1174,9 @@ function feeCard(d,adm){if(!adm)return `<div class="card" style="margin-bottom:1
 function drawDoc(){const d=DOC();if(!d||d.type!==invType){invDoc.innerHTML='';return}
  if(d.type==='盤點')return drawCount(d);if(d.type==='補貨')return drawRepl(d);
  const T=ITYPES[d.type],tr=d.type==='調撥',lock=d.st>0,adm=isAdmin(),sc=staffScope();
- const all=STORES.filter(x=>x.st!=='停用中').map(x=>[x.code,x.code+' '+x.n]);
- const fromOpts=adm?all:STORES.filter(x=>sc[x.code].m).map(x=>[x.code,x.code+' '+x.n]);
- const toOpts=[['','（請選擇）'],...(adm?all:STORES.filter(x=>sc[x.code].t).map(x=>[x.code,x.code+' '+x.n])).filter(o=>o[0]!==d.from)];
+ const all=STORES.filter(x=>x.st!=='停用中').map(x=>[x.code,x.n]);
+ const fromOpts=adm?all:STORES.filter(x=>sc[x.code].m).map(x=>[x.code,x.n]);
+ const toOpts=[['','（請選擇）'],...(adm?all:STORES.filter(x=>sc[x.code].t).map(x=>[x.code,x.n])).filter(o=>o[0]!==d.from)];
  const steps=T.st.map((t,i)=>`<div class="step ${i<d.st?'done':i===d.st?'on':''}">${i<d.st?'✔':i+1} ${t}</div>`).join('');
  let head='';
  if(tr)head=inp('開單日期',d.date,'',lock)+sel('調出店倉',fromOpts,d.from,"DOC().from=this.value;drawInv()",lock)+sel('調入店倉'+(adm?'':'（只列可調給的櫃）'),toOpts,d.to,"DOC().to=this.value;drawInv()",lock)+sel('調撥原因',T.rs,d.reason,"DOC().reason=this.value;drawInv()",lock)+inp('款數',new Set((d.lines||[]).map(x=>x.code||x.bc)).size.toLocaleString(),'',true)
@@ -1245,10 +1245,10 @@ function newDoc(){const T=ITYPES[invType],n=DOCS.filter(d=>d.type===invType).len
  curDoc=no;winOpen=true;drawInv()}
 // 補貨單
 function drawRepl(d){const T=ITYPES[d.type],adm=isAdmin(),lock=d.st>0,sc=staffScope();
- const all=STORES.filter(x=>x.st!=='停用中').map(x=>[x.code,x.code+' '+x.n]);
- const toOpts=adm?all:STORES.filter(x=>sc[x.code].m).map(x=>[x.code,x.code+' '+x.n]);
+ const all=STORES.filter(x=>x.st!=='停用中').map(x=>[x.code,x.n]);
+ const toOpts=adm?all:STORES.filter(x=>sc[x.code].m).map(x=>[x.code,x.n]);
  const steps=T.st.map((t,i)=>`<div class="step ${i<d.st?'done':i===d.st?'on':''}">${i<d.st?'✔':i+1} ${t}</div>`).join('');
- const head=inp('開單日期',d.date,'',lock)+sel('配貨中心（出貨的倉）',STORES.filter(x=>x.code[0]==='W'||x.code==='W01').map(x=>[x.code,x.code+' '+x.n]),d.from,"DOC().from=this.value;drawInv()",lock)+sel('申請店倉',toOpts,d.to,"DOC().to=this.value;drawInv()",lock)+sel('申請原因',T.rs,d.reason,"DOC().reason=this.value",lock)+inp('經辦人員',d.by||ME.name,'',true)+inp('備註',d.memo,"DOC().memo=this.value",lock,3);
+ const head=inp('開單日期',d.date,'',lock)+sel('配貨中心（出貨的倉）',STORES.filter(x=>x.code[0]==='W'||x.code==='W01').map(x=>[x.code,x.n]),d.from,"DOC().from=this.value;drawInv()",lock)+sel('申請店倉',toOpts,d.to,"DOC().to=this.value;drawInv()",lock)+sel('申請原因',T.rs,d.reason,"DOC().reason=this.value",lock)+inp('經辦人員',d.by||ME.name,'',true)+inp('備註',d.memo,"DOC().memo=this.value",lock,3);
  const a1=d.st>=1;
  const rows=d.lines.map((x,i)=>{const owe=a1&&x.a!==null?Math.max(0,x.q-x.a):0;return `<tr><td class="muted">${i+1}</td><td class="mono">${x.bc}</td><td class="mono">${x.code}</td><td>${x.name}</td><td>${x.color}</td><td>${x.size}</td><td style="text-align:right">${x.av}</td><td style="text-align:right">${x.sold}</td><td style="text-align:right">${d.st===0?`<input type="number" min="0" value="${x.q}" onchange="DOC().lines[${i}].q=+this.value;drawInv()" style="width:56px;text-align:right;border:1px solid var(--line);border-radius:5px;padding:2px 4px">`:`<b>${x.q}</b>`}</td>${a1?`<td style="text-align:right">${x.stock}</td><td style="text-align:right">${d.st===1?`<input type="number" min="0" value="${x.a??Math.min(x.q,x.stock)}" onchange="DOC().lines[${i}].a=+this.value;drawInv()" style="width:56px;text-align:right;border:1px solid var(--line);border-radius:5px;padding:2px 4px">`:`<b>${x.a}</b>`}</td><td style="text-align:right;color:var(--bad);font-weight:600">${owe||''}</td>`:''}${adm?`<td style="text-align:right;color:#8a6d00">${Math.round(x.price*.48).toLocaleString()}</td>`:''}<td>${d.st===0?`<a style="color:var(--bad);cursor:pointer" onclick="DOC().lines.splice(${i},1);drawInv()">✕</a>`:''}</td></tr>`}).join('')||`<tr><td colspan="14" class="muted" style="text-align:center;padding:20px">還沒有商品：掃條碼加入，或按「⚡ 依銷量建議」</td></tr>`;
  let btns='',hint='';
@@ -1270,7 +1270,7 @@ function toTransfer(){const d=DOC();d.lines.forEach(x=>{if(x.a===null)x.a=Math.m
  d.at=no;d.st=2;drawInv()}
 // 盤點單
 function drawCount(d){const T=ITYPES[d.type],adm=isAdmin(),lock=d.st>0;
- const all=STORES.filter(x=>x.st!=='停用中').map(x=>[x.code,x.code+' '+x.n]);
+ const all=STORES.filter(x=>x.st!=='停用中').map(x=>[x.code,x.n]);
  const steps=T.st.map((t,i)=>`<div class="step ${i<d.st?'done':i===d.st?'on':''}">${i<d.st?'✔':i+1} ${t}</div>`).join('');
  const head=inp('開單日期',d.date,'',lock)+sel('盤點倉庫',all,d.wh,"DOC().wh=this.value;drawInv()",lock)+sel('盤點方式',['全盤','抽盤'],d.mode,"DOC().mode=this.value;drawInv()",lock)+inp('盤點基準時間（帳面數以這個時間為準）',d.snap,"DOC().snap=this.value",lock)
   +(d.mode==='抽盤'?inp('抽盤範圍（品牌／貨號／類別）',d.scope||'例：TAION 背心',"DOC().scope=this.value",lock,2):'')+inp('盤點人員',adm?'管理員':'示意人員2','',true)+inp('備註',d.memo,"DOC().memo=this.value",lock,d.mode==='抽盤'?1:3);
@@ -1360,7 +1360,7 @@ function batSample(){const b=i=>SKUS[i].bc,d='20261205';BAT.files=[
  {name:'補調.txt',text:`${b(6)},1`}];BAT.ov={};drawBat()}
 function batSampleXls(){const b=i=>SKUS[i].bc;BAT.paste=`調出\t調入\t條碼\t數量\t備註\nW01\tK01\t${b(0)}\t2\t補貨\nW01\tK01\t${b(2)}\t1\t補貨\n全虹物流倉\t聯合艾諾-GLR\t${b(4)}\t1\t經銷出貨\nT0D\tR59\t${b(7)}\t3\t\nK01\tW03\t${b(11)}\t1\t瑕疵退回\nK01\tW03\t4710000000000\t2\t瑕疵退回`;BAT.ov={};drawBat()}
 function batTpl(){csvDown('調撥批次匯入範本.csv',[['調出','調入','條碼','數量','備註'],['W01','K01','4573693238068','2','補貨'],['全虹物流倉','信義A11 POP UP','4573693238075','1','也可以打店名或日曜舊代號 T0D']])}
-function drawBat(){const tabs=[['txt','B　多個 TXT（PD 轉調、全虹調撥產出的檔）'],['xls','A　一個 Excel（調出、調入、條碼、數量）']],G=(BAT.tab==='txt'?BAT.files.length:BAT.paste.trim())?batGroups():[],ok=G.filter(g=>!g.err),stOpt=v=>`<option value="">— 選店倉 —</option>`+STORES.filter(s=>s.st!=='停用中').map(s=>`<option value="${s.code}" ${s.code===v?'selected':''}>${s.code} ${s.n}</option>`).join('');
+function drawBat(){const tabs=[['txt','B　多個 TXT（PD 轉調、全虹調撥產出的檔）'],['xls','A　一個 Excel（調出、調入、條碼、數量）']],G=(BAT.tab==='txt'?BAT.files.length:BAT.paste.trim())?batGroups():[],ok=G.filter(g=>!g.err),stOpt=v=>`<option value="">— 選店倉 —</option>`+STORES.filter(s=>s.st!=='停用中').map(s=>`<option value="${s.code}" ${s.code===v?'selected':''}>${s.n}</option>`).join('');
  if(BAT.done){batBody.innerHTML=`<h3 style="font-size:17px">✔ 已建立 ${BAT.done.length} 張調撥單（草稿）</h3><table><thead><tr><th>單號</th><th>調出 → 調入</th><th>備註</th><th style="text-align:right">款數</th><th style="text-align:right">件數</th></tr></thead><tbody>${BAT.done.map(d=>`<tr class="click" onclick="closeM('batWin');invType='調撥';invView='list';curDoc='${d.no}';drawInv()"><td class="mono"><b>${d.no}</b></td><td>${SN(d.from)} → ${SN(d.to)}</td><td>${d.memo}</td><td style="text-align:right">${d.lines.length}</td><td style="text-align:right">${d.lines.reduce((a,x)=>a+x.q,0)}</td></tr>`).join('')}</tbody></table><div class="muted" style="font-size:12px;margin-top:8px">都是草稿：可以逐張檢查、刪除，或在列表上一張張「審核出貨」。點任一列直接打開那張</div><div style="text-align:right;margin-top:14px"><button class="btn pri" onclick="closeM('batWin')">完成</button></div>`;return}
  let h=`<div style="display:flex;justify-content:space-between;align-items:center"><h3 style="font-size:17px;margin:0">📥 調撥單批次匯入</h3><span style="cursor:pointer;color:var(--muted)" onclick="closeM('batWin')">✕</span></div><div class="muted" style="font-size:12px;margin:4px 0 12px">一次匯入、依路線自動拆成多張調撥單（草稿）；先預覽，確認沒問題才建立</div>
  <div style="display:flex;border-bottom:1px solid var(--line);margin-bottom:12px">${tabs.map(([k,l])=>`<a onclick="BAT.tab='${k}';BAT.ov={};drawBat()" style="padding:8px 16px;cursor:pointer;font-size:13px;${BAT.tab===k?'border-bottom:2px solid var(--pri);color:var(--pri);font-weight:700':'color:var(--muted)'}">${l}</a>`).join('')}</div>`;
