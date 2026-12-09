@@ -256,7 +256,7 @@ h3{margin:0 0 12px;font-size:15px}
     <select id="fg" onchange="renderList()"><option value="">全部性別</option><option>男</option><option>女</option><option>中性</option><option>童</option></select>
     <span class="sp" style="flex:1"></span>
     <button class="btn" onclick="go('import')">📥 從 Excel 匯入</button>
-    <button class="btn pri" onclick="openNew()">＋ 新增商品</button>
+    <button class="btn pri" onclick="pmOpen()">＋ 新增商品</button>
   </div>
   <div class="card" style="padding:0">
     <table><thead><tr><th></th><th>貨號</th><th>品名</th><th>品牌</th><th>類別</th><th>性別</th><th>年份季節</th><th>色數</th><th>SKU 數</th><th style="text-align:right">吊牌價</th><th>狀態</th></tr></thead>
@@ -274,7 +274,7 @@ h3{margin:0 0 12px;font-size:15px}
       <div style="flex:1">
         <div style="display:flex;align-items:center;gap:10px">
           <span class="mono" style="font-size:20px;font-weight:700" id="dCode"></span><span id="dStatus"></span>
-          <span style="flex:1"></span><button class="btn sm">✏️ 編輯</button><button class="btn sm">＋ 新增色號</button><button class="btn sm">🖨 印條碼標籤</button>
+          <span style="flex:1"></span><button class="btn sm" onclick="pmOpen(cur.code)">✏️ 編輯</button><button class="btn sm" onclick="skuOpen(cur.code)">＋ 新增色號／尺碼</button><button class="btn sm">🖨 印條碼標籤</button>
         </div>
         <div style="font-size:16px;margin-top:4px" id="dName"></div>
         <div class="kv" id="dKv"></div>
@@ -289,7 +289,7 @@ h3{margin:0 0 12px;font-size:15px}
   </div>
   <div class="card" style="margin-top:16px">
     <h3>異動紀錄</h3>
-    <div class="muted" style="font-size:13px;line-height:2">12/05 10:12　Henry　新增色號<br>11/26 08:30　（日曜匯入）　建立此款，共 <span id="dLog"></span> 個條碼</div>
+    <div class="muted" style="font-size:13px;line-height:2">共 <span id="dLog"></span> 個條碼（異動紀錄之後接資料庫）</div>
   </div>
 </section>
 
@@ -1657,7 +1657,91 @@ document.addEventListener('keydown',e=>{if(!PO.on)return;const mo=document.getEl
 <script>
 const SB_URL='https://wlrdcoghwvivcaoejddp.supabase.co',SB_KEY='sb_publishable_pBWDzH5yGQn7SAwis6sFlA_T8b3-lMa';
 const sb=supabase.createClient(SB_URL,SB_KEY);
-let ME=null;
+let ME=null,HEXT=[];
+function mapP(p,L,cost){const sk=z=>{const n=+z;return isNaN(n)?1e9:n};
+ const hex=n=>{n=(n||'').toUpperCase();const f=HEXT.find(([k])=>n.includes(k));return f?f[1]:'#8a8f99'};
+ const sizes=[...new Map(L.slice().sort((a,b)=>sk(a.size_code)-sk(b.size_code)).map(k=>[k.size,1])).keys()];
+ const cols=[...new Map(L.slice().sort((a,b)=>a.color_code.localeCompare(b.color_code)).map(k=>[k.color_code,k.color_name])).entries()];
+ const b=cols.map(([c])=>sizes.map(z=>(L.find(k=>k.color_code===c&&k.size===z)||{}).barcode||null));
+ return {code:p.code,name:p.name,en:p.name_en||'',brand:p.brand,cat:p.cat,cat2:p.cat2,g:p.gender,ys:p.year_season,series:p.series,price:p.price,cost:cost||0,
+  st:!p.price&&p.code!=='TAION-ECOBAG'?'noprice':(p.has_photo||p.code==='TAION-ECOBAG'?'ok':'nophoto'),img:p.has_photo?'y':'',note:p.note||'',colors:cols.map(([c,n])=>[c,n,hex(n)]),sizes,b}}
+// ===== 商品新增／修改（寫入 Supabase）=====
+const canEdit=()=>['系統管理員','倉管／採購'].includes(ME.role);
+const canCost=()=>['系統管理員','會計'].includes(ME.role);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function ean13(body12){let t=0;for(let i=0;i<12;i++)t+=(+body12[i])*(i%2?3:1);return body12+((10-t%10)%10)}
+async function nextOwnBarcodes(n){ // 自編條碼：2 開頭 EAN-13，接續目前最大號
+ const {data,error}=await sb.from('skus').select('barcode').like('barcode','2%').order('barcode',{ascending:false}).limit(1);if(error)throw error;
+ let body=data.length?+data[0].barcode.slice(0,12):200000000000;const out=[];for(let i=0;i<n;i++){body++;out.push(ean13(String(body).padStart(12,'0')))}return out}
+async function reloadProduct(code){
+ const [{data:p},{data:L},{data:c}]=await Promise.all([sb.from('products').select('*').eq('code',code).maybeSingle(),sb.from('skus').select('*').eq('code',code),
+  canCost()?sb.from('product_costs').select('cost').eq('code',code).maybeSingle():Promise.resolve({data:null})]);
+ const i=P.findIndex(x=>x.code===code);if(!p){if(i>=0)P.splice(i,1);return}
+ const np=mapP(p,L||[],c?+c.cost:0);if(i>=0)P[i]=np;else P.unshift(np);renderList();renderK()}
+const PM={mode:'',code:''};
+function pmShell(title,body,foot){let w=document.getElementById('pmWin');if(!w){w=document.createElement('div');w.id='pmWin';w.className='modal-bg';w.onclick=e=>{if(e.target===w)pmClose()};document.body.appendChild(w)}
+ w.innerHTML=`<div class="modal" style="width:720px;max-height:92vh;overflow:auto"><div style="display:flex;align-items:center"><h3 style="margin:0">${title}</h3><span style="flex:1"></span><button class="btn sm" onclick="pmClose()">✕</button></div>${body}<div id="pmErr" style="color:var(--bad);font-size:13px;margin-top:10px;min-height:18px"></div><div style="display:flex;justify-content:flex-end;gap:10px;margin-top:6px">${foot}</div></div>`;w.classList.add('on')}
+function pmClose(){const w=document.getElementById('pmWin');if(w)w.classList.remove('on')}
+const fI=(id,lab,v,ph,span,ty)=>`<div style="grid-column:span ${span||1}"><label>${lab}</label><input id="${id}" type="${ty||'text'}" value="${esc(v)}" placeholder="${esc(ph||'')}"></div>`;
+const fS=(id,lab,opts,v,span)=>`<div style="grid-column:span ${span||1}"><label>${lab}</label><select id="${id}">${opts.map(o=>`<option ${o===v?'selected':''}>${o}</option>`).join('')}</select></div>`;
+const CATS=['上身類','下身類','配件類','內衣類'],GENS=['中性','男','女','童'];
+function ysOpts(v){const s=new Set(P.map(p=>p.ys).concat(['2027 春夏','2027 秋冬','2026 秋冬','2026 春夏']));if(v)s.add(v);return [...s].sort().reverse()}
+function pmFields(p){p=p||{};return `<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:4px 14px">
+ ${fI('pmCode','貨號 *',p.code,'例：TAION-001ZML-1',2)}${fS('pmBrand','品牌',['TAION','DENIM CASA'],p.brand||'TAION')}${fI('pmPrice','吊牌價 *',p.price||'','',1,'number')}
+ ${fI('pmName','品名（中文）*',p.name,'',2)}${fI('pmEn','英文品名',p.en,'',2)}
+ ${fS('pmCat','1級款式',CATS,p.cat||'上身類')}${fI('pmCat2','2級款式',p.cat2,'JKT、VEST…')}${fS('pmG','性別',GENS,p.g||'中性')}${fS('pmYs','年份季節',ysOpts(p.ys),p.ys||'2026 秋冬')}
+ ${fI('pmSeries','系列',p.series,'',2)}${canCost()?fI('pmCost','成本價（只有管理員／會計看得到）',p.cost||'','',1,'number'):''}<div style="grid-column:span ${canCost()?1:2}"><label>有照片</label><select id="pmPhoto"><option value="1" ${p.img?'selected':''}>有</option><option value="0" ${p.img?'':'selected'}>沒有</option></select></div>
+ ${fI('pmNote','備註',p.note,'',4)}</div>`}
+function pmOpen(code){if(!canEdit())return alertBox('你的角色不能修改商品，請找系統管理員或倉管');
+ const p=code?P.find(x=>x.code===code):null;PM.mode=p?'edit':'new';PM.code=code||'';
+ pmShell(p?`✏️ 修改商品 ${esc(p.code)}`:'＋ 新增商品',pmFields(p)+(p?'':`<h4 style="margin:16px 0 4px">顏色與尺碼</h4>
+  <div style="display:grid;grid-template-columns:2fr 1fr;gap:4px 14px"><div><label>顏色（一行一個：色號 空白 顏色名）</label><textarea id="pmColors" style="width:100%;height:70px;border:1px solid var(--line);border-radius:7px;padding:8px;font-family:monospace" placeholder="C001 BLACK&#10;C086 D.NAVY"></textarea></div>
+  <div><label>尺碼（用逗號或 - 分開）</label><input id="pmSizes" placeholder="S-M-L-XL"></div></div>
+  <div style="margin-top:8px"><button class="btn sm" onclick="pmGrid()">產生條碼表 ↓</button></div><div id="pmGridBox"></div>`),
+  `<button class="btn" onclick="pmClose()">取消</button><button class="btn pri" id="pmOk" onclick="pmSave()">存檔</button>`);
+ if(p)pmCode.disabled=true}
+function parseColors(t){return t.split(/\r?\n/).map(l=>l.trim()).filter(Boolean).map(l=>{const m=l.match(/^(\S+)\s*(.*)$/);return [m[1].toUpperCase(),(m[2]||'').trim().toUpperCase()]})}
+const parseSizes=t=>t.split(/[,，、\-\s]+/).map(s=>s.trim().toUpperCase()).filter(Boolean);
+function gridHtml(cols,sizes){return `<table style="margin-top:8px"><thead><tr><th>色號／顏色</th>${sizes.map(s=>`<th>${esc(s)}</th>`).join('')}</tr></thead><tbody>${cols.map(([c,n],ci)=>`<tr><td class="mono">${esc(c)} ${esc(n)}</td>${sizes.map((s,si)=>`<td><input class="pmBc mono" data-c="${ci}" data-s="${si}" placeholder="條碼" style="width:130px;padding:5px;font-size:12px"></td>`).join('')}</tr>`).join('')}</tbody></table>
+ <label style="display:block;margin-top:8px;font-size:13px"><input type="checkbox" id="pmAuto" checked> 空白的格子自動編自有條碼（2 開頭）；不勾＝空白的不建</label><div class="muted" style="font-size:12px">原廠有條碼（4573…）就貼進格子，可以從 Excel 整列複製後貼到第一格，會自動往右往下填</div>`}
+function pmGrid(){const cols=parseColors(pmColors.value),sizes=parseSizes(pmSizes.value);if(!cols.length||!sizes.length)return pmErr.textContent='先填顏色和尺碼';pmErr.textContent='';PM.cols=cols;PM.sizes=sizes;pmGridBox.innerHTML=gridHtml(cols,sizes);bindPaste()}
+function bindPaste(){document.querySelectorAll('.pmBc').forEach(inp=>inp.onpaste=e=>{const t=(e.clipboardData||window.clipboardData).getData('text');if(!/[\t\n]/.test(t))return;e.preventDefault();
+ const rows=t.trim().split(/\r?\n/).map(r=>r.split('\t'));const c0=+inp.dataset.c,s0=+inp.dataset.s;rows.forEach((r,i)=>r.forEach((v,j)=>{const x=document.querySelector(`.pmBc[data-c="${c0+i}"][data-s="${s0+j}"]`);if(x)x.value=v.trim()}))})}
+async function collectSkus(code,cols,sizes){const L=[],empty=[];document.querySelectorAll('.pmBc').forEach(x=>{if(x.disabled)return;const c=cols[+x.dataset.c],s=sizes[+x.dataset.s],v=x.value.trim();const k={code,color_code:c[0],color_name:c[1],size:s,size_code:String(+x.dataset.s+3).padStart(2,'0'),barcode:v};if(v){if(!/^\d{8,14}$/.test(v))throw new Error(`條碼格式不對：${v}`);L.push(k)}else empty.push(k)});
+ if(document.getElementById('pmAuto')?.checked&&empty.length){const bc=await nextOwnBarcodes(empty.length);empty.forEach((k,i)=>{k.barcode=bc[i];L.push(k)})}
+ const dup=L.map(k=>k.barcode).filter((b,i,a)=>a.indexOf(b)!==i);if(dup.length)throw new Error('條碼重複：'+dup.join('、'));return L}
+async function pmSave(){pmErr.textContent='';const ok=document.getElementById('pmOk');
+ try{const code=pmCode.value.trim().toUpperCase(),price=Math.round(+pmPrice.value||0);
+  if(!code)throw new Error('貨號必填');if(!pmName.value.trim())throw new Error('品名必填');if(price<0)throw new Error('吊牌價不對');
+  if(PM.mode==='new'&&P.find(x=>x.code===code))throw new Error('這個貨號已經有了，請直接修改');
+  ok.disabled=true;ok.textContent='存檔中…';
+  const row={code,brand:pmBrand.value,name:pmName.value.trim(),name_en:pmEn.value.trim(),cat:pmCat.value,cat2:pmCat2.value.trim(),gender:pmG.value,year_season:pmYs.value,series:pmSeries.value.trim(),price,has_photo:pmPhoto.value==='1',note:pmNote.value.trim(),updated_at:new Date().toISOString()};
+  let skus=[];if(PM.mode==='new'){if(!PM.cols)throw new Error('先按「產生條碼表」');skus=await collectSkus(code,PM.cols,PM.sizes);if(!skus.length)throw new Error('至少要有一個條碼')}
+  const {error:e1}=await sb.from('products').upsert(row);if(e1)throw e1;
+  if(canCost()&&pmCost.value!==''){const {error:e2}=await sb.from('product_costs').upsert({code,cost:+pmCost.value,updated_at:new Date().toISOString()});if(e2)throw e2}
+  if(skus.length){const {error:e3}=await sb.from('skus').insert(skus);if(e3){if(PM.mode==='new')await sb.from('products').delete().eq('code',code);throw e3}}
+  await reloadProduct(code);pmClose();toast(PM.mode==='new'?`已新增 ${code}（${skus.length} 個條碼）`:`已更新 ${code}`);
+  if(PM.mode==='new'||document.getElementById('p-detail').classList.contains('on'))openP(code)}
+ catch(e){pmErr.textContent='存檔失敗：'+dbMsg(e);ok.disabled=false;ok.textContent='存檔'}}
+function dbMsg(e){const m=e.message||String(e);if(/duplicate key.*skus_pkey/.test(m))return '有條碼已經被別的商品用了';if(/duplicate key/.test(m))return '資料重複（貨號或同色同尺碼已存在）';if(/row-level security|permission denied/.test(m))return '沒有權限';return m}
+// 新增色號／尺碼到既有商品
+function skuOpen(code){if(!canEdit())return alertBox('你的角色不能修改商品，請找系統管理員或倉管');const p=P.find(x=>x.code===code);PM.code=code;
+ pmShell(`＋ 新增色號／尺碼　${esc(code)}`,`<div class="muted" style="font-size:13px;margin-top:6px">現有顏色：${p.colors.map(c=>esc(c[0]+' '+c[1])).join('、')}；尺碼：${esc(p.sizes.join('-'))}<br>已經有的「同色同尺碼」會略過</div>
+  <div style="display:grid;grid-template-columns:2fr 1fr;gap:4px 14px;margin-top:6px"><div><label>顏色（一行一個：色號 空白 顏色名；舊顏色加新尺碼也寫在這）</label><textarea id="pmColors" style="width:100%;height:60px;border:1px solid var(--line);border-radius:7px;padding:8px;font-family:monospace" placeholder="C129 ICEGRAY"></textarea></div>
+  <div><label>尺碼</label><input id="pmSizes" value="${esc(p.sizes.join('-'))}"></div></div><div style="margin-top:8px"><button class="btn sm" onclick="pmGrid()">產生條碼表 ↓</button></div><div id="pmGridBox"></div>`,
+  `<button class="btn" onclick="pmClose()">取消</button><button class="btn pri" id="pmOk" onclick="skuSave()">新增</button>`)}
+async function skuSave(){pmErr.textContent='';const ok=document.getElementById('pmOk');try{if(!PM.cols)throw new Error('先按「產生條碼表」');const p=P.find(x=>x.code===PM.code);
+ const have=new Set();p.colors.forEach((c,ci)=>p.sizes.forEach((s,si)=>{if(p.b[ci][si])have.add(c[0]+'|'+s)}));
+ document.querySelectorAll('.pmBc').forEach(x=>{const c=PM.cols[+x.dataset.c],s=PM.sizes[+x.dataset.s];if(have.has(c[0]+'|'+s)){x.value='（已有）';x.disabled=true}});
+ ok.disabled=true;ok.textContent='新增中…';
+ const L=(await collectSkus(PM.code,PM.cols,PM.sizes)).filter(k=>!have.has(k.color_code+'|'+k.size));
+ const old=p.sizes;L.forEach(k=>{const i=old.indexOf(k.size);k.size_code=String((i>=0?i:old.length+PM.sizes.indexOf(k.size))+3).padStart(2,'0')});
+ if(!L.length)throw new Error('沒有要新增的條碼');const {error}=await sb.from('skus').insert(L);if(error)throw error;
+ await reloadProduct(PM.code);pmClose();toast(`已新增 ${L.length} 個條碼`);openP(PM.code)}
+ catch(e){pmErr.textContent='新增失敗：'+dbMsg(e);ok.disabled=false;ok.textContent='新增'}}
+function toast(t){let d=document.getElementById('erpToast');if(!d){d=document.createElement('div');d.id='erpToast';d.style.cssText='position:fixed;bottom:22px;left:50%;transform:translateX(-50%);background:#1c2333;color:#fff;padding:10px 18px;border-radius:8px;z-index:99;font-size:14px';document.body.appendChild(d)}d.textContent=t;d.style.display='block';clearTimeout(d._t);d._t=setTimeout(()=>d.style.display='none',3000)}
+function alertBox(t){toast(t)}
+
 async function fetchAll(t,cols,order){let out=[],from=0;for(;;){const {data,error}=await sb.from(t).select(cols).order(order).range(from,from+999);if(error)throw error;out=out.concat(data);if(data.length<1000)break;from+=1000}return out}
 async function sbLogin(){lgErr.textContent='';lgBtn.disabled=true;lgBtn.textContent='登入中…';
  const {error}=await sb.auth.signInWithPassword({email:lgEmail.value.trim(),password:lgPw.value});
@@ -1678,13 +1762,9 @@ async function boot(){
   skus.forEach(k=>(by[k.code]=by[k.code]||[]).push(k));
   const HEX=[['LEOPARD','#7b5b3a'],['TREE','#4a4a3a'],['DENIM','#3b5778'],['BLACK','#222'],['CHAR','#3c3f44'],['NAVY','#26304a'],['NVY','#26304a'],['SAGE','#7d8b6e'],['OLIVE','#55603a'],['OLV','#55603a'],['KHAKI','#a8956b'],['CHOCO','#4e3426'],['BROWN','#6b4a2e'],['MOCHA','#8a6a52'],['COYOTE','#9a7a55'],['CAMEL','#b08850'],['BEIGE','#d8c8a8'],['BGE','#d8c8a8'],['CREAM','#efe6d0'],['OFF','#f1efe8'],['WHITE','#f4f4f2'],['SNOW','#eef0f2'],['ICE','#c9d0d6'],['GRAY','#9aa0a6'],['ORANGE','#d9772b'],['RED','#c0392b'],['PINK','#e8a0b0'],['LEMON','#ecd85a'],['VIOLET','#6b4c9a'],['COBALT','#2f4fa8'],['BLUE','#3b6aa8'],['GREEN','#4f7a4f'],['GRN','#4f7a4f'],['AMBER','#b8762e'],['GOLD','#b8963e'],['GLD','#b8963e'],['BK','#222']];
   const hex=n=>{n=(n||'').toUpperCase();const f=HEX.find(([k])=>n.includes(k));return f?f[1]:'#8a8f99'};
-  const sk=z=>{const n=+z;return isNaN(n)?1e9:n};
+  HEXT=HEX;
   const FIRST=['TAION-R106MBMT','TAION-001ZML-1','TAION-W104','TAION-131RS','TAION-R201VMT'];
-  window.__P=prods.map(p=>{const L=by[p.code]||[];const sizes=[...new Map(L.slice().sort((a,b)=>sk(a.size_code)-sk(b.size_code)).map(k=>[k.size,1])).keys()];
-   const cols=[...new Map(L.slice().sort((a,b)=>a.color_code.localeCompare(b.color_code)).map(k=>[k.color_code,k.color_name])).entries()];
-   const b=cols.map(([c])=>sizes.map(z=>(L.find(k=>k.color_code===c&&k.size===z)||{}).barcode||null));
-   return {code:p.code,name:p.name,en:p.name_en||'',brand:p.brand,cat:p.cat,cat2:p.cat2,g:p.gender,ys:p.year_season,series:p.series,price:p.price,cost:cm[p.code]||0,
-    st:!p.price&&p.code!=='TAION-ECOBAG'?'noprice':(p.has_photo||p.code==='TAION-ECOBAG'?'ok':'nophoto'),img:p.has_photo?'y':'',note:p.note||'',colors:cols.map(([c,n])=>[c,n,hex(n)]),sizes,b}})
+  window.__P=prods.map(p=>mapP(p,by[p.code]||[],cm[p.code]||0))
    .sort((x,y)=>(FIRST.includes(x.code)?FIRST.indexOf(x.code):99)-(FIRST.includes(y.code)?FIRST.indexOf(y.code):99)||(x.ys==='2026 秋冬'?0:1)-(y.ys==='2026 秋冬'?0:1)||x.code.localeCompare(y.code));
   document.querySelectorAll('script.appjs').forEach(s=>{const n=document.createElement('script');n.textContent=s.textContent;document.body.appendChild(n)});
   meName.textContent=me.name;meRole.textContent=me.role;
