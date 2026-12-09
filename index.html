@@ -1975,19 +1975,26 @@ function invDir(d){if(d.type==='調撥'&&['atOut','atIn'].includes(invMode))retu
 // 調入頁：不能從這裡開新單、批次匯入（調撥單由調出方建立）
 function invDirUI(){document.querySelectorAll('button').forEach(b=>{if(b.id==='newDocBtn'||/^\S*\s*批次匯入（多張）/.test(b.textContent.trim()))b.style.display=['atIn','rpAlloc'].includes(invMode)?'none':''})}
 function invPOwait(){return DOCS.filter(x=>x.type==='採購'&&x.db&&(x.st===1||x.st===2)&&!DOCS.some(y=>y.type==='收貨'&&y.st===0&&y.po===x.no))}
-// 選單樹狀收合（Henry 12/9，像舊系統的 ⊞／⊟）：調撥→調出／調入、補貨→申請／配貨；收起時父項顯示子項數字合計
-const NAVT={inv:['atOut','atIn'],repl:['rpApply','rpAlloc']};
-function navOpen(p){return localStorage.getItem('navOpen_'+p)==='1'}
-function navSet(p,on){localStorage.setItem('navOpen_'+p,on?'1':'0');navTree();invBadges()}
+// 選單子項改成「滑過彈出」（Henry 12/9 選的樣式）：調撥→調出／調入、補貨→申請／配貨；父項顯示子項數字合計
+const NAVT={inv:['atOut','atIn'],repl:['rpApply','rpAlloc']};let NAVC={},navFlyT=null;
+function navPg(){try{return curPg}catch(e){return 'inv'}}
+function navFlyHide(){clearTimeout(navFlyT);navFlyT=setTimeout(()=>{const f=document.getElementById('navFly');if(f)f.style.display='none'},180)}
+function navFlyShow(p,a){clearTimeout(navFlyT);let f=document.getElementById('navFly');
+ if(!f){f=document.createElement('div');f.id='navFly';f.style.cssText='position:fixed;z-index:200;min-width:170px;background:#22304d;border:1px solid rgba(255,255,255,.12);border-radius:10px;box-shadow:0 10px 30px rgba(0,0,0,.35);padding:6px;display:none';
+  f.onmouseenter=()=>clearTimeout(navFlyT);f.onmouseleave=navFlyHide;document.body.appendChild(f)}
+ const r=a.getBoundingClientRect();f.style.left=(r.right+6)+'px';f.style.top=r.top+'px';
+ f.innerHTML=NAVT[p].map(k=>{const c=document.querySelector(`#nav a[data-p="${k}"]`),lab=c?c.childNodes[0].textContent.replace('↳','').trim():k,n=NAVC[k]||0,on=invMode===k&&navPg()==='inv';
+  return `<a data-k="${k}" style="display:flex;align-items:center;gap:8px;padding:8px 12px;border-radius:7px;color:#fff;cursor:pointer;font-size:14px;${on?'background:rgba(255,255,255,.14);font-weight:700':''}" onmouseover="this.style.background='rgba(255,255,255,.1)'" onmouseout="this.style.background='${on?'rgba(255,255,255,.14)':''}'">${lab}<span style="flex:1"></span>${n?`<span style="background:#e5484d;color:#fff;font-weight:700;font-size:12px;line-height:18px;padding:0 6px;border-radius:9px">(${n})</span>`:''}</a>`}).join('');
+ f.querySelectorAll('a[data-k]').forEach(x=>x.onclick=()=>{f.style.display='none';openInv(x.dataset.k)});f.style.display='block'}
 function navTree(){for(const p in NAVT){const a=document.querySelector(`#nav a[data-p="${p}"]`);if(!a)continue;
-  if(NAVT[p].includes(invMode)&&!navOpen(p))localStorage.setItem('navOpen_'+p,'1');const on=navOpen(p);
-  let tg=a.querySelector('.navTg');if(!tg){tg=document.createElement('span');tg.className='navTg';tg.title='展開／收起';tg.style.cssText='display:inline-block;width:14px;height:14px;line-height:12px;text-align:center;border:1px solid rgba(255,255,255,.5);border-radius:3px;font-size:12px;margin-right:6px;cursor:pointer;vertical-align:1px';
-   tg.onclick=e=>{e.stopPropagation();e.preventDefault();navSet(p,!navOpen(p))};a.insertBefore(tg,a.firstChild)}
-  tg.textContent=on?'−':'+';NAVT[p].forEach(k=>{const c=document.querySelector(`#nav a[data-p="${k}"]`);if(c)c.style.display=on?'':'none'})}}
-function invBadges(){if(typeof DOCS==='undefined')return;const c={buy:DOCS.filter(x=>x.type==='採購'&&x.st===0).length,recv:DOCS.filter(x=>x.type==='收貨'&&x.st===0).length+invPOwait().length,atOut:DOCS.filter(x=>x.type==='調撥'&&x.st===0&&invMine(x.from)).length,atIn:DOCS.filter(x=>x.type==='調撥'&&x.st===1&&invMine(x.to)).length,rpApply:DOCS.filter(x=>x.type==='補貨'&&x.st===0&&invMine(x.to)).length,rpAlloc:DOCS.filter(x=>x.type==='補貨'&&x.st===1&&invMine(x.from)).length};
- for(const p in NAVT)c[p]=navOpen(p)?0:NAVT[p].reduce((s,k)=>s+c[k],0);
+  NAVT[p].forEach(k=>{const c=document.querySelector(`#nav a[data-p="${k}"]`);if(c)c.style.display='none'});
+  if(NAVT[p].includes(invMode)&&navPg()==='inv')a.classList.add('on');
+  if(!a.dataset.fly){a.dataset.fly=1;const ar=document.createElement('span');ar.className='navArr';ar.textContent='›';a.style.position='relative';ar.style.cssText='position:absolute;right:16px;top:50%;transform:translateY(-50%);opacity:.6;font-size:18px;line-height:1;padding:4px';a.appendChild(ar);
+   a.addEventListener('mouseenter',()=>navFlyShow(p,a));a.addEventListener('mouseleave',navFlyHide);
+   ar.addEventListener('click',e=>{e.stopPropagation();e.preventDefault();const f=document.getElementById('navFly');if(f&&f.style.display==='block')f.style.display='none';else navFlyShow(p,a)})}}}function invBadges(){if(typeof DOCS==='undefined')return;const c={buy:DOCS.filter(x=>x.type==='採購'&&x.st===0).length,recv:DOCS.filter(x=>x.type==='收貨'&&x.st===0).length+invPOwait().length,atOut:DOCS.filter(x=>x.type==='調撥'&&x.st===0&&invMine(x.from)).length,atIn:DOCS.filter(x=>x.type==='調撥'&&x.st===1&&invMine(x.to)).length,rpApply:DOCS.filter(x=>x.type==='補貨'&&x.st===0&&invMine(x.to)).length,rpAlloc:DOCS.filter(x=>x.type==='補貨'&&x.st===1&&invMine(x.from)).length};
+ NAVC=c;for(const p in NAVT)c[p]=NAVT[p].reduce((s,k)=>s+c[k],0);
  for(const k in c){const a=document.querySelector(`#nav a[data-p="${k}"]`);if(!a)continue;let b=a.querySelector('.navCnt');if(!b){b=document.createElement('span');b.className='navCnt';b.style.cssText='margin-left:8px;background:#e5484d;color:#fff;font-weight:700;font-size:12px;line-height:18px;min-width:18px;padding:0 6px;border-radius:9px;display:inline-block;text-align:center';a.appendChild(b)}
-  b.textContent=c[k]?`(${c[k]})`:'';b.style.display=c[k]?'inline-block':'none';b.title={buy:'還沒審核的採購單',recv:'還沒審核的收貨單（含已審核、等著收貨的採購單）',atOut:'還沒審核出貨的調撥單（草稿）',atIn:'已出貨、等著點收的調撥單（在途）',rpApply:'還沒送出的補貨申請（草稿）',rpAlloc:'門市已送出、等著配貨的補貨單',inv:'調出草稿＋調入在途合計（展開看明細）',repl:'申請草稿＋待配貨合計（展開看明細）'}[k]}}
+  b.textContent=c[k]?`(${c[k]})`:'';b.style.display=c[k]?'inline-block':'none';b.title={buy:'還沒審核的採購單',recv:'還沒審核的收貨單（含已審核、等著收貨的採購單）',atOut:'還沒審核出貨的調撥單（草稿）',atIn:'已出貨、等著點收的調撥單（在途）',rpApply:'還沒送出的補貨申請（草稿）',rpAlloc:'門市已送出、等著配貨的補貨單',inv:'調出草稿＋調入在途合計（滑過看明細）',repl:'申請草稿＋待配貨合計（滑過看明細）'}[k]}}
 // 打開「收貨」頁時：已審核、還在等到貨、又還沒有收貨單草稿的採購單，自動各建一張草稿
 let invAutoBusy=false;
 async function invAutoAll(){if(invAutoBusy||!(canCost()||['倉管／採購','主管／督導'].includes(ME.role)))return;const L=invPOwait();if(!L.length)return;invAutoBusy=true;const made=[];
