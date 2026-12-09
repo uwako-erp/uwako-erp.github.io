@@ -2274,7 +2274,7 @@ function applyPosOverrides(){
   const {error}=await sb.rpc('shop_apply',{p:{order:{no,st:full?'已退貨':'部分退貨'},act:'ret',ded:R,to}});if(error)return alert('退貨失敗：'+dbMsg(error));
   closeM('shM');await shDb();try{await refreshStock()}catch(e){}drawShop()};
  const _ds=drawShop;drawShop=function(){if(!SHL){SHL=1;shDb().then(()=>drawShop()).catch(e=>{SHL=0;toast('讀取 Shopify 訂單失敗：'+dbMsg(e))})}
-  _ds();const n=shopBody.querySelector('.note');if(n)n.innerHTML='流程：Shopify 後台「訂單 › 匯出」orders_export.csv → 這裡匯入 → 系統用 SKU（貨號-色號-尺碼）對條碼 → <b>已出貨</b>的品項自動「全虹倉 → Shopify倉」調撥，再開電商銷售單扣 Shopify倉；同一張單重匯只處理新出貨的品項，不會重複扣。<br>12/4 以前的訂單（#1049 以前）在日曜已經入帳，匯入時自動略過；這些日曜匯入的官網銷售請到左側「🧾 銷售單」查（店倉選 Shopify倉）。取消／退貨會沖回全虹倉（或瑕疵倉）。';
+  _ds();const n=shopBody.querySelector('.note');if(n)n.innerHTML='流程：Shopify 後台「訂單 › 匯出」orders_export.csv → 這裡匯入 → 系統用 SKU（貨號-色號-尺碼）對條碼 → <b>已出貨</b>的品項自動「全虹倉 → Shopify倉」調撥，再開電商銷售單扣 Shopify倉；同一張單重匯只處理新出貨的品項，不會重複扣。<br>12/4 以前的訂單（#1049 以前）在日曜已經入帳，匯入時自動略過；這些日曜匯入的官網銷售請到左側「🧾 電商銷售單」查。取消／退貨會沖回全虹倉（或瑕疵倉）。';
   shopBody.querySelectorAll('a.rg').forEach(a=>{if(/shSampleCsv/.test(a.getAttribute('onclick')||''))a.remove()})};
 }
 function shRow(o,st){const c=String(o.date||'').match(/^(\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2})(:\d{2})?\s*([+-]\d{2})?:?(\d{2})?/);
@@ -2302,12 +2302,14 @@ function posPrintRc(re){const s=window.__RC;if(!s)return;const w=window.open('',
  w.document.write(`<ht${''}ml><he${''}ad><title>${s.no}</title><style>body{font-family:'Noto Sans TC',sans-serif;font-size:12px;width:280px;margin:8px}.pz-rc{line-height:1.6}</style></head><body>${rcHtml(re?{...s,reprint:1}:s)}<script>window.onload=()=>{window.print()}<\/script></bo${''}dy></ht${''}ml>`);w.document.close()}
 
 // ===== 銷售單（12/9）：日曜匯入、POS、電商的銷售全部在這裡查 =====
-let SAL=null,SALCUR=null,SALL={};
+let SAL=null,SALCUR=null,SALL={},SALCH='門市';
 function applySalesOverrides(){
  if(document.getElementById('p-sales'))return;
  const shopA=document.querySelector('#nav a[data-p="shop"]');
- const a=document.createElement('a');a.dataset.p='sales';a.textContent='🧾 銷售單';a.onclick=()=>go('sales');
- if(shopA)shopA.parentNode.insertBefore(a,shopA);
+ // 門市、電商分兩頁：門市銷售單在 Shopify 訂單之前，電商銷售單在 Shopify 訂單之後
+ const a=document.createElement('a');a.dataset.p='sales';a.textContent='🧾 門市銷售單';a.onclick=()=>go('sales');
+ const a2=document.createElement('a');a2.dataset.p='salesEC';a2.textContent='🧾 電商銷售單';a2.onclick=()=>go('salesEC');
+ if(shopA){shopA.parentNode.insertBefore(a,shopA);shopA.after(a2)}
  const sec=document.createElement('section');sec.className='page';sec.id='p-sales';
  const ip='border:1px solid var(--line);border-radius:6px;padding:5px 6px;font-family:inherit;font-size:13px';
  sec.innerHTML=`<div style="display:flex;align-items:center;gap:8px;margin-bottom:12px;flex-wrap:wrap">
@@ -2323,7 +2325,7 @@ function applySalesOverrides(){
  <div class="card" style="padding:0;overflow:auto;max-height:46vh"><table><thead><tr><th>單號</th><th>銷售日期</th><th>時間</th><th>店倉</th><th>通路</th><th>類型</th><th>來源</th><th style="text-align:right">件數</th><th style="text-align:right">金額</th><th>狀態</th><th>備註</th></tr></thead><tbody id="salList"></tbody></table></div>
  <div id="salDet" style="margin-top:14px"></div>`;
  const ref=document.getElementById('p-shop');ref.parentNode.insertBefore(sec,ref);
- const _g=go;go=function(p){_g(p);if(p==='shop')ttl.textContent='Shopify 訂單';if(p==='sales'){document.querySelectorAll('#nav a[data-p]').forEach(x=>x.classList.toggle('on',x.dataset.p==='sales'));ttl.textContent='銷售單';drawSales()}};
+ const _g=go;go=function(p){const ec=p==='salesEC';_g(ec?'sales':p);if(p==='shop')ttl.textContent='Shopify 訂單';if(p==='sales'||ec){const ch=ec?'電商':'門市';if(SALCH!==ch){SALCH=ch;SALCUR=null;salSt.innerHTML='<option value="">全部店倉</option>';salDet.innerHTML=''}document.querySelectorAll('#nav a[data-p]').forEach(x=>x.classList.toggle('on',x.dataset.p===p));ttl.textContent=ch+'銷售單';drawSales()}};
  // Shopify 訂單頁下方：列出日曜已入帳的官網銷售（每天一張）
  if(typeof drawShop==='function'){const _ds=drawShop;drawShop=function(){_ds();salShopCard()}}
 }
@@ -2338,7 +2340,7 @@ async function salShopCard(){
  ${L.map(s=>`<tr class="click" onclick="salGoto('${s.no}')"><td class="mono">${salE(s.no)}</td><td>${s.date}</td><td style="text-align:right">${s.qty}</td><td style="text-align:right">$${(+s.amount||0).toLocaleString()}</td><td class="muted" style="font-size:12px">${salE(s.memo||'')}</td></tr>`).join('')}
  </tbody></table></div>`;
  shopBody.appendChild(d)}
-async function salGoto(no){go('sales');await drawSales();salSt.value='E01';drawSales();salShow(no)}
+async function salGoto(no){go('salesEC');await drawSales();salShow(no)}
 const salSN=c=>((window.__STORES||[]).find(s=>s.code===c)||{}).n||c;
 const salSrc=s=>s.src==='日曜'?'日曜匯入':s.src==='POS'?'POS':s.shop_order?'Shopify 匯入':(s.src||'');
 const salE=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -2346,9 +2348,10 @@ async function salReload(){SAL=null;SALL={};SALCUR=null;drawSales()}
 async function drawSales(){
  if(!SAL){salList.innerHTML='<tr><td colspan="11" class="muted">讀取中…</td></tr>';
   try{SAL=(await fetchAll('sales','*','no')).sort((a,b)=>String(b.date).localeCompare(String(a.date))||b.no.localeCompare(a.no))}catch(e){salList.innerHTML=`<tr><td colspan="11" style="color:var(--bad)">讀取失敗：${salE(e.message||e)}</td></tr>`;return}}
- if(salSt.options.length<=1){const cs=[...new Set(SAL.map(s=>s.store))];salSt.innerHTML='<option value="">全部店倉</option>'+cs.map(c=>`<option value="${c}">${salE(salSN(c))}</option>`).join('')}
+ const inCh=s=>SALCH==='電商'?s.channel==='電商':s.channel!=='電商';
+ if(salSt.options.length<=1){const cs=[...new Set(SAL.filter(inCh).map(s=>s.store))];salSt.innerHTML='<option value="">全部店倉</option>'+cs.map(c=>`<option value="${c}">${salE(salSN(c))}</option>`).join('')}
  const st=salSt.value,sr=salSrc.value,f=salF.value,t=salT.value,q=salQ.value.trim().toLowerCase();
- const L=SAL.filter(s=>(!st||s.store===st)&&(!sr||(sr==='EC'?!!s.shop_order:s.src===sr))&&(!f||s.date>=f)&&(!t||s.date<=t)&&(!q||(s.no+' '+(s.memo||'')+' '+(s.shop_order||'')).toLowerCase().includes(q)));
+ const L=SAL.filter(s=>inCh(s)&&(!st||s.store===st)&&(!sr||(sr==='EC'?!!s.shop_order:s.src===sr))&&(!f||s.date>=f)&&(!t||s.date<=t)&&(!q||(s.no+' '+(s.memo||'')+' '+(s.shop_order||'')).toLowerCase().includes(q)));
  const ok=L.filter(s=>s.st!=='已作廢');
  salSum.innerHTML=`共 <b>${L.length}</b> 張　件數 <b>${ok.reduce((a,s)=>a+(+s.qty||0),0).toLocaleString()}</b>　金額 <b>$${ok.reduce((a,s)=>a+(+s.amount||0),0).toLocaleString()}</b>`+(L.length>ok.length?'（已作廢不計）':'');
  salList.innerHTML=L.length?L.map(s=>`<tr class="click${SALCUR===s.no?' on':''}" onclick="salShow('${s.no}')" style="${SALCUR===s.no?'background:#eef3ff':''}${s.st==='已作廢'?';opacity:.5;text-decoration:line-through':''}"><td class="mono">${salE(s.no)}</td><td>${s.date}</td><td>${s.ts?new Date(s.ts).toLocaleTimeString('zh-TW',{timeZone:'Asia/Taipei',hour12:false,hour:'2-digit',minute:'2-digit'}):''}</td><td>${salE(salSN(s.store))}</td><td>${salE(s.channel||'')}</td><td>${salE(s.kind||'銷售')}</td><td>${salSrc(s)}</td><td style="text-align:right">${(+s.qty||0).toLocaleString()}</td><td style="text-align:right">$${(+s.amount||0).toLocaleString()}</td><td>${salE(s.st||'')}</td><td class="muted" style="font-size:12px">${salE(s.memo||'')}${s.shop_order?' '+salE(s.shop_order):''}</td></tr>`).join(''):'<tr><td colspan="11" class="muted">沒有符合條件的銷售單</td></tr>';
@@ -2438,7 +2441,7 @@ const LOCK2=()=>`<div class="card" style="text-align:center;padding:40px"><div s
 const rpSel=(id,opts,v,on)=>`<select class="rpi" ${id?`id="${id}"`:''} onchange="${on}">${opts.map(([a,b])=>`<option value="${rpE(a)}" ${a===v?'selected':''}>${rpE(b)}</option>`).join('')}</select>`;
 const rpOS=(k,opts,def)=>rpSel('',opts,RO[k]??def,`RO['${k}']=this.value;drawRpt()`);
 const goSale=no=>`<a class="rg" onclick="salGoto2('${no}')">${rpE(no)}</a>`;
-async function salGoto2(no){go('sales');await drawSales();const s=(SAL||[]).find(x=>x.no===no);if(s){salSt.value=s.store;drawSales()}salShow(no)}
+async function salGoto2(no){if(!SAL)SAL=(await fetchAll('sales','*','no')).sort((a,b)=>String(b.date).localeCompare(String(a.date))||b.no.localeCompare(a.no));const s0=SAL.find(x=>x.no===no);go(s0&&s0.channel==='電商'?'salesEC':'sales');await drawSales();const s=(SAL||[]).find(x=>x.no===no);if(s){salSt.value=s.store;drawSales()}salShow(no)}
 const goDoc=no=>`<a class="rg" onclick="rpOpenDoc('${no}')">${rpE(no)}</a>`;
 
 // ---- 各報表 ----
@@ -2505,7 +2508,7 @@ function RB2(k){const adm=rpCost();const [f,t]=rpRange();
   R.sort((a,b)=>b[2].localeCompare(a[2]));
   return {t:'全部單據總覽',d:'採購、收貨、調撥、補貨、入庫、出庫、盤點、銷售單一起看；點單號打開。',f:rpOS('dt',[['','全部類型'],...['採購','收貨','調撥','補貨','入庫','出庫','盤點','銷售'].map(x=>[x,x])],''),C:['類型','單號','日期','倉／調出','調入','件數','狀態','備註'],R}}
  case 'sales':{const R=RD.S.filter(s=>rpInRange(String(s.date))&&(!RF.st||s.store===RF.st)).sort((a,b)=>String(b.date).localeCompare(String(a.date))).map(s=>[H(goSale(s.no),s.no),String(s.date),SN(s.store),s.channel||'',s.kind||'銷售',s.src==='日曜'?'日曜匯入':s.src||'',s.qty||0,+s.amount||0,s.st||'']);
-  return {t:'銷售單查詢',d:'點單號到「銷售單」頁看明細。金額含電商運費。',C:['單號','日期','店倉','通路','類型','來源','件數','金額','狀態'],R,foot:['合計','','','','','',R.reduce((x,r)=>x+r[6],0),R.reduce((x,r)=>x+r[7],0),'']}}
+  return {t:'銷售單查詢',d:'點單號到「門市／電商銷售單」頁看明細。金額含電商運費。',C:['單號','日期','店倉','通路','類型','來源','件數','金額','狀態'],R,foot:['合計','','','','','',R.reduce((x,r)=>x+r[6],0),R.reduce((x,r)=>x+r[7],0),'']}}
  case 'psi':{const lv=RO.lv||'c',own=m=>RF.st?m.st===RF.st:rpOwn(m.st),kf=m=>lv==='c'?m.code:lv==='cc'?m.code+'|'+m.color:m.code+'|'+m.color+'|'+m.size,o={};
   const cat=m=>/^收貨|^入庫/.test(m.t)?'in':m.t==='調撥點收'?'ti':m.t==='調撥出貨'?'to':m.t==='銷售'?'s':m.t==='出庫'?'out':'o';
   RD.M.forEach(m=>{if(!m.code||!own(m))return;const p=RD.PB[m.code]||{};if(RF.br&&p.brand!==RF.br)return;if(RF.t&&m.date>RF.t)return;
