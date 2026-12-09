@@ -1961,7 +1961,7 @@ async function invReload(d){const {data:h}=await sb.from('inv_docs').select('st,
 let _invFeeT=null;
 function invFeeAuto(){const d=DOC();if(!d||d.type!=='收貨'||!d.db||!canCost())return;clearTimeout(_invFeeT);
  _invFeeT=setTimeout(async()=>{try{await invSave(d);if(d.st>=1){const {error}=await sb.rpc('inv_recost',{p_no:d.no});if(error)throw error;d.lines.forEach(x=>x.pc=x.cost??0);logChange(d.no,'收貨單補登費用','成本已依移動平均重算')}toast('✔ 費用已儲存，成本已重算')}catch(e){toast('費用儲存失敗：'+dbMsg(e))}},700)}
-function invMsg(t,ok){invListN.innerHTML=`<span style="color:var(--${ok?'ok':'bad'})">${ok?'✔':'⚠'} ${t}</span>`}
+function invMsg(t,ok){invListN.innerHTML=`<span style="color:var(--${ok?'ok':'bad'})">${ok?'✔':'⚠'} ${t}</span>`;if(winOpen){if(ok)toast('✔ '+t);else{if(typeof alert0==='function')alert0(t);alert('⚠ '+t)}}}
 async function replSubmit(){const d=DOC();if(!d.lines.some(x=>x.q>0)){alert0('還沒有要補的商品');return}
  try{await invSave(d,1);d.st=1;logChange(d.no,'送出補貨申請',`${d.lines.reduce((a,x)=>a+x.q,0)} 件`);drawInv();toast('✔ '+d.no+' 已送出申請')}catch(e){toast('送出失敗：'+dbMsg(e))}}
 async function replBack(){const d=DOC();
