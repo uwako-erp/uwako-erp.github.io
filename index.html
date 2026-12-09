@@ -192,12 +192,12 @@ h3{margin:0 0 12px;font-size:15px}
       <a data-p="stores">🏬 倉庫／櫃點</a>
       <div class="grp">工具</div>
       <a data-p="mobile">📱 手機掃碼查詢</a>
-      <div class="grp">之後階段（可先看草稿）</div>
+      <div class="grp">日常作業</div>
       <a data-p="reports">📊 報表中心<span class="tag-later">草稿</span></a>
       <a data-p="acct">📒 會計</a>
-      <a data-p="buy">🚚 採購／收貨<span class="tag-later">草稿</span></a>
-      <a data-p="inv">📦 調撥／補貨<span class="tag-later">草稿</span></a>
-      <a data-p="io">📥 出入庫<span class="tag-later">草稿</span></a>
+      <a data-p="buy">🚚 採購／收貨</a>
+      <a data-p="inv">📦 調撥／補貨</a>
+      <a data-p="io">📥 出入庫</a>
       <a data-p="count">📋 盤點<span class="tag-later">草稿</span></a>
       <a onclick="openPOS()">🧾 POS 收銀<span class="tag-later">第 3 段草稿</span></a>
       <a data-p="shop">🛒 Shopify 訂單<span class="tag-later">第 3 段草稿</span></a>
@@ -807,23 +807,16 @@ const ITYPES={'採購':{pre:'PR',st:['草稿','已審核（待到貨）','部分
 const SKUS=[];P.forEach(p=>p.colors.forEach((c,ci)=>p.sizes.forEach((z,si)=>bc(p,ci,si)&&SKUS.push({bc:bc(p,ci,si),code:p.code,name:p.name,color:c[0]+' '+c[1],size:z,price:p.price||0}))));
 const L=(i,q)=>({...SKUS[i],q,r:null});
 const DOCS=[
- {no:'AT2612000061',type:'調撥',date:'2026-12-06',from:'W02',to:'K01',reason:'補貨',st:0,ship:'自送',tn:'',eta:'2026-12-07',memo:'',lines:[L(2,1),L(3,2)]},
- {no:'AT2612000060',type:'調撥',date:'2026-12-05',from:'W01',to:'K01',reason:'補貨',st:1,ship:'全虹物流',tn:'U2026120501',eta:'2026-12-06',memo:'',lines:[L(0,2),L(1,3),L(8,1)]},
- {no:'AT2612000058',type:'調撥',date:'2026-12-03',from:'W01',to:'D01',reason:'經銷出貨',st:3,ship:'全虹物流',tn:'U2026120301',eta:'2026-12-04',memo:'經銷出貨（聯合艾諾 GLR）',lines:[L(5,2),L(6,2)].map(x=>({...x,r:x.q}))},
- {no:'AT2611000041',type:'調撥',date:'2026-11-20',from:'K01',to:'W01',reason:'集中轉調',st:3,ship:'黑貓',tn:'9011-2200-31',eta:'2026-11-21',memo:'',lines:[L(9,2)].map(x=>({...x,r:x.q}))},
+ ...(window.__INV||[]),
  ...(window.__PO||[]),
- {no:'IN2612000002',type:'入庫',date:'2026-12-05',wh:'K01',reason:'客退回倉',st:0,memo:'',lines:[L(4,1)]},
- {no:'OT2612000002',type:'出庫',date:'2026-12-05',wh:'W03',reason:'報廢',st:0,memo:'羽絨外洩',lines:[L(7,1)]},
- {no:'PA2612000005',type:'補貨',date:'2026-12-06',from:'W01',to:'K01',reason:'缺碼補貨',st:0,memo:'週末檔期前補碼',lines:[0,1,2,3].map(i=>({...SKUS[i],q:[2,1,0,2][i],av:[0,1,0,1][i],sold:[3,2,1,4][i],stock:[5,0,4,8][i],a:null,r:null}))},
- {no:'PA2612000004',type:'補貨',date:'2026-12-04',from:'W01',to:'K01',reason:'新品鋪貨',st:2,at:'AT2612000059',memo:'',lines:[8,9].map(i=>({...SKUS[i],q:2,av:0,sold:0,stock:6,a:2,r:null}))},
  {no:'CT2611000002',type:'盤點',date:'2026-11-30',wh:'K01',mode:'抽盤',scope:'TAION 001ZML-1',snap:'2026-11-30 21:30',boxes:['1'],box:'1',st:2,memo:'月底抽盤',lines:[8,9,10,11,12].map((i,j)=>({...SKUS[i],book:[3,1,2,0,1][j],q:[3,0,2,1,1][j],bx:[['1'],[],['1'],['1'],['1']][j]}))},
  {no:'CT2612000003',type:'盤點',date:'2026-12-06',wh:'W02',mode:'全盤',scope:'',snap:'2026-12-06 09:30',boxes:['1','2'],box:'1',st:0,memo:'月底全盤',lines:[0,1,2,3,4,5,6,7].map(i=>({...SKUS[i],book:[2,1,3,0,2,1,1,2][i],q:[2,1,2,0,2,0,1,0][i],bx:[['1'],['1'],['1','2'],[],['2'],[],['2'],[]][i]}))},
 ];
-const INVM={buy:{k:['採購','收貨'],t:'採購／收貨（第 2 段草稿）'},inv:{k:['調撥','補貨'],t:'調撥／補貨（第 2 段草稿）'},io:{k:['入庫','出庫'],t:'出入庫（第 2 段草稿）'},count:{k:['盤點'],t:'盤點（第 2 段草稿）'}};
+const INVM={buy:{k:['採購','收貨'],t:'採購／收貨'},inv:{k:['調撥','補貨'],t:'調撥／補貨'},io:{k:['入庫','出庫'],t:'出入庫'},count:{k:['盤點'],t:'盤點（第 2 段草稿）'}};
 let winOpen=false,invMode='inv',invType='調撥',curDoc='AT2612000061',showImp=false;
 const DOC=()=>DOCS.find(d=>d.no===curDoc);
-const isAdmin=()=>invAs.value==='admin';
-const staffScope=()=>eff(USERS.find(u=>u.role==='店員')||{grp:'sales',home:''});
+const isAdmin=()=>!!ME&&['系統管理員','會計'].includes(ME.role);
+const staffScope=()=>{const u=USERS.find(x=>x.uid===ME.id)||{};return eff({...u,grp:ROLEG[ME.role]||'sales',home:u.home||ME.home_store||''})};
 const SN=c=>c?c+' '+stName(c):'—';
 function drawInv(){
  invTypes.innerHTML=INVM[invMode].k.length<2?'':`<span style="display:inline-flex;border:1px solid var(--line);border-radius:7px;overflow:hidden;background:#fff">${INVM[invMode].k.map((k,i)=>{const n=DOCS.filter(d=>d.type===k&&d.st<ITYPES[k].st.length-1).length;return `<a onclick="invType='${k}';const f=DOCS.find(d=>d.type==='${k}');if(f)curDoc=f.no;drawInv()" style="padding:7px 18px;font-size:14px;cursor:pointer;${i?'border-left:1px solid var(--line);':''}${invType===k?'background:var(--pri);color:#fff;font-weight:600':''}">${k}${n?` <span style="font-size:11px;opacity:.8">(${n} 未完成)</span>`:''}</a>`}).join('')}</span>`;
@@ -1130,7 +1123,7 @@ function drawDoc(){const d=DOC();if(!d||d.type!==invType){invDoc.innerHTML='';re
  let btns='',hint='';
  if(d.st===0){btns=`${d.type==='收貨'?'<button class="btn pri sm" onclick="poPick=!poPick;showImp=false;drawInv()">📥 匯入單據</button>':''}<button class="btn sm" onclick="showImp=!showImp;drawInv()">📄 匯入 TXT</button><button class="btn sm" onclick="saveDraft()">💾 儲存草稿</button><button class="btn pri sm" onclick="nextSt()">${tr?'確認出貨 →':'審核 →'}</button>`;hint=tr?'確認出貨後：調出櫃扣庫存、這批貨變成「在途」，明細不能再改':d.type==='採購'?'填好外幣單價、數量後審核；採購單不影響庫存，到貨時開收貨單按「匯入單據」':'審核後庫存立即變動，並自動產生會計傳票（第 4 段）'}
  else if(tr&&d.st===1){btns=`<button class="btn sm" onclick="DOC().lines.forEach(x=>x.r=x.q);drawInv()">全部照發貨數點收</button><button class="btn pri sm" onclick="nextSt()">完成點收 →</button>`;hint=`由調入櫃（${stName(d.to)}）掃碼點收：每掃一次「收貨數」+1；數量對不上的列會標紅`}
- else if(tr&&d.st===2){btns=`<button class="btn pri sm" onclick="DOC().st=3;drawInv()">✔ 店長審核通過，完成</button>`;hint='點收數量跟發貨數不同，需要店長確認差異原因（少寄、多寄、掃錯）後才完成；完成時以「實收數」入庫'}
+ else if(tr&&d.st===2){btns=`<button class="btn pri sm" onclick="nextSt()">✔ 店長審核通過，完成</button>`;hint='點收數量跟發貨數不同，需要店長確認差異原因（少寄、多寄、掃錯）後才完成；完成時以「實收數」入庫'}
  else hint=tr?`已完成：${stName(d.from)} 扣 ${sumQ} 件、${stName(d.to)} 入 ${sumR} 件${(STORES.find(x=>x.code===d.from)||{}).co!==(STORES.find(x=>x.code===d.to)||{}).co?'；跨公司調撥':''}`:d.type==='採購'?(d.st===3?'已全部到貨':d.st===2?'部分到貨：未交的數量等下一張收貨單':'已審核，等待到貨（採購單不影響庫存，收貨單審核後才入庫）'):'已審核，庫存已異動';
  const samples=SKUS.filter((x,i)=>[0,3,8,12].includes(i)).map(x=>`<a onclick="scan('${x.bc}')" style="cursor:pointer;color:var(--pri);margin-right:10px" class="mono">${x.bc}</a>`).join('');
  const canScan=d.st===0||(tr&&d.st===1);
@@ -1190,8 +1183,8 @@ function drawRepl(d){const T=ITYPES[d.type],adm=isAdmin(),lock=d.st>0,sc=staffSc
  const a1=d.st>=1;
  const rows=d.lines.map((x,i)=>{const owe=a1&&x.a!==null?Math.max(0,x.q-x.a):0;return `<tr><td class="muted">${i+1}</td><td class="mono">${x.bc}</td><td class="mono">${x.code}</td><td>${x.name}</td><td>${x.color}</td><td>${x.size}</td><td style="text-align:right">${x.av}</td><td style="text-align:right">${x.sold}</td><td style="text-align:right">${d.st===0?`<input type="number" min="0" value="${x.q}" onchange="DOC().lines[${i}].q=+this.value;drawInv()" style="width:56px;text-align:right;border:1px solid var(--line);border-radius:5px;padding:2px 4px">`:`<b>${x.q}</b>`}</td>${a1?`<td style="text-align:right">${x.stock}</td><td style="text-align:right">${d.st===1?`<input type="number" min="0" value="${x.a??Math.min(x.q,x.stock)}" onchange="DOC().lines[${i}].a=+this.value;drawInv()" style="width:56px;text-align:right;border:1px solid var(--line);border-radius:5px;padding:2px 4px">`:`<b>${x.a}</b>`}</td><td style="text-align:right;color:var(--bad);font-weight:600">${owe||''}</td>`:''}${adm?`<td style="text-align:right;color:#8a6d00">${Math.round(x.price*.48).toLocaleString()}</td>`:''}<td>${d.st===0?`<a style="color:var(--bad);cursor:pointer" onclick="DOC().lines.splice(${i},1);drawInv()">✕</a>`:''}</td></tr>`}).join('')||`<tr><td colspan="14" class="muted" style="text-align:center;padding:20px">還沒有商品：掃條碼加入，或按「⚡ 依銷量建議」</td></tr>`;
  let btns='',hint='';
- if(d.st===0){btns=`<button class="btn sm" onclick="suggest()">⚡ 依銷量建議</button><button class="btn sm" onclick="saveDraft()">💾 儲存草稿</button><button class="btn pri sm" onclick="DOC().st=1;drawInv()">送出申請 →</button>`;hint='門市填要補的數量；旁邊看得到自己櫃的可用庫存、近 14 天賣幾件，幫你判斷要補多少'}
- else if(d.st===1){btns=`<button class="btn sm" onclick="DOC().st=0;drawInv()">↩ 退回門市</button><button class="btn pri sm" onclick="toTransfer()">轉成調撥單 →</button>`;hint=`配貨中心（${stName(d.from)}）審核：「配貨數」預設＝申請數和倉庫存取小的；可以手動改。配不足的自動記成欠貨，之後到貨再補`}
+ if(d.st===0){btns=`<button class="btn sm" onclick="suggest()">⚡ 依銷量建議</button><button class="btn sm" onclick="saveDraft()">💾 儲存草稿</button><button class="btn pri sm" onclick="replSubmit()">送出申請 →</button>`;hint='門市填要補的數量；旁邊看得到自己櫃的可用庫存、近 14 天賣幾件，幫你判斷要補多少'}
+ else if(d.st===1){btns=`<button class="btn sm" onclick="replBack()">↩ 退回門市</button><button class="btn pri sm" onclick="toTransfer()">轉成調撥單 →</button>`;hint=`配貨中心（${stName(d.from)}）審核：「配貨數」預設＝申請數和倉庫存取小的；可以手動改。配不足的自動記成欠貨，之後到貨再補`}
  else hint=`已轉成調撥單 <a style="color:var(--pri);cursor:pointer;font-weight:600" onclick="invType='調撥';curDoc='${d.at}';drawInv()">${d.at} →</a>　接下來在調撥單出貨、門市點收`;
  const samples=SKUS.filter((x,i)=>[4,5,6].includes(i)).map(x=>`<a onclick="scan('${x.bc}')" style="cursor:pointer;color:var(--pri);margin-right:10px" class="mono">${x.bc}</a>`).join('');
  const sq=d.lines.reduce((a,x)=>a+x.q,0),sa=d.lines.reduce((a,x)=>a+(x.a||0),0);
@@ -1912,6 +1905,117 @@ function applyPoOverrides(){
  ['feeSet','paySet','payRow','payAdd','payDel'].forEach(k=>{const o=window[k];window[k]=function(...a){if(k==='feeSet'&&a[0]==='cur'&&isPO(DOC()))DOC().cur=a[1];o(...a);feeAuto()}});
 }
 
+// ===== 庫存單據寫入資料庫：收貨、入庫、出庫、調撥、補貨（審核／反審核由資料庫函式 inv_advance／inv_revert 增減庫存）=====
+const INVT=['收貨','入庫','出庫','調撥','補貨'];
+const isINV=d=>!!d&&INVT.includes(d.type);
+let STOCK={};
+const stk=(s,b)=>(STOCK[s]||{})[b]||0;
+async function refreshStock(){try{const r=await fetchAll('stock','store_code,barcode,qty','barcode');STOCK={};r.forEach(x=>{(STOCK[x.store_code]=STOCK[x.store_code]||{})[x.barcode]=x.qty})}catch(e){console.error(e)}}
+function invMapDoc(o,ls,pb,cm){const ex=o.extra||{};
+ return {no:o.no,type:o.type,date:o.date,wh:o.wh,from:o.from_wh,to:o.to_wh||'',vendor:o.vendor,reason:o.reason,st:o.st,memo:o.memo||'',by:o.by_name,po:o.po,fee:o.fee||null,ship:o.ship||'自送',tn:o.tn||'',eta:o.eta||'',at:ex.at||null,db:true,
+  lines:ls.sort((a,b)=>a.line-b.line).map(l=>{const p=pb[l.code]||{},e=l.extra||{};return {id:l.id,bc:l.barcode||'（未建條碼）',code:l.code,name:p.name||l.code,color:l.color,size:l.size,price:+(p.price||0),q:l.qty,r:l.recv,fp:l.fp==null?undefined:+l.fp,cost:l.cost==null?(cm[l.code]??undefined):Math.round(+l.cost),pc:l.posted_cost==null?null:+l.posted_cost,a:e.a??null}})}}
+// 畫面前整理：補貨單帶入即時庫存；收貨單依費用重算到岸成本
+function invPrep(d){
+ if(d.type==='補貨')d.lines.forEach(x=>{x.av=stk(d.to,x.bc);x.stock=stk(d.from,x.bc);x.sold=x.sold||0;if(x.a===undefined)x.a=null});
+ if(d.type==='收貨'){d.lines.forEach(x=>{if(x.cost==null){const p=P.find(y=>y.code===x.code);if(p&&p.cost)x.cost=p.cost}});
+  if(d.fee){d.fee.fob=(Math.round(d.lines.reduce((a,x)=>a+(x.fp||0)*x.q,0)*100)/100).toFixed(2);const L=poLanded(d);if(L)d.lines.forEach(x=>{if(x.fp)x.cost=Math.round(L(x))})}}}
+const invRow=(d,x,i)=>({doc_no:d.no,line:i+1,barcode:x.bc&&x.bc!=='（未建條碼）'?x.bc:null,code:x.code,color:x.color,size:x.size,qty:x.q||0,recv:x.r??null,fp:x.fp??null,cost:x.cost??null,posted_cost:x.pc??null,extra:d.type==='補貨'?{a:x.a}:null});
+let _invQ=Promise.resolve();
+function invSave(d,st){const p=_invQ.then(()=>invSave0(d,st));_invQ=p.catch(()=>{});return p}
+async function invSave0(d,st){invPrep(d);
+ const head={no:d.no,type:d.type,date:d.date,wh:d.wh||null,from_wh:d.from||null,to_wh:d.to||null,vendor:d.vendor||null,reason:d.reason||null,st:st??d.st,memo:d.memo||null,by_name:d.by||ME.name,po:d.po||null,fee:d.fee||null,ship:d.ship||null,tn:d.tn||null,eta:d.eta||null,extra:d.at?{at:d.at}:null,updated_at:new Date().toISOString()};
+ let r=await sb.from('inv_docs').upsert(head);if(r.error)throw r.error;
+ if(d.st===0){r=await sb.from('inv_lines').delete().eq('doc_no',d.no);if(r.error)throw r.error;
+  if(d.lines.length){r=await sb.from('inv_lines').insert(d.lines.map((x,i)=>invRow(d,x,i))).select('id,line');if(r.error)throw r.error;(r.data||[]).forEach(z=>{const x=d.lines[z.line-1];if(x)x.id=z.id})}}
+ else{const old=d.lines.filter(x=>x.id),nw=d.lines.filter(x=>!x.id);
+  if(old.length){r=await sb.from('inv_lines').upsert(old.map(x=>({id:x.id,...invRow(d,x,d.lines.indexOf(x))})));if(r.error)throw r.error}
+  if(nw.length){r=await sb.from('inv_lines').insert(nw.map(x=>invRow(d,x,d.lines.indexOf(x)))).select('id,line');if(r.error)throw r.error;(r.data||[]).forEach(z=>{const x=d.lines[z.line-1];if(x)x.id=z.id})}}
+ d.db=true}
+// 新單號：前綴＋年月＋4 碼流水；撞號（別人同時開單）自動往下跳
+function invNo(pre){const p=pre+TODAY().slice(0,7).replace('-','');let mx=0;DOCS.forEach(d=>{if(d.no.startsWith(p)){const s=+d.no.slice(p.length);if(s>mx)mx=s}});return [p,mx+1]}
+async function invCreate(d){const pre=ITYPES[d.type].pre;let [p,n]=invNo(pre);
+ for(let k=0;k<20;k++,n++){d.no=p+String(n).padStart(4,'0');
+  const {error}=await sb.from('inv_docs').insert({no:d.no,type:d.type,date:d.date,wh:d.wh||null,from_wh:d.from||null,to_wh:d.to||null,vendor:d.vendor||null,reason:d.reason||null,st:0,memo:d.memo||null,by_name:d.by,ship:d.ship||null,extra:d.at?{at:d.at}:null});
+  if(!error){d.db=true;return d.no}if(!/duplicate key/.test(error.message))throw error}
+ throw new Error('單號一直重複，請重新整理再試')}
+function myHome(){const u=USERS.find(x=>x.uid===ME.id);return (u&&u.home)||ME.home_store||''}
+async function invReloadPO(no){if(!no)return;const po=DOCS.find(x=>x.no===no);if(!po)return;
+ const [{data:h},{data:ls}]=await Promise.all([sb.from('purchase_orders').select('st').eq('no',no).maybeSingle(),sb.from('purchase_lines').select('barcode,line_no,recv').eq('po_no',no)]);
+ if(h)po.st=h.st;(ls||[]).forEach(l=>{const x=po.lines[l.line_no-1];if(x)x.r=l.recv})}
+async function invReload(d){const {data:h}=await sb.from('inv_docs').select('st,memo').eq('no',d.no).maybeSingle();const {data:ls}=await sb.from('inv_lines').select('id,line,recv,posted_cost').eq('doc_no',d.no);
+ if(h){d.st=h.st;d.memo=h.memo||''}(ls||[]).forEach(l=>{const x=d.lines.find(y=>y.id===l.id);if(x){x.r=l.recv;x.pc=l.posted_cost==null?null:+l.posted_cost}})}
+let _invFeeT=null;
+function invFeeAuto(){const d=DOC();if(!d||d.type!=='收貨'||!d.db||!canCost())return;clearTimeout(_invFeeT);
+ _invFeeT=setTimeout(async()=>{try{await invSave(d);if(d.st>=1){const {error}=await sb.rpc('inv_recost',{p_no:d.no});if(error)throw error;d.lines.forEach(x=>x.pc=x.cost??0);logChange(d.no,'收貨單補登費用','成本已依移動平均重算')}toast('✔ 費用已儲存，成本已重算')}catch(e){toast('費用儲存失敗：'+dbMsg(e))}},700)}
+function invMsg(t,ok){invListN.innerHTML=`<span style="color:var(--${ok?'ok':'bad'})">${ok?'✔':'⚠'} ${t}</span>`}
+async function replSubmit(){const d=DOC();if(!d.lines.some(x=>x.q>0)){alert0('還沒有要補的商品');return}
+ try{await invSave(d,1);d.st=1;logChange(d.no,'送出補貨申請',`${d.lines.reduce((a,x)=>a+x.q,0)} 件`);drawInv();toast('✔ '+d.no+' 已送出申請')}catch(e){toast('送出失敗：'+dbMsg(e))}}
+async function replBack(){const d=DOC();
+ try{d.lines.forEach(x=>x.a=null);await invSave(d,0);d.st=0;logChange(d.no,'退回補貨申請','');drawInv();toast('已退回 '+d.no)}catch(e){toast('退回失敗：'+dbMsg(e))}}
+function applyInvOverrides(){
+ ITYPES['入庫'].rs.unshift('期初庫存');
+ const asL=invAs.closest('label');if(asL)asL.style.display='none';invAs.value=canCost()?'admin':'staff';
+ poLeft=function(po){return po.lines.map(x=>({...x,left:Math.max(0,x.q-(x.r||0))}))};
+ const _nd=newDoc;newDoc=async function(){if(!INVT.includes(invType))return _nd();
+  if(invType==='收貨'&&!(canCost()||['倉管／採購','主管／督導'].includes(ME.role))){toast('沒有開收貨單的權限');return}
+  const T=ITYPES[invType],sc=staffScope(),home=myHome();
+  const mine=STORES.filter(x=>x.st!=='停用中'&&(isAdmin()||sc[x.code]?.m)).map(x=>x.code);
+  const def=mine.includes(home)?home:(mine.includes('W01')?'W01':mine[0]||'W01');
+  const d=invType==='補貨'?{type:'補貨',date:TODAY(),from:'W01',to:def,reason:T.rs[0],st:0,memo:'',lines:[]}
+   :invType==='調撥'?{type:'調撥',date:TODAY(),from:def,to:'',reason:'補貨',st:0,ship:'自送',tn:'',eta:'',memo:'',lines:[]}
+   :{type:invType,date:TODAY(),wh:invType==='收貨'?'W01':def,vendor:invType==='收貨'?'株式會社D.O.N':null,reason:T.rs[0],st:0,memo:'',lines:[]};
+  d.by=ME.name;
+  try{await invCreate(d)}catch(e){toast('建立失敗：'+dbMsg(e));return}
+  DOCS.unshift(d);curDoc=d.no;winOpen=true;drawInv();logChange(d.no,'新增'+d.type+'單','草稿');toast('✔ 已建立 '+d.no+'（草稿）')};
+ const _sd=saveDraft;saveDraft=async function(){const d=DOC();if(!isINV(d))return _sd();
+  try{await invSave(d);if(d.type==='收貨'&&d.st>=1)invFeeAuto();toast('✔ 已儲存 '+d.no)}catch(e){toast('儲存失敗：'+dbMsg(e))}};
+ const _ns=nextSt;nextSt=async function(){const d=DOC();if(!isINV(d)||!d.db)return _ns();
+  if(!d.lines.length){alert0('還沒有商品');return}
+  const bad=d.lines.filter(x=>!x.bc||x.bc==='（未建條碼）');if(bad.length){alert0(`有 ${bad.length} 行沒有條碼（${bad.map(x=>x.code+' '+x.color+' '+x.size).join('、')}），要先到商品主檔補建條碼`);return}
+  if(d.st===0&&d.lines.some(x=>!(x.q>0))){alert0('有商品數量是 0，請刪掉或改數量');return}
+  if(d.type==='收貨'&&d.st===0&&d.lines.some(x=>!(x.cost>0))&&!confirm('有商品沒有成本（會用 0 計入平均成本），確定要審核？'))return;
+  if(d.type==='調撥'&&d.st===0&&!d.to){alert0('請先選調入店倉');return}
+  const was=d.st;
+  try{if(d.st<=1)await invSave(d);
+   const {data:ns,error}=await sb.rpc('inv_advance',{p_no:d.no});if(error)throw error;
+   await invReload(d);d.st=ns;await refreshStock();if(d.type==='收貨')await invReloadPO(d.po);
+   const n=d.lines.reduce((a,x)=>a+x.q,0),act=d.type==='調撥'?(was===0?'調撥出貨':was===1?'調撥點收':'調撥差異確認'):'審核'+d.type+'單';
+   logChange(d.no,act,`${d.lines.length} 行、${n} 件`);drawInv();toast('✔ '+d.no+' '+ITYPES[d.type].st[d.st])}
+  catch(e){toast('失敗：'+dbMsg(e));alert0(dbMsg(e))}};
+ const _rv=revDoc;revDoc=async function(no){const d=DOCS.find(x=>x.no===no);if(!isINV(d)||!d.db)return _rv(no);d.revAsk=false;
+  const was=ITYPES[d.type].st[d.st];
+  try{if(d.type==='補貨'){
+    if(d.at){const t=DOCS.find(x=>x.no===d.at);if(t&&t.st>0){drawInv();invMsg(`${d.no} 已轉出的調撥單 ${t.no} 已經出貨，要先反審核那張調撥單，才能反審核補貨單`);return}
+     const {error}=await sb.from('inv_docs').delete().eq('no',d.at);if(error)throw error;if(t)DOCS.splice(DOCS.indexOf(t),1);d.at=null}
+    d.lines.forEach(x=>x.a=null)}
+   else{const {error}=await sb.rpc('inv_revert',{p_no:no});if(error)throw error}
+   d.st=0;d.memo=(d.memo?d.memo+'；':'')+`${TODAY().slice(5).replace('-','/')} ${ME.name} 反審核（原狀態：${was}）`;
+   if(d.type==='調撥')d.lines.forEach(x=>x.r=null);if(d.type==='收貨')d.lines.forEach(x=>x.pc=null);
+   await invSave(d,0);await refreshStock();if(d.type==='收貨')await invReloadPO(d.po);
+   logChange(no,'反審核'+d.type+'單','原狀態：'+was);curDoc=no;drawInv();invMsg(`${no} 已退回草稿，庫存已沖回；現在可以修改或刪除`,true)}
+  catch(e){drawInv();invMsg('反審核失敗：'+dbMsg(e))}};
+ const _dd=delDoc;delDoc=async function(no){const d=DOCS.find(x=>x.no===no);
+  if(isINV(d)&&d.db){if(d.st!==0)return;const {error}=await sb.from('inv_docs').delete().eq('no',no);if(error){toast('刪除失敗：'+dbMsg(error));return}
+   DOCS.filter(x=>x.type==='補貨'&&x.at===no).forEach(x=>{x.at=null;x.st=1;invSave(x,1).catch(()=>{})});logChange(no,'刪除'+d.type+'單','')}
+  _dd(no)};
+ const _cw=closeWin;closeWin=function(){const d=DOC();
+  if(isINV(d)&&d.db&&d.st===0)invSave(d).then(()=>toast('已自動儲存 '+d.no)).catch(e=>toast('自動儲存失敗：'+dbMsg(e)));_cw()};
+ toTransfer=async function(){const d=DOC();d.lines.forEach(x=>{if(x.a===null)x.a=Math.min(x.q,x.stock)});
+  const L=d.lines.filter(x=>x.a>0);if(!L.length){alert0('配貨數都是 0，沒有東西可以出貨');return}
+  const t={type:'調撥',date:TODAY(),from:d.from,to:d.to,reason:'補貨',st:0,ship:'全虹物流',tn:'',eta:'',memo:'由補貨單 '+d.no+' 產生',by:ME.name,
+   lines:L.map(x=>({bc:x.bc,code:x.code,name:x.name,color:x.color,size:x.size,price:x.price,q:x.a,r:null}))};
+  try{await invCreate(t);await invSave(t,0);d.at=t.no;await invSave(d,2);d.st=2;DOCS.unshift(t);
+   logChange(d.no,'補貨單轉調撥',t.no);drawInv();toast('✔ 已產生調撥單 '+t.no)}catch(e){toast('轉調撥失敗：'+dbMsg(e))}};
+ batCreate=async function(){const G=batGroups().filter(g=>!g.err),made=[];
+  for(const g of G){const d={type:'調撥',date:TODAY(),from:g.from,to:g.to,reason:BAT.reason,st:0,ship:BAT.ship,tn:'',eta:BAT.eta||'',memo:[g.memo,'批次匯入'].filter(Boolean).join('　'),by:ME.name,lines:g.lines};
+   try{await invCreate(d);await invSave(d,0);DOCS.unshift(d);made.push(d)}catch(e){toast('建立失敗：'+dbMsg(e));break}}
+  if(made.length)logChange(made.map(d=>d.no).join('、'),'批次匯入調撥單',`${made.length} 張`);
+  BAT.done=made;invType='調撥';invView='list';if(made[0])curDoc=made[0].no;drawInv();drawBat()};
+ const _di=drawInv;drawInv=function(){const d=DOC();if(isINV(d))invPrep(d);_di()};
+ ['feeSet','paySet','payRow','payAdd','payDel'].forEach(k=>{const o=window[k];window[k]=function(...a){o(...a);invFeeAuto()}});
+ const _pi=poImport;poImport=function(no){_pi(no);const d=DOC(),po=DOCS.find(x=>x.no===no);if(d&&po){d.lines.forEach((x,i)=>{const pl=po.lines.find(y=>y.bc===x.bc);if(pl){x.fp=pl.fp;if(pl.cost)x.cost=pl.cost}});if(po.rate&&d.fee&&!d.fee.rate)d.fee.rate=String(po.rate);drawInv();if(d.db)invSave(d).catch(e=>toast('儲存失敗：'+dbMsg(e)))}};
+}
+
 async function fetchAll(t,cols,order){let out=[],from=0;for(;;){const {data,error}=await sb.from(t).select(cols).order(order).range(from,from+999);if(error)throw error;out=out.concat(data);if(data.length<1000)break;from+=1000}return out}
 async function sbLogin(){lgErr.textContent='';lgBtn.disabled=true;lgBtn.textContent='登入中…';
  const {error}=await sb.auth.signInWithPassword({email:lgEmail.value.trim(),password:lgPw.value});
@@ -1928,6 +2032,7 @@ async function boot(){
   const [stores,prods,skus]=await Promise.all([fetchAll('stores','*','code'),fetchAll('products','*','code'),fetchAll('skus','*','barcode')]);
   const {data:profs,error:e2}=await sb.from('profiles').select('*').order('emp_no');if(e2)throw e2;
   window.__USERS=profs.map(mapU);
+  const [invd,invl,stk0]=await Promise.all([fetchAll('inv_docs','*','no'),fetchAll('inv_lines','*','id'),fetchAll('stock','store_code,barcode,qty','barcode')]);
   let costs=[],pos=[],pls=[];if(['系統管理員','會計'].includes(me.role)){[costs,pos,pls]=await Promise.all([fetchAll('product_costs','code,cost','code'),fetchAll('purchase_orders','*','no'),fetchAll('purchase_lines','*','id')])}
   {const pb=Object.fromEntries(prods.map(p=>[p.code,p])),lb={};pls.forEach(l=>(lb[l.po_no]=lb[l.po_no]||[]).push(l));
    window.__PO=pos.sort((a,b)=>b.date.localeCompare(a.date)).map(o=>({no:o.no,type:'採購',date:o.date,eta:o.eta,wh:o.wh,vendor:o.vendor,cur:o.cur,rate:+o.rate,reason:o.reason,st:o.st,by:o.by_name,ref:o.ref,memo:o.memo||'',fee:o.fee||null,db:true,
@@ -1942,10 +2047,13 @@ async function boot(){
   const FIRST=['TAION-R106MBMT','TAION-001ZML-1','TAION-W104','TAION-131RS','TAION-R201VMT'];
   window.__P=prods.map(p=>mapP(p,by[p.code]||[],cm[p.code]||0))
    .sort((x,y)=>(FIRST.includes(x.code)?FIRST.indexOf(x.code):99)-(FIRST.includes(y.code)?FIRST.indexOf(y.code):99)||(x.ys==='2026 秋冬'?0:1)-(y.ys==='2026 秋冬'?0:1)||x.code.localeCompare(y.code));
+  {const pb=Object.fromEntries(prods.map(p=>[p.code,p])),lb={};invl.forEach(l=>(lb[l.doc_no]=lb[l.doc_no]||[]).push(l));
+   window.__INV=invd.sort((a,b)=>b.date.localeCompare(a.date)||b.no.localeCompare(a.no)).map(o=>invMapDoc(o,lb[o.no]||[],pb,cm));
+   STOCK={};stk0.forEach(x=>{(STOCK[x.store_code]=STOCK[x.store_code]||{})[x.barcode]=x.qty})}
   document.querySelectorAll('script.appjs').forEach(s=>{const n=document.createElement('script');n.textContent=s.textContent;document.body.appendChild(n)});
   meName.textContent=me.name;meRole.textContent=me.role;
-  applyUserOverrides();applyHomeOverrides();applyPoOverrides();
-  const REAL=['home','products','detail','stores','store','users','acct'];let curPg='home';const tag=()=>{demoTag.style.display=REAL.includes(curPg)||(curPg==='inv'&&invMode==='buy'&&invType==='採購')?'none':''};
+  applyUserOverrides();applyHomeOverrides();applyPoOverrides();applyInvOverrides();
+  const REAL=['home','products','detail','stores','store','users','acct'];let curPg='home';const tag=()=>{demoTag.style.display=REAL.includes(curPg)||(curPg==='inv'&&invMode!=='count')?'none':''};
   const _go=go;go=function(p){_go(p);curPg=p;tag();if(p==='acct'&&!acctFrame.src)acctFrame.src='acct.html'};const _di=drawInv;drawInv=function(){_di();tag()};
   login.style.display='none';
  }catch(e){console.error(e);login.style.display='flex';lgErr.textContent='讀取資料失敗：'+(e.message||e)}
