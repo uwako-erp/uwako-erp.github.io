@@ -197,7 +197,8 @@ h3{margin:0 0 12px;font-size:15px}
       <a data-p="acct">📒 會計</a>
       <a data-p="buy">🧾 採購</a>
       <a data-p="recv">🚚 收貨</a>
-      <a data-p="inv">📦 調撥／補貨</a>
+      <a data-p="inv">📦 調撥</a>
+      <a data-p="repl">🛒 補貨</a>
       <a data-p="io">📥 出入庫</a>
       <a data-p="count">📋 盤點<span class="tag-later">草稿</span></a>
       <a onclick="openPOS()">🧾 POS 收銀<span class="tag-later">第 3 段草稿</span></a>
@@ -813,7 +814,7 @@ const DOCS=[
  {no:'CT2611000002',type:'盤點',date:'2026-11-30',wh:'K01',mode:'抽盤',scope:'TAION 001ZML-1',snap:'2026-11-30 21:30',boxes:['1'],box:'1',st:2,memo:'月底抽盤',lines:[8,9,10,11,12].map((i,j)=>({...SKUS[i],book:[3,1,2,0,1][j],q:[3,0,2,1,1][j],bx:[['1'],[],['1'],['1'],['1']][j]}))},
  {no:'CT2612000003',type:'盤點',date:'2026-12-06',wh:'W02',mode:'全盤',scope:'',snap:'2026-12-06 09:30',boxes:['1','2'],box:'1',st:0,memo:'月底全盤',lines:[0,1,2,3,4,5,6,7].map(i=>({...SKUS[i],book:[2,1,3,0,2,1,1,2][i],q:[2,1,2,0,2,0,1,0][i],bx:[['1'],['1'],['1','2'],[],['2'],[],['2'],[]][i]}))},
 ];
-const INVM={buy:{k:['採購'],t:'採購'},recv:{k:['收貨'],t:'收貨'},inv:{k:['調撥','補貨'],t:'調撥／補貨'},io:{k:['入庫','出庫'],t:'出入庫'},count:{k:['盤點'],t:'盤點（第 2 段草稿）'}};
+const INVM={buy:{k:['採購'],t:'採購'},recv:{k:['收貨'],t:'收貨'},inv:{k:['調撥'],t:'調撥'},repl:{k:['補貨'],t:'補貨'},io:{k:['入庫','出庫'],t:'出入庫'},count:{k:['盤點'],t:'盤點（第 2 段草稿）'}};
 let winOpen=false,invMode='inv',invType='調撥',curDoc='AT2612000061',showImp=false;
 const DOC=()=>DOCS.find(d=>d.no===curDoc);
 const isAdmin=()=>!!ME&&['系統管理員','會計'].includes(ME.role);
@@ -1959,6 +1960,8 @@ async function replBack(){const d=DOC();
  try{d.lines.forEach(x=>x.a=null);await invSave(d,0);d.st=0;logChange(d.no,'退回補貨申請','');drawInv();toast('已退回 '+d.no)}catch(e){toast('退回失敗：'+dbMsg(e))}}
 // 畫完單據後：①單號列＋表頭兩張卡片固定在視窗上方 ②採購／收貨審核後，付款與到岸費用整區鎖住（反審核回草稿才能改）
 // 誰能反審核：調撥單只有「已出貨、調入櫃還沒收貨」時可以（有調撥權限就行）；其他單據限主管／管理員
+// 選單分頁：單據類型換了（例如補貨轉調撥、批次匯入），自動切到對應的選單頁
+function invSyncMode(){if(typeof INVM==='undefined'||!INVM[invMode]||INVM[invMode].k.includes(invType))return;const m=Object.keys(INVM).find(k=>INVM[k].k.includes(invType));if(!m)return;invMode=m;document.querySelectorAll('#nav a[data-p]').forEach(a=>a.classList.toggle('on',a.dataset.p===m));if(typeof ttl!=='undefined')ttl.textContent=INVM[m].t}
 function canRev(d){return d.type==='調撥'?d.st===1:isAdmin()}
 function revNo(d){return d.type==='調撥'&&d.st>=2?'已收貨，不能退回':'需主管反審核'}
 function invPost(d){if(!d||typeof invDoc==='undefined')return;
@@ -2056,7 +2059,7 @@ function applyInvOverrides(){
    return `<tr><td class="mono"><b>${po.no}</b></td><td>${po.date}</td><td>${po.vendor||''}</td><td>${esc([po.ref,po.memo].filter(Boolean).join('｜'))}</td><td style="text-align:right">${oq}</td><td style="text-align:right">${oq-lq}</td><td style="text-align:right"><b>${lq}</b></td><td style="text-align:right">${la.toLocaleString(undefined,{maximumFractionDigits:2})} ${po.cur||'USD'}</td><td>${stPill(po)}</td><td>${lq?`<button class="btn pri sm" onclick="poImport('${po.no}')">匯入</button>`:'<span class="muted" style="font-size:12px">不用收貨</span>'}</td></tr>`}).join('')}</tbody></table>`
    :`<div class="muted" style="padding:6px 0">${n?'沒有符合條件的採購單':'目前沒有待收貨的採購單（現有採購單都已全部到貨）。新的採購單審核後就會出現在這裡；要看已到貨的可以勾「含已全部到貨」'}</div>`}
   <div class="muted" style="font-size:12px;margin-top:6px">帶入採購單的「未交數量」，可以再改成實際到貨數；採購金額加總會自動填到付款方式的總金額和外幣貨款</div></div>`};
- const _di=drawInv;drawInv=function(){const d=DOC();if(isINV(d))invPrep(d);_di();invPost(d)};
+ const _di=drawInv;drawInv=function(){invSyncMode();const d=DOC();if(isINV(d))invPrep(d);_di();invPost(d)};
  ['feeSet','paySet','payRow','payAdd','payDel'].forEach(k=>{const o=window[k];window[k]=function(...a){o(...a);invFeeAuto()}});
  const _pi=poImport;poImport=function(no){_pi(no);const d=DOC(),po=DOCS.find(x=>x.no===no);if(d&&po){d.lines.forEach((x,i)=>{const pl=po.lines.find(y=>y.bc===x.bc);if(pl){x.fp=pl.fp;if(pl.cost)x.cost=pl.cost}});if(po.rate&&d.fee&&!d.fee.rate)d.fee.rate=String(po.rate);if(po.ship&&!d.ship)d.ship=po.ship;if(po.ref&&!d.ref)d.ref=po.ref;drawInv();const m=document.getElementById('scanMsg');if(m)m.innerHTML=`<span style="color:var(--ok)">✔ 已帶入 ${po.no}：${d.lines.length} 行、${d.lines.reduce((a,x)=>a+x.q,0)} 件。</span> <b>下一步：</b>核對下方明細的數量（沒到的改少或刪掉）→ 上方填實際匯率／費用 → 右上「審核 →」`;if(m)m.scrollIntoView({behavior:'smooth',block:'center'});if(d.db)invSave(d).catch(e=>toast('儲存失敗：'+dbMsg(e)))}};
 }
