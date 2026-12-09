@@ -2699,6 +2699,11 @@ function tfOK(){const {tb,i}=TFP,{key,opt}=tb.__tf,F=TF[key]=TF[key]||{};
  if(!Object.keys(F).length)delete TF[key];tfClose();tblF(tb,key,opt)}
 
 function applyTblFOverrides(){
+ // 左側選單：「主檔」整組（商品主檔、商品匯入、倉庫／櫃點）移到 Shopify 訂單之後、「系統」之前
+ (()=>{const nav=document.getElementById('nav');if(!nav)return;const G=[...nav.querySelectorAll('.grp')];
+  const gm=G.find(g=>g.textContent.trim()==='主檔'),gs=G.find(g=>g.textContent.trim()==='系統');if(!gm)return;
+  const items=[gm];let n=gm.nextElementSibling;while(n&&!n.classList.contains('grp')){items.push(n);n=n.nextElementSibling}
+  items.forEach(x=>gs?nav.insertBefore(x,gs):nav.appendChild(x))})();
  // 單據列表（採購／收貨／調撥／補貨／入庫／出庫／盤點）
  const _di=drawInv;drawInv=function(){_di.apply(this,arguments);const tb=document.getElementById('invList');if(!tb||!tb.tHead)return;
   const key='inv|'+invType;
