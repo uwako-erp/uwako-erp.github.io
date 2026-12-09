@@ -225,22 +225,12 @@ h3{margin:0 0 12px;font-size:15px}
     <div class="card" style="flex:2;min-width:380px">
       <h3>最近異動的商品</h3>
       <table><thead><tr><th>時間</th><th>貨號</th><th>品名</th><th>動作</th><th>人員</th></tr></thead>
-      <tbody>
-        <tr><td class="muted">12/05 10:12</td><td class="mono">TAION-R106MBMT</td><td>山系雙面穿連帽外套</td><td><span class="pill p-ok">新增色號 C524</span></td><td>Henry</td></tr>
-        <tr><td class="muted">12/05 09:40</td><td class="mono">TAION-W104</td><td>基本款 圓領鈕扣式內搭羽絨外套</td><td><span class="pill p-pri">改售價 2,580→2,380</span></td><td>會計</td></tr>
-        <tr><td class="muted">12/04 17:22</td><td class="mono">（批次）</td><td>日曜匯入 236 筆條碼</td><td><span class="pill p-pri">匯入</span></td><td>Henry</td></tr>
-        <tr><td class="muted">12/04 15:05</td><td class="mono">TS01MT</td><td>經典LOGO短袖T-Shirt</td><td><span class="pill p-warn">補照片</span></td><td>店長</td></tr>
-      </tbody></table>
+      <tbody id="homeLog"><tr><td colspan="5" class="muted">讀取中…</td></tr></tbody></table>
     </div>
     <div class="card" style="flex:1;min-width:260px">
       <h3>待處理</h3>
-      <div style="line-height:2.1;font-size:13px">
-        <div>⚠️ <b>38</b> 款沒有商品照片 <a href="#" onclick="go('products');return false">去補</a></div>
-        <div>⚠️ <b>12</b> 個條碼沒有售價</div>
-        <div>⚠️ <b>5</b> 個條碼在日曜和本系統對不起來</div>
-        <div>ℹ️ 「信義A11 POP UP」尚未指定店長</div>
-      </div>
-      <div class="note" style="margin:14px 0 0">第一階段只管「主檔」，庫存數字會在第 2 階段加上</div>
+      <div style="line-height:2.1;font-size:13px" id="homeTodo"></div>
+      <div class="note" style="margin:14px 0 0">庫存數字會在匯入期初庫存後顯示</div>
     </div>
   </div>
 </section>
@@ -288,7 +278,7 @@ h3{margin:0 0 12px;font-size:15px}
   </div>
   <div class="card" style="margin-top:16px">
     <h3>異動紀錄</h3>
-    <div class="muted" style="font-size:13px;line-height:2">共 <span id="dLog"></span> 個條碼（異動紀錄之後接資料庫）</div>
+    <div class="muted" style="font-size:13px;line-height:2" id="pLog"></div><span id="dLog" style="display:none"></span>
   </div>
 </section>
 
@@ -1704,6 +1694,13 @@ async function pmSave(){pmErr.textContent='';const ok=document.getElementById('p
   const {error:e1}=await sb.from('products').upsert(row);if(e1)throw e1;
   if(canCost()&&pmCost.value!==''){const {error:e2}=await sb.from('product_costs').upsert({code,cost:+pmCost.value,updated_at:new Date().toISOString()});if(e2)throw e2}
   if(skus.length){const {error:e3}=await sb.from('skus').insert(skus);if(e3){if(PM.mode==='new')await sb.from('products').delete().eq('code',code);throw e3}}
+  if(PM.mode==='new')await logChange(code,'新增商品',`${skus.length} 個條碼`);
+  else{const o=P.find(x=>x.code===code)||{},d=[];
+   if(o.price!==price)d.push(`吊牌價 ${(o.price||0).toLocaleString()}→${price.toLocaleString()}`);
+   [['name','品名'],['cat','1級款式'],['cat2','2級款式'],['g','性別'],['ys','年份季節'],['series','系列']].forEach(([k,l])=>{const nv={name:row.name,cat:row.cat,cat2:row.cat2,g:row.gender,ys:row.year_season,series:row.series}[k];if((o[k]||'')!==(nv||''))d.push(`${l} ${o[k]||'—'}→${nv||'—'}`)});
+   if(!!o.img!==row.has_photo)d.push(row.has_photo?'補照片':'標記沒照片');
+   if(canCost()&&pmCost.value!==''&&+pmCost.value!==+(o.cost||0))d.push('改成本');
+   if(d.length)await logChange(code,d.length===1&&/^吊牌價/.test(d[0])?'改售價':'修改商品',d.join('、'))}
   await reloadProduct(code);pmClose();toast(PM.mode==='new'?`已新增 ${code}（${skus.length} 個條碼）`:`已更新 ${code}`);
   if(PM.mode==='new'||document.getElementById('p-detail').classList.contains('on'))openP(code)}
  catch(e){pmErr.textContent='存檔失敗：'+dbMsg(e);ok.disabled=false;ok.textContent='存檔'}}
@@ -1721,6 +1718,8 @@ async function skuSave(){pmErr.textContent='';const ok=document.getElementById('
  const L=(await collectSkus(PM.code,PM.cols,PM.sizes)).filter(k=>!have.has(k.color_code+'|'+k.size));
  const old=p.sizes;L.forEach(k=>{const i=old.indexOf(k.size);k.size_code=String((i>=0?i:old.length+PM.sizes.indexOf(k.size))+3).padStart(2,'0')});
  if(!L.length)throw new Error('沒有要新增的條碼');const {error}=await sb.from('skus').insert(L);if(error)throw error;
+ const nc=[...new Set(L.map(k=>k.color_code+' '+k.color_name))],ns=[...new Set(L.map(k=>k.size))];
+ await logChange(PM.code,'新增色號／尺碼',`${nc.join('、')}（${ns.join('-')}），${L.length} 個條碼`);
  await reloadProduct(PM.code);pmClose();toast(`已新增 ${L.length} 個條碼`);openP(PM.code)}
  catch(e){pmErr.textContent='新增失敗：'+dbMsg(e);ok.disabled=false;ok.textContent='新增'}}
 function toast(t){let d=document.getElementById('erpToast');if(!d){d=document.createElement('div');d.id='erpToast';d.style.cssText='position:fixed;bottom:22px;left:50%;transform:translateX(-50%);background:#1c2333;color:#fff;padding:10px 18px;border-radius:8px;z-index:99;font-size:14px';document.body.appendChild(d)}d.textContent=t;d.style.display='block';clearTimeout(d._t);d._t=setTimeout(()=>d.style.display='none',3000)}
@@ -1781,6 +1780,34 @@ function applyUserOverrides(){
  if(!USERS.find(x=>x.id===curU)&&USERS.length)curU=USERS[0].id;
  drawUList();drawUser()}
 
+// ===== 首頁、異動紀錄：接 Supabase =====
+let LOGOK=true;
+async function logChange(code,action,detail){if(!LOGOK)return;try{const {error}=await sb.from('change_log').insert({who:ME.name,code:code||null,action,detail:detail||null});if(error&&/change_log/.test(error.message))LOGOK=false}catch(_){}}
+const fmtT=s=>{const d=new Date(s);return `${String(d.getMonth()+1).padStart(2,'0')}/${String(d.getDate()).padStart(2,'0')} ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`};
+const actPill=a=>`<span class="pill ${/新增/.test(a)?'p-ok':/改|修改/.test(a)?'p-pri':/匯入/.test(a)?'p-gray':'p-warn'}">${esc(a)}</span>`;
+async function renderHomeLog(){const box=document.getElementById('homeLog');if(!box)return;
+ const {data,error}=await sb.from('change_log').select('*').order('at',{ascending:false}).limit(10);
+ if(error){LOGOK=false;box.innerHTML='<tr><td colspan="5" class="muted" style="text-align:center;padding:16px">異動紀錄還沒開通（要先跑 SQL 05）</td></tr>';return}
+ box.innerHTML=data.map(r=>{const p=r.code&&P.find(x=>x.code===r.code);return `<tr ${p?`class="click" onclick="openP('${esc(r.code)}')"`:''}><td class="muted">${fmtT(r.at)}</td><td class="mono">${esc(r.code||'（批次）')}</td><td>${esc(p?p.name:(r.detail||''))}</td><td>${actPill(r.action)}${p&&r.detail?` <span class="muted" style="font-size:12px">${esc(r.detail)}</span>`:''}</td><td>${esc(r.who||'')}</td></tr>`}).join('')||'<tr><td colspan="5" class="muted" style="text-align:center;padding:16px">還沒有異動</td></tr>'}
+function renderHomeTodo(){const box=document.getElementById('homeTodo');if(!box)return;
+ const noPh=P.filter(p=>p.st==='nophoto').length,noPr=P.filter(p=>p.st==='noprice').length,noBc=P.filter(p=>!nB(p)).length;
+ const noMgr=STORES.filter(s=>s.code[0]==='K'&&s.st!=='停用中'&&!USERS.some(u=>u.role==='店長'&&u.home===s.code&&u.st!=='停用'));
+ const L=[];
+ if(noPh)L.push(`⚠️ <b>${noPh}</b> 款沒有商品照片 <a href="#" onclick="fq.value='';go('products');return false">去看</a>`);
+ if(noPr)L.push(`⚠️ <b>${noPr}</b> 款沒有吊牌價`);
+ if(noBc)L.push(`⚠️ <b>${noBc}</b> 款沒有任何條碼`);
+ if(isSysAdmin())noMgr.forEach(s=>L.push(`ℹ️ 「${esc(s.n)}」尚未指定店長 <a href="#" onclick="go('users');return false">去設定</a>`));
+ box.innerHTML=L.map(x=>`<div>${x}</div>`).join('')||'<div class="muted">目前沒有待處理的事 👍</div>';
+ k4.textContent=noPh+noPr+noBc}
+function renderHome(){renderHomeTodo();renderHomeLog()}
+async function renderPLog(code){const box=document.getElementById('pLog');if(!box)return;box.innerHTML='讀取中…';
+ const {data,error}=await sb.from('change_log').select('*').eq('code',code).order('at',{ascending:false}).limit(30);
+ const p=P.find(x=>x.code===code);const tail=`<span class="muted">共 ${p?nB(p):0} 個條碼</span>`;
+ if(error){box.innerHTML=tail;return}
+ box.innerHTML=(data.map(r=>`${fmtT(r.at)}　${esc(r.who||'')}　${esc(r.action)}${r.detail?'：'+esc(r.detail):''}`).join('<br>')||'12/08 匯入後尚無異動')+'<br>'+tail}
+function applyHomeOverrides(){const _rk=renderK;renderK=function(){_rk();renderHomeTodo()};
+ const _op=openP;openP=function(c){_op(c);renderPLog(c)};renderHome()}
+
 async function fetchAll(t,cols,order){let out=[],from=0;for(;;){const {data,error}=await sb.from(t).select(cols).order(order).range(from,from+999);if(error)throw error;out=out.concat(data);if(data.length<1000)break;from+=1000}return out}
 async function sbLogin(){lgErr.textContent='';lgBtn.disabled=true;lgBtn.textContent='登入中…';
  const {error}=await sb.auth.signInWithPassword({email:lgEmail.value.trim(),password:lgPw.value});
@@ -1809,7 +1836,7 @@ async function boot(){
    .sort((x,y)=>(FIRST.includes(x.code)?FIRST.indexOf(x.code):99)-(FIRST.includes(y.code)?FIRST.indexOf(y.code):99)||(x.ys==='2026 秋冬'?0:1)-(y.ys==='2026 秋冬'?0:1)||x.code.localeCompare(y.code));
   document.querySelectorAll('script.appjs').forEach(s=>{const n=document.createElement('script');n.textContent=s.textContent;document.body.appendChild(n)});
   meName.textContent=me.name;meRole.textContent=me.role;
-  applyUserOverrides();
+  applyUserOverrides();applyHomeOverrides();
   const REAL=['home','products','detail','stores','store','users'];const _go=go;go=function(p){_go(p);demoTag.style.display=REAL.includes(p)?'none':''};
   login.style.display='none';
  }catch(e){console.error(e);login.style.display='flex';lgErr.textContent='讀取資料失敗：'+(e.message||e)}
