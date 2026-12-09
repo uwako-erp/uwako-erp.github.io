@@ -194,7 +194,7 @@ h3{margin:0 0 12px;font-size:15px}
       <a data-p="mobile">📱 手機掃碼查詢</a>
       <div class="grp">之後階段（可先看草稿）</div>
       <a data-p="reports">📊 報表中心<span class="tag-later">草稿</span></a>
-      <a data-p="acct">📒 會計<span class="tag-later">草稿</span></a>
+      <a data-p="acct">📒 會計</a>
       <a data-p="buy">🚚 採購／收貨<span class="tag-later">草稿</span></a>
       <a data-p="inv">📦 調撥／補貨<span class="tag-later">草稿</span></a>
       <a data-p="io">📥 出入庫<span class="tag-later">草稿</span></a>
@@ -546,44 +546,7 @@ h3{margin:0 0 12px;font-size:15px}
 </section>
 
 <!-- 會計 -->
-<section class="page" id="p-acct">
-  <div class="note">草稿：會計功能沿用「宇河子雲端會計帳」（傳票、支付憑單、損益、資產負債、帳齡、發票／401）。<b>只有宇河子一套帳</b>。差別是：單據會自動產生傳票，不用再每月從日曜匯出轉帳</div>
-  <div class="filters"><span class="muted">目前帳套：</span>
-    <select id="acctCo" style="font-weight:600"><option>宇河子有限公司</option></select>
-    <span class="muted" style="font-size:12px">（依登入者權限只出現可看的公司）</span></div>
-  <div class="row" style="margin-bottom:16px">
-    <div class="card kpi"><div class="l">本月營收（未稅）</div><div class="n">—</div><div class="muted" style="font-size:12px">依左上角公司切換</div></div>
-    <div class="card kpi"><div class="l">應收帳款</div><div class="n">—</div><div class="muted" style="font-size:12px">百貨月結、經銷、金流平台</div></div>
-    <div class="card kpi"><div class="l">應付帳款</div><div class="n">—</div><div class="muted" style="font-size:12px">含 OA 融資到期提醒</div></div>
-    <div class="card kpi"><div class="l">待核准支付憑單</div><div class="n" style="color:var(--warn)">3</div><div class="muted" style="font-size:12px">示意</div></div>
-  </div>
-  <div class="row">
-    <div class="card" style="flex:1.4;min-width:460px">
-      <h3>自動產生的傳票（示意）</h3>
-      <table><thead><tr><th>來源單據</th><th>產生的傳票</th><th>部門</th><th>狀態</th></tr></thead>
-      <tbody>
-        <tr><td>信義A11 POP UP 12/05 日結</td><td>借 應收－新光三越／貸 銷貨收入＋銷項稅；借 銷貨成本／貸 存貨</td><td>K01</td><td><span class="pill p-ok">已過帳</span></td></tr>
-        <tr><td>經銷出貨 聯合艾諾 GLR</td><td>借 應收－台灣聯合艾諾／貸 銷貨收入＋銷項稅；借 銷貨成本／貸 存貨（月結 30 天）</td><td>D01</td><td><span class="pill p-ok">已過帳</span></td></tr>
-        <tr><td>D.O.N TAION 進貨</td><td>借 存貨＋進項稅額／貸 應付帳款－D.O.N</td><td>—</td><td><span class="pill p-ok">已過帳</span></td></tr>
-        <tr><td>信義A11 11 月百貨對帳單</td><td>借 銀行存款＋專櫃抽成費用／貸 應收－新光三越</td><td>K01</td><td><span class="pill p-pri">待對帳</span></td></tr>
-        <tr><td>全虹物流倉 → 信義A11 調撥</td><td>同公司內部調撥，不產生傳票（只異動庫存）</td><td>K01</td><td><span class="pill p-gray">不入帳</span></td></tr>
-      </tbody></table>
-    </div>
-    <div class="card" style="flex:1;min-width:300px">
-      <h3>會計功能（沿用宇河子）</h3>
-      <div style="font-size:13px;line-height:2">
-        <div>📝 傳票輸入／查詢、固定傳票（每月一鍵）</div>
-        <div>💳 支付憑單：申請 → 核准 → 付款自動出傳票、附單據照片</div>
-        <div>📈 損益表、月別損益、<b>櫃點損益</b>（部門＝店倉）</div>
-        <div>🏦 資產負債表、試算表、明細帳、銀行存款</div>
-        <div>⏳ 應收應付帳齡、OA 融資到期提醒</div>
-        <div>🧾 發票登記、401 申報參考、原始憑證掛檔</div>
-        <div>🔒 關帳日：關帳後的單據不能改</div>
-      </div>
-      <div class="muted" style="font-size:12px;margin-top:10px">科目表：宇河子一套</div>
-    </div>
-  </div>
-</section>
+<section class="page" id="p-acct" style="padding:0"><iframe id="acctFrame" title="宇河子會計帳" style="display:block;width:100%;height:calc(100vh - 64px);border:0;background:#fff"></iframe></section>
 
 <!-- 登入 -->
 <section class="page" id="p-login">
@@ -1979,8 +1942,8 @@ async function boot(){
   document.querySelectorAll('script.appjs').forEach(s=>{const n=document.createElement('script');n.textContent=s.textContent;document.body.appendChild(n)});
   meName.textContent=me.name;meRole.textContent=me.role;
   applyUserOverrides();applyHomeOverrides();applyPoOverrides();
-  const REAL=['home','products','detail','stores','store','users'];let curPg='home';const tag=()=>{demoTag.style.display=REAL.includes(curPg)||(curPg==='inv'&&invMode==='buy'&&invType==='採購')?'none':''};
-  const _go=go;go=function(p){_go(p);curPg=p;tag()};const _di=drawInv;drawInv=function(){_di();tag()};
+  const REAL=['home','products','detail','stores','store','users','acct'];let curPg='home';const tag=()=>{demoTag.style.display=REAL.includes(curPg)||(curPg==='inv'&&invMode==='buy'&&invType==='採購')?'none':''};
+  const _go=go;go=function(p){_go(p);curPg=p;tag();if(p==='acct'&&!acctFrame.src)acctFrame.src='acct.html'};const _di=drawInv;drawInv=function(){_di();tag()};
   login.style.display='none';
  }catch(e){console.error(e);login.style.display='flex';lgErr.textContent='讀取資料失敗：'+(e.message||e)}
 }
