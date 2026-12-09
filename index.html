@@ -2647,6 +2647,68 @@ function applyRptOverrides(){
  const a=document.querySelector('#nav a[data-p="reports"]');if(a){const tg=a.querySelector('.tag-later,.pill,span');if(tg&&/草稿/.test(tg.textContent))tg.remove()}
 }
 
+// ===== 共用：任何表格的表頭 ▾ 篩選（勾選值、搜尋、排序），直接作用在畫面上的表格 =====
+const TF={},TFS={};let TFP=null;
+const tfTxt=td=>td?td.innerText.replace(/\s+/g,' ').trim():'';
+const tfNum=s=>s!==''&&!isNaN(+String(s).replace(/[,%$ ]/g,''));
+const tfCmp=(a,b)=>tfNum(a)&&tfNum(b)?+a.replace(/[,%$ ]/g,'')-+b.replace(/[,%$ ]/g,''):a.localeCompare(b,'zh-Hant',{numeric:true});
+function tfRows(tb){return [...tb.tBodies[0]?.rows||[]].filter(r=>!(r.cells.length===1&&r.cells[0].colSpan>1))}
+// tb：table 元素；key：記住篩選的名稱；opt.skip(th,i)：哪些欄不加；opt.after(顯示數,總數)
+function tblF(tb,key,opt){if(!tb||!tb.tHead)return;opt=opt||{};tb.__tf={key,opt};
+ const ths=[...tb.tHead.rows[0].cells],F=TF[key]||{},S=TFS[key];
+ ths.forEach((th,i)=>{if(th.querySelector('.tfB'))th.querySelector('.tfB').remove();
+  if(th.querySelector('input')||(opt.skip&&opt.skip(th,i))||!tfTxt(th))return;
+  const b=document.createElement('span');b.className='tfB';b.title='篩選／排序';b.textContent=S&&S.i===i?(S.dir>0?' ↑▾':' ↓▾'):' ▾';
+  b.style.cssText=`cursor:pointer;padding:0 4px;border-radius:4px;margin-left:2px;font-weight:400;${F[i]?'background:var(--pri);color:#fff':'color:#9aa3b2'}`;
+  b.onclick=e=>{e.stopPropagation();tfOpen(tb,i,b)};th.appendChild(b)});
+ const R=tfRows(tb);let v=0;
+ if(S){const body=tb.tBodies[0];R.slice().sort((a,b)=>tfCmp(tfTxt(a.cells[S.i]),tfTxt(b.cells[S.i]))*S.dir).forEach(r=>body.appendChild(r))}
+ R.forEach(r=>{const ok=Object.entries(F).every(([i,vs])=>vs.includes(tfTxt(r.cells[i])));r.style.display=ok?'':'none';if(ok)v++});
+ if(opt.after)opt.after(v,R.length,Object.keys(F).length)}
+function tfClear(key){delete TF[key];delete TFS[key];document.querySelectorAll('table').forEach(t=>{if(t.__tf&&t.__tf.key===key)tblF(t,key,t.__tf.opt)})}
+function tfClose(){const p=document.getElementById('tfP');if(p)p.remove();document.removeEventListener('mousedown',tfOut,true);TFP=null}
+function tfOut(e){const p=document.getElementById('tfP');if(p&&!p.contains(e.target))tfClose()}
+function tfOpen(tb,i,el){tfClose();const {key}=tb.__tf,F=TF[key]||{};
+ const rows=tfRows(tb).filter(r=>Object.entries(F).every(([j,vs])=>+j===i||vs.includes(tfTxt(r.cells[j]))));
+ const cnt=new Map();rows.forEach(r=>{const t=tfTxt(r.cells[i]);cnt.set(t,(cnt.get(t)||0)+1)});
+ const vals=[...cnt.keys()].sort(tfCmp);
+ TFP={tb,i,vals,cnt,sel:new Set(F[i]?F[i].filter(v=>cnt.has(v)):vals),q:''};
+ const rc=el.getBoundingClientRect(),d=document.createElement('div');d.id='tfP';
+ d.style.cssText=`position:fixed;z-index:9500;top:${Math.min(rc.bottom+4,innerHeight-420)}px;left:${Math.max(8,Math.min(rc.left-20,innerWidth-300))}px;width:280px;background:#fff;border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 28px #0003;padding:10px;font-size:13px;font-weight:400;text-align:left;color:var(--ink,#1c2333)`;
+ d.innerHTML=`<div style="display:flex;gap:6px;margin-bottom:8px"><button class="btn sm" style="flex:1" onclick="tfSort(1)">↑ 小到大</button><button class="btn sm" style="flex:1" onclick="tfSort(-1)">↓ 大到小</button></div>
+  <input id="tfQ" placeholder="搜尋…" oninput="TFP.q=this.value;tfList()" style="width:100%;box-sizing:border-box;border:1px solid var(--line);border-radius:6px;padding:6px 8px;font-family:inherit;font-size:13px;margin-bottom:6px">
+  <label style="display:block;padding:3px 2px;border-bottom:1px solid var(--line);margin-bottom:4px"><input type="checkbox" id="tfA" onchange="tfAll(this.checked)"> <b>全選</b> <span class="muted" id="tfN"></span></label>
+  <div id="tfL" style="max-height:260px;overflow:auto"></div>
+  <div style="display:flex;gap:6px;margin-top:8px"><button class="btn sm" onclick="TFP.sel=new Set(TFP.vals);tfOK()">清除這欄</button><span style="flex:1"></span><button class="btn sm" onclick="tfClose()">取消</button><button class="btn pri sm" onclick="tfOK()">確定</button></div>`;
+ d.addEventListener('click',e=>e.stopPropagation());
+ document.body.appendChild(d);tfList();setTimeout(()=>document.addEventListener('mousedown',tfOut,true),0);tfQ.focus()}
+function tfVis(){const q=TFP.q.trim().toLowerCase();return TFP.vals.map((v,k)=>[v,k]).filter(([v])=>!q||v.toLowerCase().includes(q))}
+function tfList(){const V=tfVis(),S=V.slice(0,800),E=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+ tfL.innerHTML=S.map(([v,k])=>`<label style="display:flex;gap:6px;align-items:center;padding:2px;white-space:nowrap"><input type="checkbox" ${TFP.sel.has(v)?'checked':''} onchange="tfTog(${k},this.checked)"><span style="overflow:hidden;text-overflow:ellipsis;flex:1">${v===''?'<span class="muted">（空白）</span>':E(v)}</span><span class="muted" style="font-size:11px">${TFP.cnt.get(v)}</span></label>`).join('')+(V.length>800?`<div class="muted" style="padding:4px">還有 ${V.length-800} 個，請用搜尋縮小</div>`:'')||'<div class="muted" style="padding:6px">沒有符合的值</div>';
+ tfA.checked=V.length>0&&V.every(([v])=>TFP.sel.has(v));tfN.textContent=`（${V.length}）`}
+function tfTog(k,on){const v=TFP.vals[k];if(on)TFP.sel.add(v);else TFP.sel.delete(v);tfA.checked=tfVis().every(([x])=>TFP.sel.has(x))}
+function tfAll(on){const V=tfVis();if(TFP.q.trim()&&on&&V.length<TFP.vals.length)TFP.sel=new Set(V.map(([v])=>v));else V.forEach(([v])=>on?TFP.sel.add(v):TFP.sel.delete(v));tfList()}
+function tfSort(dir){const {tb,i}=TFP,{key,opt}=tb.__tf;TFS[key]={i,dir};tfClose();tblF(tb,key,opt)}
+function tfOK(){const {tb,i}=TFP,{key,opt}=tb.__tf,F=TF[key]=TF[key]||{};
+ if(TFP.sel.size>=TFP.vals.length)delete F[i];else F[i]=[...TFP.sel];
+ if(!Object.keys(F).length)delete TF[key];tfClose();tblF(tb,key,opt)}
+
+function applyTblFOverrides(){
+ // 單據列表（採購／收貨／調撥／補貨／入庫／出庫／盤點）
+ const _di=drawInv;drawInv=function(){_di.apply(this,arguments);const tb=document.getElementById('invList');if(!tb||!tb.tHead)return;
+  const key='inv|'+invType;
+  tblF(tb,key,{skip:th=>/刪除|反審核/.test(th.textContent),after:(v,n,f)=>{const el=document.getElementById('invListN');if(!el)return;el.querySelector('.tfInfo')?.remove();
+   if(f){const s=document.createElement('span');s.className='tfInfo';s.innerHTML=` <b style="color:var(--pri)">已篩選 ${f} 欄，顯示 ${v}／${n} 張</b> <a class="rg" onclick="tfClear('${key}')">清除篩選</a>`;el.appendChild(s)}}});
+  // 表頭全選：只勾畫面上看得到的單
+  const all=tb.tHead.querySelector('input[type=checkbox]');
+  if(all){const vis=tfRows(tb).filter(r=>r.style.display!=='none').map(r=>(r.cells[1]?.innerText||'').trim()).filter(Boolean);all.checked=vis.length>0&&vis.every(no=>SEL.has(no))}
+  if(all)all.onclick=e=>{e.stopPropagation();const on=all.checked;
+   tfRows(tb).filter(r=>r.style.display!=='none').forEach(r=>{const no=(r.cells[1]?.innerText||'').trim();if(no&&SEL.has(no)!==on){if(on)SEL.add(no);else SEL.delete(no)}});drawInv()}};
+ // 銷售單列表
+ if(typeof drawSales==='function'){const _ds=drawSales;drawSales=async function(){const r=await _ds.apply(this,arguments);const b=document.getElementById('salList');if(b)tblF(b.closest('table'),'sales',{after:(v,n,f)=>{const el=document.getElementById('salSum');if(!el)return;el.querySelector('.tfInfo')?.remove();
+   if(f){const s=document.createElement('span');s.className='tfInfo';s.innerHTML=`　<b style="color:var(--pri)">已篩選 ${f} 欄，顯示 ${v}／${n} 張（上面合計為篩選前）</b> <a class="rg" onclick="tfClear('sales')">清除篩選</a>`;el.appendChild(s)}}});return r}}
+}
+
 async function fetchAll(t,cols,order){let out=[],from=0;for(;;){const {data,error}=await sb.from(t).select(cols).order(order).range(from,from+999);if(error)throw error;out=out.concat(data);if(data.length<1000)break;from+=1000}return out}
 async function sbLogin(){lgErr.textContent='';lgBtn.disabled=true;lgBtn.textContent='登入中…';
  const {error}=await sb.auth.signInWithPassword({email:lgEmail.value.trim(),password:lgPw.value});
@@ -2684,7 +2746,7 @@ async function boot(){
    STOCK={};stk0.forEach(x=>{(STOCK[x.store_code]=STOCK[x.store_code]||{})[x.barcode]=x.qty})}
   if(!window.__appjs)document.querySelectorAll('script.appjs').forEach(s=>{window.__appjs=1;const n=document.createElement('script');n.textContent=s.textContent;document.body.appendChild(n)});
   meName.textContent=me.name;meRole.textContent=me.role;
-  applyUserOverrides();applyHomeOverrides();applyPoOverrides();applyInvOverrides();applyPosOverrides();applySalesOverrides();applyRptOverrides();
+  applyUserOverrides();applyHomeOverrides();applyPoOverrides();applyInvOverrides();applyPosOverrides();applySalesOverrides();applyRptOverrides();applyTblFOverrides();
   const REAL=['home','products','detail','stores','store','users','acct','shop','sales','reports'];let curPg='home';const tag=()=>{demoTag.style.display=REAL.includes(curPg)||(curPg==='inv'&&invMode!=='count')?'none':''};
   const _go=go;go=function(p){_go(p);curPg=p;tag();if(p==='acct'&&!acctFrame.src)acctFrame.src='acct.html'};const _di=drawInv;drawInv=function(){_di();tag()};
   login.style.display='none';window.__booted=1;window.__booting=0;
