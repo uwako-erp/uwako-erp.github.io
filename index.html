@@ -2444,7 +2444,7 @@ const goDoc=no=>`<a class="rg" onclick="rpOpenDoc('${no}')">${rpE(no)}</a>`;
 // ---- 各報表 ----
 function RB2(k){const adm=rpCost();const [f,t]=rpRange();
  switch(k){
- case 'uni':{const D=[['store','店倉'],['ch','通路'],['brand','品牌'],['ys','年份季節'],['series','系列'],['cat','類別'],['code','貨號'],['color','顏色'],['size','尺碼'],['date','日期'],['month','月份'],['wd','星期'],['src','來源'],['no','POS單號'],['time','結帳時間']];
+ case 'uni':{const D=[['store','店倉'],['ch','通路'],['brand','品牌'],['ys','年份季節'],['series','系列'],['cat','類別'],['code','貨號'],['color','顏色'],['size','尺碼'],['date','日期'],['month','月份'],['wd','星期'],['src','來源'],['no','POS單明細'],['time','結帳時間']];
   const key=(l,d)=>d==='store'?SN(l.store):d==='month'?l.date.slice(0,7):d==='wd'?'週'+RPW[new Date(l.date+'T00:00:00Z').getUTCDay()]:d==='code'?l.code+' '+l.name:d==='src'?(l.src==='日曜'?'日曜匯入':l.src):d==='time'?(l.ts?new Date(l.ts).toLocaleString('sv-SE',{timeZone:'Asia/Taipei'}).slice(0,16):l.date):l[d];
   const dims=RU.dims.length?RU.dims:['store'];
   const agg=L=>{const o={};L.forEach(l=>{const kk=dims.map(d=>key(l,d)).join('\u0001');const a=o[kk]=o[kk]||{q:0,g:0,a:0,c:0,n:new Set()};a.q+=l.q;a.g+=l.gross;a.a+=l.amt;a.c+=l.cost;a.n.add(l.no)});return o};
