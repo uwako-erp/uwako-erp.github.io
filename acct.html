@@ -1,6 +1,63 @@
 <!DOCTYPE html>
 <html lang="zh-Hant">
-<head>
+<head><script>// ===== 錯誤立即跳窗（Henry 12/9）：程式錯誤、資料庫錯誤、「…失敗」訊息都跳出視窗說明哪裡出錯，可下載 txt =====
+(function(){
+ const KEY='errLog',MAX=50;
+ const tr=m=>{m=String(m||'');const R=[
+  [/Failed to fetch|NetworkError|Load failed|ERR_INTERNET/i,'網路連線中斷或不穩定','檢查網路後按「重新整理」再做一次'],
+  [/JWT expired|invalid JWT|refresh_token|not authenticated|401/i,'登入已逾時','請登出再重新登入'],
+  [/row-level security|permission denied|沒有權限|42501/i,'這個帳號沒有權限做這個動作','請系統管理員到「帳號與權限」調整角色'],
+  [/duplicate key|already exists|23505/i,'資料重複（例如單號、條碼已經存在）','重新整理後再試；若一直出現請把說明檔給小幫手'],
+  [/foreign key|23503/i,'資料關聯對不上（例如引用的商品、單據已被刪除或改號）','重新整理後再試；若一直出現請把說明檔給小幫手'],
+  [/null value in column|not-null|23502/i,'有必填欄位沒填','檢查單據上有 * 的欄位'],
+  [/invalid input syntax|22P02|22007|22008/i,'欄位格式不對（例如日期、數字打錯）','檢查剛剛輸入的日期、數字'],
+  [/is not defined|is not a function|Cannot read prop|undefined/i,'畫面程式出錯（系統本身的問題）','按「重新整理」再試；把說明檔給小幫手修'],
+ ];for(const [re,a,b] of R)if(re.test(m))return {why:a,todo:b};return {why:'系統發生未預期的錯誤',todo:'按「重新整理」再試；若一直出現請下載說明檔給小幫手'}};
+ const where=()=>{const p=[];try{const t=document.getElementById('ttl');if(t&&t.textContent)p.push('頁面：'+t.textContent.trim())}catch(e){}
+  try{const h=document.querySelector('h1,.pagetitle,#pageTitle');if(!p.length&&h)p.push('頁面：'+h.textContent.trim().slice(0,30))}catch(e){}
+  try{if(typeof curDoc!=='undefined'&&curDoc&&typeof winOpen!=='undefined'&&winOpen)p.push('單號：'+curDoc)}catch(e){}
+  try{if(typeof ME!=='undefined'&&ME&&ME.name)p.push('使用者：'+ME.name+(ME.role?'（'+ME.role+'）':''))}catch(e){}
+  p.push('網址：'+location.pathname.split('/').pop()+location.hash);return p.join('　')};
+ const log=()=>{try{return JSON.parse(localStorage.getItem(KEY)||'[]')}catch(e){return []}};
+ const save=e=>{try{const L=log();L.push(e);localStorage.setItem(KEY,JSON.stringify(L.slice(-MAX)))}catch(x){}};
+ const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+ const txt=E=>['宇河子系統錯誤說明','產生時間：'+new Date().toLocaleString('zh-TW',{hour12:false}),'',...E.map((e,i)=>[
+  `【第 ${i+1} 筆】${e.t}`,`發生位置：${e.where}`,`錯誤原因：${e.why}`,`建議處理：${e.todo}`,`動作：${e.src}`,`原始訊息：${e.msg}`,e.stack?`技術細節：\n${e.stack}`:''].filter(Boolean).join('\n')),'',
+  `瀏覽器：${navigator.userAgent}`].join('\n\n');
+ let shown=[],last='',lastT=0;
+ function show(src,msg,stack){msg=String(msg||'未知錯誤');const now=Date.now();if(msg===last&&now-lastT<3000)return;last=msg;lastT=now;
+  if(/ResizeObserver loop|Script error\.?$/i.test(msg))return;
+  const k=tr(msg+' '+(stack||'')),e={t:new Date().toLocaleString('zh-TW',{hour12:false}),where:where(),src,msg,stack:stack?String(stack).split('\n').slice(0,8).join('\n'):'',why:k.why,todo:k.todo};
+  save(e);shown.push(e);draw()}
+ function draw(){let w=document.getElementById('errBox');
+  if(!w){w=document.createElement('div');w.id='errBox';w.style.cssText='position:fixed;inset:0;background:rgba(20,30,50,.45);z-index:99999;display:flex;align-items:flex-start;justify-content:center;padding-top:8vh;font-family:inherit';document.body.appendChild(w)}
+  const e=shown[shown.length-1];
+  w.innerHTML=`<div style="background:#fff;border-radius:12px;width:min(560px,92vw);box-shadow:0 20px 60px rgba(0,0,0,.35);overflow:hidden">
+   <div style="background:#c62828;color:#fff;padding:12px 18px;font-size:16px;font-weight:700">⚠ 系統出錯了${shown.length>1?`（共 ${shown.length} 筆）`:''}</div>
+   <div style="padding:16px 18px;font-size:14px;line-height:1.7;color:#1f2a44">
+    <div><b>錯誤原因：</b>${esc(e.why)}</div>
+    <div><b>建議處理：</b>${esc(e.todo)}</div>
+    <div style="color:#555"><b>發生位置：</b>${esc(e.where)}</div>
+    <div style="color:#555"><b>發生時間：</b>${esc(e.t)}</div>
+    <details style="margin-top:8px"><summary style="cursor:pointer;color:#666">原始訊息（給小幫手看）</summary><pre style="white-space:pre-wrap;font-size:12px;background:#f5f6f8;padding:8px;border-radius:6px;max-height:180px;overflow:auto">${esc(e.msg)}${e.stack?'\n\n'+esc(e.stack):''}</pre></details>
+   </div>
+   <div style="display:flex;gap:8px;justify-content:flex-end;padding:0 18px 16px">
+    <button id="errDl" style="border:1px solid #ccd;background:#fff;border-radius:6px;padding:6px 12px;cursor:pointer">📄 下載說明 txt</button>
+    <button id="errCp" style="border:1px solid #ccd;background:#fff;border-radius:6px;padding:6px 12px;cursor:pointer">📋 複製</button>
+    <button id="errOk" style="border:0;background:#1f2a44;color:#fff;border-radius:6px;padding:6px 16px;cursor:pointer">知道了</button>
+   </div></div>`;
+  w.querySelector('#errOk').onclick=()=>{w.remove();shown=[]};
+  w.querySelector('#errCp').onclick=()=>{navigator.clipboard&&navigator.clipboard.writeText(txt(shown)).then(()=>{w.querySelector('#errCp').textContent='✔ 已複製'})};
+  w.querySelector('#errDl').onclick=()=>{const b=new Blob(['﻿'+txt(shown)],{type:'text/plain;charset=utf-8'}),a=document.createElement('a');a.href=URL.createObjectURL(b);
+   const d=new Date(),p=n=>String(n).padStart(2,'0');a.download=`系統錯誤說明_${d.getFullYear()}${p(d.getMonth()+1)}${p(d.getDate())}_${p(d.getHours())}${p(d.getMinutes())}.txt`;document.body.appendChild(a);a.click();a.remove()}}
+ window.addEventListener('error',ev=>show('程式執行',ev.message||(ev.error&&ev.error.message),ev.error&&ev.error.stack||(ev.filename?ev.filename+':'+ev.lineno:'')));
+ window.addEventListener('unhandledrejection',ev=>{const r=ev.reason||{};show('資料存取',r.message||r.error_description||r.details||JSON.stringify(r),r.stack||r.hint||r.code||'')});
+ // 畫面上的「…失敗」「錯誤」提示也一併跳窗
+ const hook=()=>{if(typeof window.toast==='function'&&!window.toast.__eb){const o=window.toast;window.toast=function(m,...a){try{if((a[0]===true||/失敗|錯誤|error/i.test(String(m)))&&!/^✔/.test(String(m)))show('操作',m,'')}catch(e){}return o.call(this,m,...a)};window.toast.__eb=1}};
+ document.addEventListener('DOMContentLoaded',()=>{hook();setTimeout(hook,1500)});
+ window.errLogTxt=()=>txt(log());window.errShow=show;
+})();
+</script>
 <base target="_top">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
