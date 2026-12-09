@@ -2664,6 +2664,11 @@ function tblF(tb,key,opt){if(!tb||!tb.tHead)return;opt=opt||{};tb.__tf={key,opt}
  const R=tfRows(tb);let v=0;
  if(S){const body=tb.tBodies[0];R.slice().sort((a,b)=>tfCmp(tfTxt(a.cells[S.i]),tfTxt(b.cells[S.i]))*S.dir).forEach(r=>body.appendChild(r))}
  R.forEach(r=>{const ok=Object.entries(F).every(([i,vs])=>vs.includes(tfTxt(r.cells[i])));r.style.display=ok?'':'none';if(ok)v++});
+ // 有合計列的表：篩選時依看得到的列重算數字欄
+ const ft=tb.tFoot&&tb.tFoot.rows[0];if(ft&&ft.cells.length===ths.length){const on=Object.keys(F).length;
+  [...ft.cells].forEach((c,i)=>{if(c.dataset.tf0==null)c.dataset.tf0=c.innerHTML;if(!on){c.innerHTML=c.dataset.tf0;return}
+   const o=tfTxt({innerText:c.dataset.tf0.replace(/<[^>]+>/g,'')});if(/^合計/.test(o)){c.innerHTML='合計（篩選後）';return}
+   if(!tfNum(o)||o==='')return;const s=R.filter(r=>r.style.display!=='none').reduce((a,r)=>{const t=tfTxt(r.cells[i]).replace(/[,$ ]/g,'');return a+(isNaN(+t)?0:+t)},0);c.textContent=Math.round(s).toLocaleString()})}
  if(opt.after)opt.after(v,R.length,Object.keys(F).length)}
 function tfClear(key){delete TF[key];delete TFS[key];document.querySelectorAll('table').forEach(t=>{if(t.__tf&&t.__tf.key===key)tblF(t,key,t.__tf.opt)})}
 function tfClose(){const p=document.getElementById('tfP');if(p)p.remove();document.removeEventListener('mousedown',tfOut,true);TFP=null}
@@ -2699,6 +2704,9 @@ function applyTblFOverrides(){
   const key='inv|'+invType;
   tblF(tb,key,{skip:th=>/刪除|反審核/.test(th.textContent),after:(v,n,f)=>{const el=document.getElementById('invListN');if(!el)return;el.querySelector('.tfInfo')?.remove();
    if(f){const s=document.createElement('span');s.className='tfInfo';s.innerHTML=` <b style="color:var(--pri)">已篩選 ${f} 欄，顯示 ${v}／${n} 張</b> <a class="rg" onclick="tfClear('${key}')">清除篩選</a>`;el.appendChild(s)}}});
+  // 單據內的商品明細表（逐筆／矩陣）也加篩選；detT 自己有篩選，不重複加
+  document.querySelectorAll('#p-inv table').forEach((t,k)=>{if(t===tb||t.id==='detT'||!t.tHead||!t.tBodies[0])return;
+   tblF(t,'invd|'+invType+'|'+(typeof prevMode!=='undefined'?prevMode:'')+'|'+t.tHead.rows[0].cells.length,{skip:th=>/^(操作|刪除)$/.test(th.textContent.trim())})});
   // 表頭全選：只勾畫面上看得到的單
   const all=tb.tHead.querySelector('input[type=checkbox]');
   if(all){const vis=tfRows(tb).filter(r=>r.style.display!=='none').map(r=>(r.cells[1]?.innerText||'').trim()).filter(Boolean);all.checked=vis.length>0&&vis.every(no=>SEL.has(no))}
