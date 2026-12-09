@@ -659,7 +659,7 @@ function drawStore(){const s=STORES.find(x=>x.code===curStore),d=DETAIL[s.code]|
  }
  sdBody.innerHTML=b}
 // ===== 帳號與權限 =====
-const ROLES=['系統管理員','主管／督導','會計','倉管／採購','店長','店員','電商'];
+const ROLES=['系統管理員','主管／督導','會計','倉管／採購','店長','店員','電商','支付申請'];
 const BRANDS=['TAION','DENIM CASA'];
 const PERM=[
  ['看商品主檔','✔','✔','✔','✔','✔','✔','✔'],
@@ -681,8 +681,9 @@ const PERM=[
  ['倉庫／櫃點設定','✔','—','—','—','—','—','—'],
  ['帳號與權限','✔','—','—','—','—','—','—'],
 ];
-const SENS=[['看進價／成本',[1,0,1,0,0,0,0]],['改價',[1,1,0,0,1,0,0]],['作廢發票',[1,0,1,0,1,0,0]],['退貨不需審核',[1,1,0,0,1,0,0]]];
-const ROLE_SCOPE={'系統管理員':['全部','全部','全部'],'主管／督導':['全部','全部','全部'],'會計':['—','全部','—'],'倉管／採購':['所有倉庫','全部','全部'],'店長':['自己的櫃','所有直營專櫃、特賣、outlet','同上＋同公司的倉庫'],'店員':['自己的櫃','所有直營專櫃、特賣、outlet','同上＋同公司的倉庫'],'電商':['電商','直營專櫃、特賣、outlet、電商、新莊辦公室','新莊辦公室、瑕疵倉']};
+PERM.forEach(r=>r.push(r[0]==='會計帳'?'只填自己的支付憑單':'—'));
+const SENS=[['看進價／成本',[1,0,1,0,0,0,0,0]],['改價',[1,1,0,0,1,0,0,0]],['作廢發票',[1,0,1,0,1,0,0,0]],['退貨不需審核',[1,1,0,0,1,0,0,0]]];
+const ROLE_SCOPE={'系統管理員':['全部','全部','全部'],'主管／督導':['全部','全部','全部'],'會計':['—','全部','—'],'倉管／採購':['所有倉庫','全部','全部'],'店長':['自己的櫃','所有直營專櫃、特賣、outlet','同上＋同公司的倉庫'],'店員':['自己的櫃','所有直營專櫃、特賣、outlet','同上＋同公司的倉庫'],'電商':['電商','直營專櫃、特賣、outlet、電商、新莊辦公室','新莊辦公室、瑕疵倉'],'支付申請':['—','—','—']};
 const USERS=window.__USERS;
 const ALLROLE=['系統管理員','主管／督導','會計'];
 function stName(c){const x=STORES.find(y=>y.code===c);return x?x.n:''}
@@ -729,7 +730,8 @@ const GROUPS=[
  {id:'allm',n:'所有店倉（可管理）',d:'系統管理員、主管',m:{home:0,c:[...ALLC],s:[]},v:{c:[...ALLC],s:[]},t:{c:[...ALLC],s:[]}},
  {id:'allv',n:'所有店倉（只看）',d:'會計',m:{home:0,c:[],s:[]},v:{c:[...ALLC],s:[]},t:{c:[],s:[]}},
 ];
-const ROLEG={'系統管理員':'allm','主管／督導':'allm','會計':'allv','倉管／採購':'wh','店長':'sales','店員':'sales','電商':'ec'};
+const ROLEG={'系統管理員':'allm','主管／督導':'allm','會計':'allv','倉管／採購':'wh','店長':'sales','店員':'sales','電商':'ec','支付申請':'none'};
+GROUPS.push({id:'none',n:'不需店倉',d:'支付申請（只用會計帳的支付憑單）',m:{home:0,c:[],s:[]},v:{c:[],s:[]},t:{c:[],s:[]}});
 const GG=id=>GROUPS.find(g=>g.id===id);
 function groupScope(g,u){const sc={};STORES.forEach(x=>{const r={};for(const f of ['m','v','t'])r[f]=+(g[f].c.includes(x.code[0])||g[f].s.includes(x.code)||(f==='m'&&!!g.m.home&&!!u&&x.code===u.home));if(r.m){r.v=1;r.t=1}sc[x.code]=r});return sc}
 function eff(u){return u.grp?groupScope(GG(u.grp),u):u.sc}
@@ -1786,7 +1788,7 @@ async function uCreate(){pmErr.textContent='';const ok=document.getElementById('
   ok.disabled=true;ok.textContent='建立中…';
   await fnCall({action:'create',emp_no:emp,name:nuName.value.trim(),email,password:pw,role:nuRole.value,home_store:nuHome.value,job:nuJob.value.trim(),brands});
   await reloadUsers(emp);
-  pmShell('✅ 帳號建好了',`<div style="font-size:15px;line-height:2;margin-top:8px">請把下面資料交給 <b>${esc(nuName.value)}</b>：<div class="card" style="margin-top:6px;font-family:monospace">網址：https://uwako-erp.github.io/<br>帳號：${esc(email)}<br>密碼：${esc(pw)}</div><div class="muted" style="font-size:12px">這個視窗關掉後就看不到密碼了；忘記的話，在人員基本資料按「重設密碼」</div></div>`,`<button class="btn pri" onclick="pmClose()">知道了</button>`)}
+  pmShell('✅ 帳號建好了',`<div style="font-size:15px;line-height:2;margin-top:8px">請把下面資料交給 <b>${esc(nuName.value)}</b>：<div class="card" style="margin-top:6px;font-family:monospace">網址：https://uwako-erp.github.io/${nuRole.value==='支付申請'?'acct.html':''}<br>帳號：${esc(email)}<br>密碼：${esc(pw)}</div>${nuRole.value==='支付申請'?'<div class="muted" style="font-size:12px">支付申請的人點網址登入後直接到「支付憑單」，只看得到自己申請的單</div>':''}<div class="muted" style="font-size:12px">這個視窗關掉後就看不到密碼了；忘記的話，在人員基本資料按「重設密碼」</div></div>`,`<button class="btn pri" onclick="pmClose()">知道了</button>`)}
  catch(e){pmErr.textContent='建立失敗：'+(e.message||e);ok.disabled=false;ok.textContent='建立帳號'}}
 async function uSave(){const u=U();if(!u||!u.uid)return;if(!isSysAdmin())return toast('只有系統管理員可以修改帳號');
  try{const g=id=>document.getElementById(id);
@@ -1922,6 +1924,7 @@ async function boot(){
   const {data:me,error:e1}=await sb.from('profiles').select('*').eq('id',session.user.id).maybeSingle();if(e1)throw e1;
   if(!me||!me.active){login.style.display='flex';lgErr.textContent='這個帳號還沒開通 ERP 權限，請找系統管理員';await sb.auth.signOut();return}
   ME=me;
+  if(me.role==='支付申請'){location.replace('acct.html');return} // 支付申請只用會計帳的支付憑單
   const [stores,prods,skus]=await Promise.all([fetchAll('stores','*','code'),fetchAll('products','*','code'),fetchAll('skus','*','barcode')]);
   const {data:profs,error:e2}=await sb.from('profiles').select('*').order('emp_no');if(e2)throw e2;
   window.__USERS=profs.map(mapU);
