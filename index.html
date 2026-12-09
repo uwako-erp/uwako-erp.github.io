@@ -2323,16 +2323,30 @@ function applySalesOverrides(){
  <div class="card" style="padding:0;overflow:auto;max-height:46vh"><table><thead><tr><th>單號</th><th>銷售日期</th><th>店倉</th><th>通路</th><th>類型</th><th>來源</th><th style="text-align:right">件數</th><th style="text-align:right">金額</th><th>狀態</th><th>備註</th></tr></thead><tbody id="salList"></tbody></table></div>
  <div id="salDet" style="margin-top:14px"></div>`;
  const ref=document.getElementById('p-shop');ref.parentNode.insertBefore(sec,ref);
- const _g=go;go=function(p){_g(p);if(p==='sales'){document.querySelectorAll('#nav a[data-p]').forEach(x=>x.classList.toggle('on',x.dataset.p==='sales'));ttl.textContent='銷售單';drawSales()}};
+ const _g=go;go=function(p){_g(p);if(p==='shop')ttl.textContent='Shopify 訂單';if(p==='sales'){document.querySelectorAll('#nav a[data-p]').forEach(x=>x.classList.toggle('on',x.dataset.p==='sales'));ttl.textContent='銷售單';drawSales()}};
+ // Shopify 訂單頁下方：列出日曜已入帳的官網銷售（每天一張）
+ if(typeof drawShop==='function'){const _ds=drawShop;drawShop=function(){_ds();salShopCard()}}
 }
+async function salShopCard(){
+ if(!SAL){try{SAL=(await fetchAll('sales','*','no')).sort((a,b)=>String(b.date).localeCompare(String(a.date))||b.no.localeCompare(a.no))}catch(e){return}}
+ const old=document.getElementById('salShopBox');if(old)old.remove();
+ const L=SAL.filter(s=>s.store==='E01'&&s.src==='日曜');if(!L.length)return;
+ const q=L.reduce((a,s)=>a+(+s.qty||0),0),amt=L.reduce((a,s)=>a+(+s.amount||0),0);
+ const d=document.createElement('div');d.id='salShopBox';d.className='card';d.style.marginTop='16px';
+ d.innerHTML=`<div style="display:flex;align-items:center;gap:12px;margin-bottom:10px;flex-wrap:wrap"><b style="font-size:15px">📒 日曜已入帳的官網銷售（#1049 以前）</b><span class="muted" style="font-size:13px">${L.length} 張・${q} 件・$${amt.toLocaleString()}（含電商運費）・每天一張，點一列看明細</span></div>
+ <div style="overflow:auto;max-height:420px"><table><thead><tr><th>單號</th><th>銷售日期</th><th style="text-align:right">件數</th><th style="text-align:right">金額</th><th>備註</th></tr></thead><tbody>
+ ${L.map(s=>`<tr class="click" onclick="salGoto('${s.no}')"><td class="mono">${salE(s.no)}</td><td>${s.date}</td><td style="text-align:right">${s.qty}</td><td style="text-align:right">$${(+s.amount||0).toLocaleString()}</td><td class="muted" style="font-size:12px">${salE(s.memo||'')}</td></tr>`).join('')}
+ </tbody></table></div>`;
+ shopBody.appendChild(d)}
+async function salGoto(no){go('sales');await drawSales();salSt.value='E01';drawSales();salShow(no)}
 const salSN=c=>((window.__STORES||[]).find(s=>s.code===c)||{}).n||c;
 const salSrc=s=>s.src==='日曜'?'日曜匯入':s.src==='POS'?'POS':s.shop_order?'Shopify 匯入':(s.src||'');
 const salE=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 async function salReload(){SAL=null;SALL={};SALCUR=null;drawSales()}
 async function drawSales(){
  if(!SAL){salList.innerHTML='<tr><td colspan="10" class="muted">讀取中…</td></tr>';
-  try{SAL=(await fetchAll('sales','*','no')).sort((a,b)=>String(b.date).localeCompare(String(a.date))||b.no.localeCompare(a.no))}catch(e){salList.innerHTML=`<tr><td colspan="10" style="color:var(--bad)">讀取失敗：${salE(e.message||e)}</td></tr>`;return}
-  const cs=[...new Set(SAL.map(s=>s.store))];salSt.innerHTML='<option value="">全部店倉</option>'+cs.map(c=>`<option value="${c}">${salE(salSN(c))}</option>`).join('')}
+  try{SAL=(await fetchAll('sales','*','no')).sort((a,b)=>String(b.date).localeCompare(String(a.date))||b.no.localeCompare(a.no))}catch(e){salList.innerHTML=`<tr><td colspan="10" style="color:var(--bad)">讀取失敗：${salE(e.message||e)}</td></tr>`;return}}
+ if(salSt.options.length<=1){const cs=[...new Set(SAL.map(s=>s.store))];salSt.innerHTML='<option value="">全部店倉</option>'+cs.map(c=>`<option value="${c}">${salE(salSN(c))}</option>`).join('')}
  const st=salSt.value,sr=salSrc.value,f=salF.value,t=salT.value,q=salQ.value.trim().toLowerCase();
  const L=SAL.filter(s=>(!st||s.store===st)&&(!sr||(sr==='EC'?!!s.shop_order:s.src===sr))&&(!f||s.date>=f)&&(!t||s.date<=t)&&(!q||(s.no+' '+(s.memo||'')+' '+(s.shop_order||'')).toLowerCase().includes(q)));
  const ok=L.filter(s=>s.st!=='已作廢');
