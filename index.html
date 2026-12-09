@@ -1963,9 +1963,15 @@ async function replBack(){const d=DOC();
 // 選單分頁：單據類型換了（例如補貨轉調撥、批次匯入），自動切到對應的選單頁
 function invSyncMode(){if(typeof INVM==='undefined'||!INVM[invMode]||INVM[invMode].k.includes(invType))return;const m=Object.keys(INVM).find(k=>INVM[k].k.includes(invType));if(!m)return;invMode=m;document.querySelectorAll('#nav a[data-p]').forEach(a=>a.classList.toggle('on',a.dataset.p===m));if(typeof ttl!=='undefined')ttl.textContent=INVM[m].t}
 // 選單數字（Henry 12/9）：採購＝還沒審核的採購單筆數；收貨＝還沒審核的收貨單筆數
-function invBadges(){const c={buy:DOCS.filter(x=>x.type==='採購'&&x.st===0).length,recv:DOCS.filter(x=>x.type==='收貨'&&x.st===0).length};
- for(const k in c){const a=document.querySelector(`#nav a[data-p="${k}"]`);if(!a)continue;let b=a.querySelector('.navCnt');if(!b){b=document.createElement('span');b.className='navCnt';b.style.cssText='margin-left:6px;color:#ffd479;font-weight:700;font-size:13px';a.appendChild(b)}b.textContent=c[k]?`(${c[k]})`:''}}
-// 採購單審核後，自動建一張收貨單草稿（帶入這張採購單），之後在「收貨」頁補收貨日期、費用再審核
+function invPOwait(){return DOCS.filter(x=>x.type==='採購'&&x.db&&(x.st===1||x.st===2)&&!DOCS.some(y=>y.type==='收貨'&&y.st===0&&y.po===x.no))}
+function invBadges(){if(typeof DOCS==='undefined')return;const c={buy:DOCS.filter(x=>x.type==='採購'&&x.st===0).length,recv:DOCS.filter(x=>x.type==='收貨'&&x.st===0).length+invPOwait().length};
+ for(const k in c){const a=document.querySelector(`#nav a[data-p="${k}"]`);if(!a)continue;let b=a.querySelector('.navCnt');if(!b){b=document.createElement('span');b.className='navCnt';b.style.cssText='margin-left:8px;background:#e5484d;color:#fff;font-weight:700;font-size:12px;line-height:18px;min-width:18px;padding:0 6px;border-radius:9px;display:inline-block;text-align:center';a.appendChild(b)}
+  b.textContent=c[k]?`(${c[k]})`:'';b.style.display=c[k]?'inline-block':'none';b.title=k==='buy'?'還沒審核的採購單':'還沒審核的收貨單（含已審核、等著收貨的採購單）'}}
+// 打開「收貨」頁時：已審核、還在等到貨、又還沒有收貨單草稿的採購單，自動各建一張草稿
+let invAutoBusy=false;
+async function invAutoAll(){if(invAutoBusy||!(canCost()||['倉管／採購','主管／督導'].includes(ME.role)))return;const L=invPOwait();if(!L.length)return;invAutoBusy=true;const made=[];
+ try{for(const p of L){const rv=await invAutoRV(p.no);if(rv)made.push(rv)}}finally{invAutoBusy=false}
+ if(made.length){invType='收貨';drawInv();toast(`✔ 已把 ${made.length} 張待到貨的採購單自動轉成收貨單草稿：${made.join('、')}`)}}// 採購單審核後，自動建一張收貨單草稿（帶入這張採購單），之後在「收貨」頁補收貨日期、費用再審核
 async function invAutoRV(no){if(DOCS.some(x=>x.type==='收貨'&&x.st===0&&x.po===no))return null;
  const keep={t:invType,c:curDoc,w:winOpen};let rv=null;
  try{invType='收貨';await newDoc();const d=DOC();if(d&&d.type==='收貨'&&d.st===0){poImport(no);d.po=no;await saveDraft();rv=d.no}}
@@ -1992,6 +1998,8 @@ function invPost(d){if(!d||typeof invDoc==='undefined')return;
    const n=document.createElement('div');n.style.cssText='margin:-4px 0 10px;padding:8px 12px;background:#fff7e6;border:1px solid #f0cf9a;border-radius:8px;font-size:13px;color:#8a5a00';
    n.textContent='🔒 已審核：付款與到岸費用已鎖定。要修改請在列表按「↩ 反審核」退回草稿，改好再審核（成本會重新計算）';fc.insertBefore(n,fc.children[1])}}}
 function applyInvOverrides(){
+ setTimeout(invBadges,0);
+ const _oi=openInv;openInv=function(m){_oi(m);if(m==='recv')invAutoAll()};
  ITYPES['入庫'].rs.unshift('期初庫存');
  const asL=invAs.closest('label');if(asL)asL.style.display='none';invAs.value=canCost()?'admin':'staff';
  poLeft=function(po){return po.lines.map(x=>({...x,left:Math.max(0,x.q-(x.r||0))}))};
