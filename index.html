@@ -195,7 +195,7 @@ h3{margin:0 0 12px;font-size:15px}
       <div class="grp">之後階段（可先看草稿）</div>
       <a data-p="reports">📊 報表中心<span class="tag-later">草稿</span></a>
       <a data-p="acct">📒 會計<span class="tag-later">草稿</span></a>
-      <a data-p="buy">🚚 進貨<span class="tag-later">草稿</span></a>
+      <a data-p="buy">🚚 採購／收貨<span class="tag-later">草稿</span></a>
       <a data-p="inv">📦 調撥／補貨<span class="tag-later">草稿</span></a>
       <a data-p="io">📥 出入庫<span class="tag-later">草稿</span></a>
       <a data-p="count">📋 盤點<span class="tag-later">草稿</span></a>
@@ -701,7 +701,7 @@ const PERM=[
  ['看商品主檔','✔','✔','✔','✔','✔','✔','✔'],
  ['新增／修改商品、售價','✔','—','—','✔','—','—','—'],
  ['🔑 看進價／成本（含毛利報表）','✔','—','✔','—','—','—','—'],
- ['進貨單','✔','看','看','✔','—','—','—'],
+ ['採購單／收貨單','✔','看','看','✔','—','—','—'],
  ['入庫／出庫單（店員選單不顯示）','✔','看','看','✔','—','—','—'],
  ['開調撥單（調出）','✔','✔','—','✔','✔','✔','✔'],
  ['調撥點收（調入）','✔','✔','—','✔','✔','✔','✔'],
@@ -836,8 +836,8 @@ function drawUTable(){const q=tq2.value.trim().toLowerCase(),r=tRole.value,h=tHo
  uTblN.textContent=`共 ${L.length} 人；點任一列進入人員設定。「顯示個資欄位」和匯出個資只有「人事」權限的人可以用，每次匯出都留紀錄（誰、何時、匯出哪些欄位）`}
 USERS.forEach(u=>{u.grp=ROLEG[u.role];u.sc=null});
 drawUV();drawUList();drawUser();
-// ===== 第 2 段：庫存單據（進貨／入庫／出庫／調撥） =====
-const ITYPES={'進貨':{pre:'PI',st:['草稿','已審核入庫'],rs:['採購進貨','廠商補貨']},'入庫':{pre:'IN',st:['草稿','已審核入庫'],rs:['盤盈','客退回倉','樣品歸還','其他']},'出庫':{pre:'OT',st:['草稿','已審核出庫'],rs:['報廢','贈品','員購','盤虧','退廠','其他']},'調撥':{pre:'AT',st:['草稿','已出貨（在途）','已點收','完成'],rs:['補貨','客訂','集中轉調','退倉','瑕疵回倉','借用']},'補貨':{pre:'PA',st:['申請中','已審核','已配貨（轉調撥單）'],rs:['缺碼補貨','新品鋪貨','活動備貨']},'盤點':{pre:'CT',st:['盤點中','已提交（看差異）','已審核（產生盈虧單）'],rs:[]}};
+// ===== 第 2 段：庫存單據（採購／收貨／入庫／出庫／調撥） =====
+const ITYPES={'採購':{pre:'PR',st:['草稿','已審核（待到貨）','部分到貨','已全部到貨'],rs:['期貨','現貨','追加單']},'收貨':{pre:'RV',st:['草稿','已審核入庫'],rs:['採購收貨','廠商補貨']},'入庫':{pre:'IN',st:['草稿','已審核入庫'],rs:['盤盈','客退回倉','樣品歸還','其他']},'出庫':{pre:'OT',st:['草稿','已審核出庫'],rs:['報廢','贈品','員購','盤虧','退廠','其他']},'調撥':{pre:'AT',st:['草稿','已出貨（在途）','已點收','完成'],rs:['補貨','客訂','集中轉調','退倉','瑕疵回倉','借用']},'補貨':{pre:'PA',st:['申請中','已審核','已配貨（轉調撥單）'],rs:['缺碼補貨','新品鋪貨','活動備貨']},'盤點':{pre:'CT',st:['盤點中','已提交（看差異）','已審核（產生盈虧單）'],rs:[]}};
 const SKUS=[];P.slice(0,5).forEach(p=>p.colors.slice(0,2).forEach((c,ci)=>p.sizes.forEach((z,si)=>bc(p,ci,si)&&SKUS.push({bc:bc(p,ci,si),code:p.code,name:p.name,color:c[0]+' '+c[1],size:z,price:p.price||0}))));
 const L=(i,q)=>({...SKUS[i],q,r:null});
 const DOCS=[
@@ -845,8 +845,10 @@ const DOCS=[
  {no:'AT2612000060',type:'調撥',date:'2026-12-05',from:'W01',to:'K01',reason:'補貨',st:1,ship:'全虹物流',tn:'U2026120501',eta:'2026-12-06',memo:'',lines:[L(0,2),L(1,3),L(8,1)]},
  {no:'AT2612000058',type:'調撥',date:'2026-12-03',from:'W01',to:'D01',reason:'經銷出貨',st:3,ship:'全虹物流',tn:'U2026120301',eta:'2026-12-04',memo:'經銷出貨（聯合艾諾 GLR）',lines:[L(5,2),L(6,2)].map(x=>({...x,r:x.q}))},
  {no:'AT2611000041',type:'調撥',date:'2026-11-20',from:'K01',to:'W01',reason:'集中轉調',st:3,ship:'黑貓',tn:'9011-2200-31',eta:'2026-11-21',memo:'',lines:[L(9,2)].map(x=>({...x,r:x.q}))},
- {no:'PI2611000009',type:'進貨',date:'2026-11-12',wh:'W01',vendor:'株式會社D.O.N',reason:'採購進貨',st:1,memo:'',lines:[L(4,6),L(5,6)]},
- {no:'PI2612000012',type:'進貨',date:'2026-12-04',wh:'W01',vendor:'株式會社D.O.N',reason:'採購進貨',st:1,memo:'',lines:[L(0,6),L(1,6),L(2,6)]},
+ {no:'PR2610000005',type:'採購',date:'2026-10-12',wh:'W01',vendor:'株式會社D.O.N',reason:'期貨',st:3,memo:'26AW-01（USD，匯率 32.07）',lines:[L(4,6),L(5,6)]},
+ {no:'PR2611000007',type:'採購',date:'2026-11-23',wh:'W01',vendor:'株式會社D.O.N',reason:'期貨',st:2,memo:'26AW-03（已到 18 件，未交 6 件）',lines:[L(0,6),L(1,6),L(2,6),L(3,6)]},
+ {no:'RV2611000009',type:'收貨',date:'2026-11-12',wh:'W01',vendor:'株式會社D.O.N',reason:'採購收貨',st:1,memo:'對應採購單 PR2610000005',lines:[L(4,6),L(5,6)]},
+ {no:'RV2612000012',type:'收貨',date:'2026-12-04',wh:'W01',vendor:'株式會社D.O.N',reason:'採購收貨',st:1,memo:'對應採購單 PR2611000007（部分到貨）',lines:[L(0,6),L(1,6),L(2,6)]},
  {no:'IN2612000002',type:'入庫',date:'2026-12-05',wh:'K01',reason:'客退回倉',st:0,memo:'',lines:[L(4,1)]},
  {no:'OT2612000002',type:'出庫',date:'2026-12-05',wh:'W03',reason:'報廢',st:0,memo:'羽絨外洩',lines:[L(7,1)]},
  {no:'PA2612000005',type:'補貨',date:'2026-12-06',from:'W01',to:'K01',reason:'缺碼補貨',st:0,memo:'週末檔期前補碼',lines:[0,1,2,3].map(i=>({...SKUS[i],q:[2,1,0,2][i],av:[0,1,0,1][i],sold:[3,2,1,4][i],stock:[5,0,4,8][i],a:null,r:null}))},
@@ -854,7 +856,7 @@ const DOCS=[
  {no:'CT2611000002',type:'盤點',date:'2026-11-30',wh:'K01',mode:'抽盤',scope:'TAION 001ZML-1',snap:'2026-11-30 21:30',boxes:['1'],box:'1',st:2,memo:'月底抽盤',lines:[8,9,10,11,12].map((i,j)=>({...SKUS[i],book:[3,1,2,0,1][j],q:[3,0,2,1,1][j],bx:[['1'],[],['1'],['1'],['1']][j]}))},
  {no:'CT2612000003',type:'盤點',date:'2026-12-06',wh:'W02',mode:'全盤',scope:'',snap:'2026-12-06 09:30',boxes:['1','2'],box:'1',st:0,memo:'月底全盤',lines:[0,1,2,3,4,5,6,7].map(i=>({...SKUS[i],book:[2,1,3,0,2,1,1,2][i],q:[2,1,2,0,2,0,1,0][i],bx:[['1'],['1'],['1','2'],[],['2'],[],['2'],[]][i]}))},
 ];
-const INVM={buy:{k:['進貨'],t:'進貨（第 2 段草稿）'},inv:{k:['調撥','補貨'],t:'調撥／補貨（第 2 段草稿）'},io:{k:['入庫','出庫'],t:'出入庫（第 2 段草稿）'},count:{k:['盤點'],t:'盤點（第 2 段草稿）'}};
+const INVM={buy:{k:['採購','收貨'],t:'採購／收貨（第 2 段草稿）'},inv:{k:['調撥','補貨'],t:'調撥／補貨（第 2 段草稿）'},io:{k:['入庫','出庫'],t:'出入庫（第 2 段草稿）'},count:{k:['盤點'],t:'盤點（第 2 段草稿）'}};
 let winOpen=false,invMode='inv',invType='調撥',curDoc='AT2612000061',showImp=false;
 const DOC=()=>DOCS.find(d=>d.no===curDoc);
 const isAdmin=()=>invAs.value==='admin';
@@ -863,7 +865,7 @@ const SN=c=>c?c+' '+stName(c):'—';
 function drawInv(){
  invTypes.innerHTML=INVM[invMode].k.length<2?'':`<span style="display:inline-flex;border:1px solid var(--line);border-radius:7px;overflow:hidden;background:#fff">${INVM[invMode].k.map((k,i)=>{const n=DOCS.filter(d=>d.type===k&&d.st<ITYPES[k].st.length-1).length;return `<a onclick="invType='${k}';const f=DOCS.find(d=>d.type==='${k}');if(f)curDoc=f.no;drawInv()" style="padding:7px 18px;font-size:14px;cursor:pointer;${i?'border-left:1px solid var(--line);':''}${invType===k?'background:var(--pri);color:#fff;font-weight:600':''}">${k}${n?` <span style="font-size:11px;opacity:.8">(${n} 未完成)</span>`:''}</a>`}).join('')}</span>`;
  const T=ITYPES[invType],D=DOCS.filter(d=>d.type===invType&&(!invF.value||d.date>=invF.value)&&(!invT.value||d.date<=invT.value)),tr=invType==='調撥'||invType==='補貨';
- invList.innerHTML=`<thead><tr><th>單號</th><th>開單日期</th><th>${invType==='補貨'?'配貨中心 → 申請店':tr?'調出 → 調入':invType==='盤點'?'盤點倉庫':'倉庫'}</th>${invType==='進貨'?'<th>供應商</th>':''}<th>${invType==='盤點'?'方式':'原因'}</th><th style="text-align:right">${invType==='盤點'?'盤點數':invType==='補貨'?'申請數':'數量'}</th><th>狀態</th><th style="text-align:center;width:150px">刪除／反審核</th></tr></thead><tbody>${D.map(d=>`<tr class="click" onclick="curDoc='${d.no}';showImp=false;winOpen=false;drawInv()" ondblclick="curDoc='${d.no}';winOpen=true;drawInv()" style="${d.no===curDoc?'background:var(--pri-weak)':''}"><td class="mono"><b>${d.no}</b></td><td>${d.date}</td><td>${tr?`${SN(d.from)} → ${SN(d.to)}`:SN(d.wh)}</td>${invType==='進貨'?`<td>${d.vendor||''}</td>`:''}<td>${d.type==='盤點'?d.mode:d.reason}</td><td style="text-align:right">${d.lines.reduce((a,x)=>a+x.q,0)}</td><td>${stPill(d)}</td><td style="text-align:center" onclick="event.stopPropagation()">${d.st===0?(d.delAsk?`<span style="font-size:12px">確定刪除？</span> <a style="color:#fff;background:var(--bad);border-radius:4px;padding:1px 7px;cursor:pointer;font-size:12px" onclick="delDoc('${d.no}')">是</a> <a style="cursor:pointer;font-size:12px;color:var(--muted)" onclick="DOCS.find(x=>x.no==='${d.no}').delAsk=false;drawInv()">否</a>`:`<a title="刪除這張草稿" style="color:var(--bad);cursor:pointer;font-size:16px;font-weight:700" onclick="DOCS.find(x=>x.no==='${d.no}').delAsk=true;drawInv()">✕</a>`):(isAdmin()?(d.revAsk?`<span style="font-size:12px">反審核？</span> <a style="color:#fff;background:var(--warn);border-radius:4px;padding:1px 7px;cursor:pointer;font-size:12px" onclick="revDoc('${d.no}')">是</a> <a style="cursor:pointer;font-size:12px;color:var(--muted)" onclick="DOCS.find(x=>x.no==='${d.no}').revAsk=false;drawInv()">否</a>`:`<a title="退回草稿：已異動的庫存自動沖回，之後就能修改或刪除" style="cursor:pointer;font-size:12px;color:var(--warn);border:1px solid #f0cf9a;border-radius:5px;padding:2px 8px;white-space:nowrap" onclick="DOCS.find(x=>x.no==='${d.no}').revAsk=true;drawInv()">↩ 反審核</a>`):`<span class="muted" style="font-size:11px" title="只有主管／管理員可以反審核">需主管反審核</span>`)}</td></tr>`).join('')}</tbody>`;
+ invList.innerHTML=`<thead><tr><th>單號</th><th>開單日期</th><th>${invType==='補貨'?'配貨中心 → 申請店':tr?'調出 → 調入':invType==='盤點'?'盤點倉庫':'倉庫'}</th>${['採購','收貨'].includes(invType)?'<th>供應商</th>':''}<th>${invType==='盤點'?'方式':'原因'}</th><th style="text-align:right">${invType==='盤點'?'盤點數':invType==='補貨'?'申請數':'數量'}</th><th>狀態</th><th style="text-align:center;width:150px">刪除／反審核</th></tr></thead><tbody>${D.map(d=>`<tr class="click" onclick="curDoc='${d.no}';showImp=false;winOpen=false;drawInv()" ondblclick="curDoc='${d.no}';winOpen=true;drawInv()" style="${d.no===curDoc?'background:var(--pri-weak)':''}"><td class="mono"><b>${d.no}</b></td><td>${d.date}</td><td>${tr?`${SN(d.from)} → ${SN(d.to)}`:SN(d.wh)}</td>${['採購','收貨'].includes(invType)?`<td>${d.vendor||''}</td>`:''}<td>${d.type==='盤點'?d.mode:d.reason}</td><td style="text-align:right">${d.lines.reduce((a,x)=>a+x.q,0)}</td><td>${stPill(d)}</td><td style="text-align:center" onclick="event.stopPropagation()">${d.st===0?(d.delAsk?`<span style="font-size:12px">確定刪除？</span> <a style="color:#fff;background:var(--bad);border-radius:4px;padding:1px 7px;cursor:pointer;font-size:12px" onclick="delDoc('${d.no}')">是</a> <a style="cursor:pointer;font-size:12px;color:var(--muted)" onclick="DOCS.find(x=>x.no==='${d.no}').delAsk=false;drawInv()">否</a>`:`<a title="刪除這張草稿" style="color:var(--bad);cursor:pointer;font-size:16px;font-weight:700" onclick="DOCS.find(x=>x.no==='${d.no}').delAsk=true;drawInv()">✕</a>`):(isAdmin()?(d.revAsk?`<span style="font-size:12px">反審核？</span> <a style="color:#fff;background:var(--warn);border-radius:4px;padding:1px 7px;cursor:pointer;font-size:12px" onclick="revDoc('${d.no}')">是</a> <a style="cursor:pointer;font-size:12px;color:var(--muted)" onclick="DOCS.find(x=>x.no==='${d.no}').revAsk=false;drawInv()">否</a>`:`<a title="退回草稿：已異動的庫存自動沖回，之後就能修改或刪除" style="cursor:pointer;font-size:12px;color:var(--warn);border:1px solid #f0cf9a;border-radius:5px;padding:2px 8px;white-space:nowrap" onclick="DOCS.find(x=>x.no==='${d.no}').revAsk=true;drawInv()">↩ 反審核</a>`):`<span class="muted" style="font-size:11px" title="只有主管／管理員可以反審核">需主管反審核</span>`)}</td></tr>`).join('')}</tbody>`;
  invListN.textContent=((invF.value||invT.value)?`期間 ${invF.value||'…'} ～ ${invT.value||'…'}：共 ${D.length} 張。`:'')+(invType==='補貨'?'門市提出申請 → 配貨中心審核、填配貨數 → 一鍵轉成調撥單出貨；配不足的記成欠貨':invType==='盤點'?'盤點時可以多人分箱號同時掃，最後合併；提交後先看差異，審核才調整庫存':tr?`在途 ${D.filter(d=>d.st===1).length} 張：已出貨、調入櫃還沒點收的貨，兩邊庫存都看得到「在途」`:'');
  batBtn.style.display=invType==='調撥'?'':'none';
  drawDoc();if(invView==='det')drawDet(D);else invQ.style.display='none';
@@ -871,14 +873,14 @@ function drawInv(){
 let invView='list',DF={},DSORT=null,dfOpen=null,dfT='',_dv=[],_R=[],_C=[];
 const NUMC=['差異成本','差異金額','吊牌價','成本價','成本額','數量','收貨數','帳面數','實盤數','差異'];
 function detCols(tr){const a=detCols0(tr).filter(x=>x!=='條碼');a.push('條碼');return a}
-function detCols0(tr){if(invType==='進貨')return ['單號','進貨日期','狀態','廠商','入庫倉','原因','條碼','貨號','品名','顏色','尺碼','吊牌價','數量',...(isAdmin()?['成本價','成本額']:[])];if(invType==='盤點')return ['單號','盤點日期','狀態','店倉','盤點方式','箱號','條碼','貨號','品名','顏色','尺碼','吊牌價','帳面數','實盤數','差異','差異金額',...(isAdmin()?['成本價','差異成本']:[])];return tr?['單號','開單日期','狀態','調出','調入','原因','條碼','貨號','品名','顏色','尺碼','數量','收貨數']:['單號','開單日期','狀態','店倉','原因','條碼','貨號','品名','顏色','尺碼','數量']}
+function detCols0(tr){if(['採購','收貨'].includes(invType))return ['單號','單據日期','狀態','廠商','入庫倉','原因','條碼','貨號','品名','顏色','尺碼','吊牌價','數量',...(isAdmin()?['成本價','成本額']:[])];if(invType==='盤點')return ['單號','盤點日期','狀態','店倉','盤點方式','箱號','條碼','貨號','品名','顏色','尺碼','吊牌價','帳面數','實盤數','差異','差異金額',...(isAdmin()?['成本價','差異成本']:[])];return tr?['單號','開單日期','狀態','調出','調入','原因','條碼','貨號','品名','顏色','尺碼','數量','收貨數']:['單號','開單日期','狀態','店倉','原因','條碼','貨號','品名','顏色','尺碼','數量']}
 function drawDet(D){
  if(dfT!==invType){DF={};DSORT=null;dfOpen=null;dfT=invType}
  const tr=invType==='調撥'||invType==='補貨';invQ.style.display='flex';
  if(!qFrom.options.length){const o='<option value="">（全部）</option>'+STORES.map(s=>`<option value="${s.code}">${s.code} ${s.n}</option>`).join('');qFrom.innerHTML=o;qTo.innerHTML=o}
- qToW.style.display=tr?'':'none';qFromL.textContent=tr?'調出店倉':invType==='進貨'?'入庫倉':'店倉';
+ qToW.style.display=tr?'':'none';qFromL.textContent=tr?'調出店倉':['採購','收貨'].includes(invType)?'入庫倉':'店倉';
  const k=qSku.value.trim().toLowerCase();
- const base=D.filter(d=>(!qFrom.value||(tr?d.from:d.wh)===qFrom.value)&&(!tr||!qTo.value||d.to===qTo.value)).flatMap(d=>d.lines.map(x=>({no:d.no,'單號':d.no,'開單日期':d.date,'狀態':ITYPES[d.type].st[d.st],'調出':SN(d.from),'調入':SN(d.to),'店倉':SN(d.wh||d.from),'原因':d.reason||'','條碼':x.bc,'貨號':x.code,'品名':x.name,'顏色':x.color,'尺碼':x.size,'數量':x.q,'收貨數':x.r==null?'':x.r,'進貨日期':d.date,'廠商':d.vendor||'','入庫倉':SN(d.wh),'吊牌價':x.price,'成本價':Math.round(x.price*.48),'成本額':Math.round(x.price*.48)*x.q,'盤點日期':d.date,'盤點方式':d.mode||'','箱號':(x.bx||[]).join('、'),'帳面數':x.book??'','實盤數':x.q,'差異':x.book==null?'':x.q-x.book,'差異金額':x.book==null?'':(x.q-x.book)*(x.price||0),'差異成本':x.book==null?'':(x.q-x.book)*Math.round(x.price*.48)}))).filter(r=>!k||(r['條碼']+r['貨號']+r['品名']).toLowerCase().includes(k));
+ const base=D.filter(d=>(!qFrom.value||(tr?d.from:d.wh)===qFrom.value)&&(!tr||!qTo.value||d.to===qTo.value)).flatMap(d=>d.lines.map(x=>({no:d.no,'單號':d.no,'開單日期':d.date,'狀態':ITYPES[d.type].st[d.st],'調出':SN(d.from),'調入':SN(d.to),'店倉':SN(d.wh||d.from),'原因':d.reason||'','條碼':x.bc,'貨號':x.code,'品名':x.name,'顏色':x.color,'尺碼':x.size,'數量':x.q,'收貨數':x.r==null?'':x.r,'單據日期':d.date,'廠商':d.vendor||'','入庫倉':SN(d.wh),'吊牌價':x.price,'成本價':Math.round(x.price*.48),'成本額':Math.round(x.price*.48)*x.q,'盤點日期':d.date,'盤點方式':d.mode||'','箱號':(x.bx||[]).join('、'),'帳面數':x.book??'','實盤數':x.q,'差異':x.book==null?'':x.q-x.book,'差異金額':x.book==null?'':(x.q-x.book)*(x.price||0),'差異成本':x.book==null?'':(x.q-x.book)*Math.round(x.price*.48)}))).filter(r=>!k||(r['條碼']+r['貨號']+r['品名']).toLowerCase().includes(k));
  const C=detCols(tr),pass=(r,skip)=>C.every(c=>c===skip||!DF[c]||DF[c].has(String(r[c])));
  let R=base.filter(r=>pass(r));
  if(DSORT){const{c,dir}=DSORT;R.sort((a,b)=>(typeof a[c]==='number'&&typeof b[c]==='number'?a[c]-b[c]:String(a[c]).localeCompare(String(b[c]),'zh-Hant',{numeric:true}))*dir)}
@@ -892,7 +894,7 @@ function drawDet(D){
  invList.innerHTML=`<thead><tr>${C.map(th).join('')}</tr></thead><tbody>${R.map(r=>`<tr style="cursor:pointer" onclick="curDoc='${r.no}';winOpen=true;drawInv()">${C.map(c=>`<td style="${c==='成本價'||c==='成本額'||c==='差異成本'?'color:#9a6b00;':''}${(c==='差異'||c==='差異金額'||c==='差異成本')&&r[c]!==''&&r[c]!==0?(r[c]<0?'color:var(--bad);font-weight:700;':'color:var(--ok);font-weight:700;'):''}${NUMC.includes(c)?'text-align:right;':''}${c==='單號'||c==='條碼'?'font-family:monospace;':''}white-space:nowrap">${r[c]}</td>`).join('')}</tr>`).join('')||`<tr><td colspan="${C.length}" class="muted" style="text-align:center;padding:20px">沒有符合條件的明細</td></tr>`}</tbody>`;
  const nf=Object.keys(DF).length+(DSORT?1:0);
  const ct=invType==='盤點',dif=R.filter(r=>r['差異']!==''&&r['差異']!==0);
- invListN.innerHTML=`共 <b>${R.length}</b> 筆明細、${new Set(R.map(r=>r.no)).size} 張單，${ct?`帳面 <b>${R.reduce((a,r)=>a+(+r['帳面數']||0),0)}</b>、實盤 <b>${R.reduce((a,r)=>a+r['實盤數'],0)}</b>、有差異 <b style="color:var(--bad)">${dif.length}</b> 筆（盤盈 ${dif.filter(r=>r['差異']>0).reduce((a,r)=>a+r['差異'],0)}／盤虧 ${dif.filter(r=>r['差異']<0).reduce((a,r)=>a+r['差異'],0)}）<br>帳面金額 <b>${R.reduce((a,r)=>a+(+r['帳面數']||0)*r['吊牌價'],0).toLocaleString()}</b>、實盤金額 <b>${R.reduce((a,r)=>a+r['實盤數']*r['吊牌價'],0).toLocaleString()}</b>、盤盈金額 <b style="color:var(--ok)">${dif.filter(r=>r['差異']>0).reduce((a,r)=>a+r['差異金額'],0).toLocaleString()}</b>、盤虧金額 <b style="color:var(--bad)">${dif.filter(r=>r['差異']<0).reduce((a,r)=>a+r['差異金額'],0).toLocaleString()}</b>、淨差異 <b>${R.reduce((a,r)=>a+(+r['差異金額']||0),0).toLocaleString()}</b>（以吊牌價計）${isAdmin()?`<br><span style="color:#9a6b00">🔒 成本：盤盈 <b>${dif.filter(r=>r['差異']>0).reduce((a,r)=>a+r['差異成本'],0).toLocaleString()}</b>、盤虧 <b>${dif.filter(r=>r['差異']<0).reduce((a,r)=>a+r['差異成本'],0).toLocaleString()}</b>、淨差異 <b>${R.reduce((a,r)=>a+(+r['差異成本']||0),0).toLocaleString()}</b></span>`:''}　<a class="rg" onclick="ctDiff()">只看有差異</a>`:`數量合計 <b>${R.reduce((a,r)=>a+r['數量'],0)}</b>、吊牌金額 <b>${R.reduce((a,r)=>a+r['吊牌價']*r['數量'],0).toLocaleString()}</b>${invType==='進貨'?`${isAdmin()?`、成本合計 <b style="color:#9a6b00">${R.reduce((a,r)=>a+r['成本額'],0).toLocaleString()}</b> 🔒`:''}`:''}`}${nf?`　<a class="rg" onclick="DF={};DSORT=null;drawInv()">✕ 清除表頭篩選</a>`:''}　<a class="rg" onclick="expDet()">⬇ 匯出 Excel（明細）</a>　<a class="rg" onclick="expDetMtx()">⬇ 匯出多維（貨號＋顏色，尺碼橫排）</a>　點任一列可開啟那張單`;
+ invListN.innerHTML=`共 <b>${R.length}</b> 筆明細、${new Set(R.map(r=>r.no)).size} 張單，${ct?`帳面 <b>${R.reduce((a,r)=>a+(+r['帳面數']||0),0)}</b>、實盤 <b>${R.reduce((a,r)=>a+r['實盤數'],0)}</b>、有差異 <b style="color:var(--bad)">${dif.length}</b> 筆（盤盈 ${dif.filter(r=>r['差異']>0).reduce((a,r)=>a+r['差異'],0)}／盤虧 ${dif.filter(r=>r['差異']<0).reduce((a,r)=>a+r['差異'],0)}）<br>帳面金額 <b>${R.reduce((a,r)=>a+(+r['帳面數']||0)*r['吊牌價'],0).toLocaleString()}</b>、實盤金額 <b>${R.reduce((a,r)=>a+r['實盤數']*r['吊牌價'],0).toLocaleString()}</b>、盤盈金額 <b style="color:var(--ok)">${dif.filter(r=>r['差異']>0).reduce((a,r)=>a+r['差異金額'],0).toLocaleString()}</b>、盤虧金額 <b style="color:var(--bad)">${dif.filter(r=>r['差異']<0).reduce((a,r)=>a+r['差異金額'],0).toLocaleString()}</b>、淨差異 <b>${R.reduce((a,r)=>a+(+r['差異金額']||0),0).toLocaleString()}</b>（以吊牌價計）${isAdmin()?`<br><span style="color:#9a6b00">🔒 成本：盤盈 <b>${dif.filter(r=>r['差異']>0).reduce((a,r)=>a+r['差異成本'],0).toLocaleString()}</b>、盤虧 <b>${dif.filter(r=>r['差異']<0).reduce((a,r)=>a+r['差異成本'],0).toLocaleString()}</b>、淨差異 <b>${R.reduce((a,r)=>a+(+r['差異成本']||0),0).toLocaleString()}</b></span>`:''}　<a class="rg" onclick="ctDiff()">只看有差異</a>`:`數量合計 <b>${R.reduce((a,r)=>a+r['數量'],0)}</b>、吊牌金額 <b>${R.reduce((a,r)=>a+r['吊牌價']*r['數量'],0).toLocaleString()}</b>${['採購','收貨'].includes(invType)?`${isAdmin()?`、成本合計 <b style="color:#9a6b00">${R.reduce((a,r)=>a+r['成本額'],0).toLocaleString()}</b> 🔒`:''}`:''}`}${nf?`　<a class="rg" onclick="DF={};DSORT=null;drawInv()">✕ 清除表頭篩選</a>`:''}　<a class="rg" onclick="expDet()">⬇ 匯出 Excel（明細）</a>　<a class="rg" onclick="expDetMtx()">⬇ 匯出多維（貨號＋顏色，尺碼橫排）</a>　點任一列可開啟那張單`;
  _R=R;_C=C}
 function ctDiff(){const v=[...new Set(_R.map(r=>String(r['差異'])))].filter(x=>x!==''&&x!=='0');DF['差異']=new Set(v);drawInv()}
 function dfTog(c,i){const v=_dv[i];if(!DF[c])DF[c]=new Set(_dv);DF[c].has(v)?DF[c].delete(v):DF[c].add(v);if(_dv.every(x=>DF[c].has(x)))delete DF[c];drawInv()}
@@ -924,7 +926,7 @@ function drawPrev(){const d=DOC();if(invView!=='list'||!d||d.type!==invType){inv
  if(tr)info+=I('調出',SN(d.from))+I('調入',SN(d.to))+I('原因',d.reason)+I('物流',d.ship)+I('物流單號',d.tn)+I('預計到貨',d.eta)+(d.reason==='客訂'?I('客人',(d.cn||'')+' '+(d.ct||''))+I('POS 預購單號',d.co):'');
  else if(rp)info+=I('申請門市',SN(d.to))+I('配貨倉',SN(d.from))+I('轉出調撥單',d.at);
  else if(ct)info+=I('店倉',SN(d.wh))+I('盤點方式',d.mode)+I('範圍',d.scope)+I('基準時間',d.snap);
- else if(T==='進貨')info+=I('廠商',d.vendor)+I('入庫倉',SN(d.wh))+I('原因',d.reason);
+ else if(['採購','收貨'].includes(T))info+=I('廠商',d.vendor)+I('入庫倉',SN(d.wh))+I('原因',d.reason);
  else info+=I(T==='入庫'?'入庫倉':'出庫倉',SN(d.wh))+I('原因',d.reason);
  info+=I('備註',d.memo);
  const L=[...d.lines].sort((a,b)=>(a.code+a.color).localeCompare(b.code+b.color)||szSort(a.size,b.size));
@@ -959,13 +961,13 @@ function printDoc(){const d=DOC();if(!d)return;
  let info=I('開單日期',d.date)+I('狀態',ITYPES[T].st[d.st]);
  if(T==='調撥')info+=I('調出',SN(d.from))+I('調入',SN(d.to))+I('原因',d.reason)+I('物流',d.ship)+I('物流單號',d.tn)+I('預計到貨',d.eta)+(d.reason==='客訂'?I('客人',(d.cn||'')+' '+(d.ct||''))+I('POS 預購單號',d.co):'');
  else if(rp)info+=I('申請門市',SN(d.to))+I('配貨倉',SN(d.from))+(d.at?I('轉出調撥單',d.at):'');
- else if(T==='進貨')info+=I('廠商',d.vendor)+I('入庫倉',SN(d.wh))+I('原因',d.reason);
+ else if(['採購','收貨'].includes(T))info+=I('廠商',d.vendor)+I('入庫倉',SN(d.wh))+I('原因',d.reason);
  else info+=I(T==='入庫'?'入庫倉':'出庫倉',SN(d.wh))+I('原因',d.reason);
  const C=['#','貨號','品名','顏色','尺碼','吊牌價',...(rp?['申請數','配貨數']:['數量']),...(T==='調撥'?['收貨數']:[]),...(sc?['成本價','成本額']:[]),'條碼','✔'];
  const num=c=>['吊牌價','數量','申請數','配貨數','收貨數','成本價','成本額'].includes(c);
  const val=(x,i,c)=>({'#':i+1,'貨號':x.code,'品名':x.name,'顏色':x.color,'尺碼':x.size,'吊牌價':(x.price||0).toLocaleString(),'數量':x.q,'申請數':x.q,'配貨數':x.a??'','收貨數':x.r??'','成本價':Math.round(x.price*.48).toLocaleString(),'成本額':(Math.round(x.price*.48)*x.q).toLocaleString(),'條碼':x.bc,'✔':''})[c];
  const sum=c=>c==='吊牌價'?L.reduce((a,x)=>a+(x.price||0)*x.q,0).toLocaleString():c==='成本額'?L.reduce((a,x)=>a+Math.round(x.price*.48)*x.q,0).toLocaleString():c==='配貨數'?L.reduce((a,x)=>a+(x.a||0),0):c==='收貨數'?L.reduce((a,x)=>a+(x.r||0),0):['數量','申請數'].includes(c)?L.reduce((a,x)=>a+x.q,0):'';
- const sign=T==='調撥'?['調出經手','物流簽收','調入點收','店長審核']:T==='進貨'?['倉管點收','驗收','採購','主管']:rp?['門市申請','配貨審核','倉管揀貨','主管']:['經辦','倉管','主管'];
+ const sign=T==='調撥'?['調出經手','物流簽收','調入點收','店長審核']:['採購','收貨'].includes(T)?['倉管點收','驗收','採購','主管']:rp?['門市申請','配貨審核','倉管揀貨','主管']:['經辦','倉管','主管'];
  prtWin.innerHTML=`<div class="noprt" style="max-width:250mm;margin:0 auto 10px;display:flex;gap:8px;align-items:center;color:#fff;white-space:nowrap;flex-wrap:wrap">
   <b style="font-size:15px">🖨 列印預覽　${T}單 ${d.no}</b><span style="flex:1"></span>
   ${adm&&!rp?`<label style="font-size:13px;background:rgba(255,255,255,.15);padding:5px 10px;border-radius:6px;cursor:pointer"><input type="checkbox" ${prtCost?'checked':''} onchange="prtCost=this.checked;printDoc()"> 印出成本 🔒</label>`:''}
@@ -1104,7 +1106,7 @@ function drawDoc(){const d=DOC();if(!d||d.type!==invType){invDoc.innerHTML='';re
  let head='';
  if(tr)head=inp('開單日期',d.date,'',lock)+sel('調出店倉',fromOpts,d.from,"DOC().from=this.value;drawInv()",lock)+sel('調入店倉'+(adm?'':'（只列可調給的櫃）'),toOpts,d.to,"DOC().to=this.value;drawInv()",lock)+sel('調撥原因',T.rs,d.reason,"DOC().reason=this.value;drawInv()",lock)
   +sel('物流公司',['自送','全虹物流','祥億貨運','黑貓','新竹物流'],d.ship,"DOC().ship=this.value",d.st>1)+inp('物流單號',d.tn,"DOC().tn=this.value",d.st>1)+inp('預計到貨',d.eta,"DOC().eta=this.value",d.st>1)+inp('經辦人員',adm?'管理員':'示意人員2','',true)+(d.reason==='客訂'?inp('客人姓名',d.cn,"DOC().cn=this.value",d.st>2)+inp('客人電話',d.ct,"DOC().ct=this.value",d.st>2)+inp('POS 預購／訂金單號',d.co,"DOC().co=this.value",d.st>2,2):'')+inp('備註',d.memo,"DOC().memo=this.value",lock,4);
- else head=inp('開單日期',d.date,'',lock)+sel(d.type==='出庫'?'出庫倉庫':'入庫倉庫',all,d.wh,"DOC().wh=this.value",lock)+(d.type==='進貨'?sel('供應商',['株式會社D.O.N'],d.vendor,"DOC().vendor=this.value",lock):'')+sel(d.type+'原因（必填，會帶到會計傳票）',T.rs,d.reason,"DOC().reason=this.value",lock)+inp('經辦人員',adm?'管理員':'示意人員2','',true)+inp('備註',d.memo,"DOC().memo=this.value",lock,d.type==='進貨'?3:4);
+ else head=inp('開單日期',d.date,'',lock)+sel(d.type==='出庫'?'出庫倉庫':'入庫倉庫',all,d.wh,"DOC().wh=this.value",lock)+(['採購','收貨'].includes(d.type)?sel('供應商',['株式會社D.O.N'],d.vendor,"DOC().vendor=this.value",lock):'')+sel(d.type+'原因（必填，會帶到會計傳票）',T.rs,d.reason,"DOC().reason=this.value",lock)+inp('經辦人員',adm?'管理員':'示意人員2','',true)+inp('備註',d.memo,"DOC().memo=this.value",lock,['採購','收貨'].includes(d.type)?3:4);
  const recv=tr&&d.st>=1;
  const cost=x=>Math.round(x.price*.48);
  const rows=d.lines.map((x,i)=>{const diff=recv&&x.r!==null&&x.r!==x.q;return `<tr style="${diff?'background:#fff1f0':''}"><td class="muted">${i+1}</td><td class="mono">${x.bc}</td><td class="mono">${x.code}</td><td>${x.name}</td><td>${x.color}</td><td>${x.size}</td><td style="text-align:right">${x.price.toLocaleString()}</td><td style="text-align:right">${!lock?`<input type="number" min="0" value="${x.q}" onchange="DOC().lines[${i}].q=+this.value;drawInv()" style="width:56px;text-align:right;border:1px solid var(--line);border-radius:5px;padding:2px 4px">`:`<b>${x.q}</b>`}</td>${recv?`<td style="text-align:right"><b>${x.r??'—'}</b></td><td style="text-align:right;color:var(--bad);font-weight:600">${diff?(x.r-x.q>0?'+':'')+(x.r-x.q):''}</td>`:''}${adm?`<td style="text-align:right;color:#8a6d00">${cost(x).toLocaleString()}</td><td style="text-align:right;color:#8a6d00">${(cost(x)*x.q).toLocaleString()}</td>`:''}<td>${!lock?`<a style="color:var(--bad);cursor:pointer" onclick="DOC().lines.splice(${i},1);drawInv()">✕</a>`:''}</td></tr>`}).join('')||`<tr><td colspan="14" class="muted" style="text-align:center;padding:20px">還沒有商品：在下方掃條碼，或按「匯入 TXT」</td></tr>`;
@@ -1201,7 +1203,7 @@ let curCo='all';
 function setCo(v){curCo=v;renderStores();renderK()}
 function go(p){document.querySelectorAll('.page').forEach(e=>e.classList.toggle('on',e.id==='p-'+p));
  document.querySelectorAll('#nav a[data-p]').forEach(a=>a.classList.toggle('on',a.dataset.p===p||(p==='detail'&&a.dataset.p==='products')||(p==='store'&&a.dataset.p==='stores')));
- const T={home:'首頁',products:'商品主檔',detail:'商品明細',import:'商品匯入',stores:'倉庫／櫃點',users:'帳號與權限',mobile:'手機掃碼查詢',login:'登入畫面',reports:'報表中心（草稿）',acct:'會計（草稿）',store:'店倉資料',shop:'Shopify 訂單（第 3 段草稿）',inv:'進貨／入庫／出庫／調撥（第 2 段草稿）'};
+ const T={home:'首頁',products:'商品主檔',detail:'商品明細',import:'商品匯入',stores:'倉庫／櫃點',users:'帳號與權限',mobile:'手機掃碼查詢',login:'登入畫面',reports:'報表中心（草稿）',acct:'會計（草稿）',store:'店倉資料',shop:'Shopify 訂單（第 3 段草稿）',inv:'採購／收貨／入庫／出庫／調撥（第 2 段草稿）'};
  if(p==='shop'&&typeof drawShop==='function')drawShop();
  document.getElementById('ttl').textContent=T[p];document.getElementById('crumb').textContent=p==='detail'?'商品主檔 › '+cur.code:'';scrollTo(0,0)}
 document.querySelectorAll('#nav a[data-p]').forEach(a=>a.onclick=()=>a.dataset.p==='stores'?openStore2(curStore):INVM[a.dataset.p]?openInv(a.dataset.p):go(a.dataset.p));
