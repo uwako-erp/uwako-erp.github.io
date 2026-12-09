@@ -847,7 +847,7 @@ const DOCS=[
  {no:'AT2611000041',type:'調撥',date:'2026-11-20',from:'K01',to:'W01',reason:'集中轉調',st:3,ship:'黑貓',tn:'9011-2200-31',eta:'2026-11-21',memo:'',lines:[L(9,2)].map(x=>({...x,r:x.q}))},
  {no:'PR2610000005',type:'採購',date:'2026-10-12',wh:'W01',vendor:'株式會社D.O.N',reason:'期貨',st:3,memo:'26AW-01（USD，匯率 32.07）',lines:[L(4,6),L(5,6)]},
  {no:'PR2611000007',type:'採購',date:'2026-11-23',wh:'W01',vendor:'株式會社D.O.N',reason:'期貨',st:2,memo:'26AW-03（已到 18 件，未交 6 件）',lines:[L(0,6),L(1,6),L(2,6),L(3,6)]},
- {no:'RV2611000009',type:'收貨',date:'2026-11-12',wh:'W01',vendor:'株式會社D.O.N',reason:'採購收貨',st:1,memo:'對應採購單 PR2610000005',lines:[L(4,6),L(5,6)]},
+ {no:'RV2611000009',type:'收貨',date:'2026-11-12',wh:'W01',vendor:'株式會社D.O.N',reason:'採購收貨',st:1,memo:'對應採購單 PR2610000005',fee:{cur:'USD',rate:'32.07',fob:'15328.80',duty:'53696',freight:'15750',broker:'3200',trade:'210',bankType:'L/C',bank:'1850',vat:'27289',vatIn:false,alloc:'依金額比例'},lines:[L(4,6),L(5,6)]},
  {no:'RV2612000012',type:'收貨',date:'2026-12-04',wh:'W01',vendor:'株式會社D.O.N',reason:'採購收貨',st:1,memo:'對應採購單 PR2611000007（部分到貨）',lines:[L(0,6),L(1,6),L(2,6)]},
  {no:'IN2612000002',type:'入庫',date:'2026-12-05',wh:'K01',reason:'客退回倉',st:0,memo:'',lines:[L(4,1)]},
  {no:'OT2612000002',type:'出庫',date:'2026-12-05',wh:'W03',reason:'報廢',st:0,memo:'羽絨外洩',lines:[L(7,1)]},
@@ -1096,6 +1096,27 @@ function openInv(m){invMode=m;winOpen=false;if(!INVM[m].k.includes(invType))invT
 function stPill(d){const S=ITYPES[d.type].st,last=d.st===S.length-1;return `<span class="pill ${last?'p-ok':d.st===0?'p-gray':'p-warn'}">${S[d.st]}</span>`}
 function sel(lab,opts,v,on,dis){return `<div><label style="display:block;font-size:12px;color:var(--muted);margin-bottom:3px">${lab}</label><select ${dis?'disabled':''} onchange="${on}" style="width:100%;border:1px solid var(--line);border-radius:6px;padding:6px 8px;font-family:inherit;font-size:13px">${opts.map(o=>{const [val,t]=Array.isArray(o)?o:[o,o];return `<option value="${val}" ${val===v?'selected':''}>${t}</option>`}).join('')}</select></div>`}
 function inp(lab,v,on,dis,w){const ty=/基準時間/.test(lab)?'datetime-local':/日期|到貨/.test(lab)?'date':'text';if(ty==='datetime-local'&&v)v=String(v).replace(' ','T');return `<div style="grid-column:span ${w||1}"><label style="display:block;font-size:12px;color:var(--muted);margin-bottom:3px">${lab}</label><input type="${ty}" value="${v??''}" ${dis?'disabled':''} onchange="${on}" style="width:100%;border:1px solid var(--line);border-radius:6px;padding:6px 8px;font-family:inherit;font-size:13px"></div>`}
+// 收貨單到岸費用（費用可在審核後補登，存檔即時重算成本）
+const FEE0=()=>({cur:'USD',rate:'',fob:'',duty:'',freight:'',broker:'',trade:'',bankType:'L/C',bank:'',vat:'',vatIn:false,alloc:'依金額比例'});
+function feeSet(k,v){const f=DOC().fee;f[k]=v;drawInv()}
+function feeCard(d,adm){if(!adm)return `<div class="card" style="margin-bottom:14px"><h3>到岸費用 🔒</h3><div class="muted" style="font-size:13px">只有系統管理員、會計看得到</div></div>`;
+ d.fee=d.fee||FEE0();const f=d.fee,n=v=>+String(v).replace(/,/g,'')||0;
+ const I=(lab,k,ph)=>`<div><label style="display:block;font-size:12px;color:var(--muted);margin-bottom:3px">${lab}</label><input value="${f[k]}" placeholder="${ph||'0'}" onchange="feeSet('${k}',this.value)" style="width:100%;border:1px solid var(--line);border-radius:6px;padding:6px 8px;font-family:inherit;font-size:13px;text-align:right"></div>`;
+ const S=(lab,k,o)=>`<div><label style="display:block;font-size:12px;color:var(--muted);margin-bottom:3px">${lab}</label><select onchange="feeSet('${k}',this.value)" style="width:100%;border:1px solid var(--line);border-radius:6px;padding:6px 8px;font-family:inherit;font-size:13px">${o.map(x=>`<option ${x===f[k]?'selected':''}>${x}</option>`).join('')}</select></div>`;
+ const fobT=Math.round(n(f.fob)*n(f.rate)),fee=n(f.duty)+n(f.freight)+n(f.broker)+n(f.trade)+n(f.bank)+(f.vatIn?n(f.vat):0),tot=fobT+fee,qty=d.lines.reduce((a,x)=>a+x.q,0);
+ const empty=!n(f.duty)&&!n(f.freight)&&!n(f.bank);
+ return `<div class="card" style="margin-bottom:14px"><div style="display:flex;align-items:center;gap:10px"><h3 style="margin:0">💰 到岸費用 🔒</h3>${empty?'<span class="pill p-warn">費用待補登</span>':'<span class="pill p-ok">已登錄</span>'}<span style="flex:1"></span><span class="muted" style="font-size:12px">報關單、運費、銀行水單晚到也沒關係，審核後仍可補登；存檔即時重算成本</span></div>
+ <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px 16px;margin-top:12px">
+  ${S('幣別','cur',['USD','JPY','TWD'])}${I('實際匯率','rate','例：32.07')}${I('外幣貨款（'+f.cur+'）','fob')}<div><label style="display:block;font-size:12px;color:var(--muted);margin-bottom:3px">台幣貨款</label><input disabled value="${fobT.toLocaleString()}" style="width:100%;border:1px solid var(--line);border-radius:6px;padding:6px 8px;text-align:right;background:#f5f6f8"></div>
+  ${I('關稅','duty')}${I('海運／空運費','freight')}${I('報關費','broker')}${I('推廣貿易服務費','trade')}
+  ${S('付款方式（銀行手續費）','bankType',['L/C','T/T','O/A'])}${I(f.bankType+' 銀行手續費','bank')}${I('進口營業稅','vat')}<div><label style="display:block;font-size:12px;color:var(--muted);margin-bottom:3px">營業稅計入成本</label><label style="display:flex;align-items:center;gap:6px;font-size:13px;padding-top:6px;cursor:pointer"><input type="checkbox" ${f.vatIn?'checked':''} onchange="feeSet('vatIn',this.checked)"> ${f.vatIn?'計入':'不計入（進項可扣抵）'}</label></div>
+  ${S('費用攤提方式','alloc',['依金額比例','依件數'])}</div>
+ <div style="display:flex;gap:22px;flex-wrap:wrap;margin-top:14px;padding-top:12px;border-top:1px solid var(--line);font-size:14px">
+  <div>費用合計 <b>${fee.toLocaleString()}</b>${f.vatIn?'':' <span class="muted" style="font-size:12px">（不含營業稅）</span>'}</div>
+  <div>到岸總成本 <b style="color:#8a6d00">${tot.toLocaleString()}</b></div>
+  <div>費用率 <b>${fobT?(fee/fobT*100).toFixed(1)+'%':'—'}</b></div>
+  <div>平均每件到岸成本 <b style="color:#8a6d00">${qty&&tot?Math.round(tot/qty).toLocaleString():'—'}</b></div></div>
+ <div class="muted" style="font-size:12px;margin-top:8px">L/C＝信用狀、T/T＝電匯、O/A＝記帳付款（放帳）。費用${f.alloc==='依金額比例'?'依每列貨款金額比例':'依件數平均'}攤到每件，更新商品成本；已賣出部分自動產生成本調整（已關帳月份記到補登當月）</div></div>`}
 function drawDoc(){const d=DOC();if(!d||d.type!==invType){invDoc.innerHTML='';return}
  if(d.type==='盤點')return drawCount(d);if(d.type==='補貨')return drawRepl(d);
  const T=ITYPES[d.type],tr=d.type==='調撥',lock=d.st>0,adm=isAdmin(),sc=staffScope();
@@ -1125,6 +1146,7 @@ function drawDoc(){const d=DOC();if(!d||d.type!==invType){invDoc.innerHTML='';re
   <div class="steps" style="margin:14px 0 6px">${steps}</div><div class="muted" style="font-size:12px">${hint}</div></div>
  <div class="card" style="margin-bottom:14px"><div style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px 16px">${head}</div></div>
  ${imp}
+ ${d.type==='收貨'?feeCard(d,adm):''}
  <div class="card"><div style="overflow:auto"><table><thead><tr><th>#</th><th>條碼</th><th>貨號</th><th>品名</th><th>顏色</th><th>尺碼</th><th style="text-align:right">吊牌價</th><th style="text-align:right">${tr?'發貨數':'數量'}</th>${recv?'<th style="text-align:right">收貨數</th><th style="text-align:right">差異</th>':''}${adm?'<th style="text-align:right;color:#8a6d00">成本價 🔒</th><th style="text-align:right;color:#8a6d00">成本額 🔒</th>':''}<th></th></tr></thead><tbody>${rows}</tbody>
   <tfoot><tr style="font-weight:700"><td colspan="7" style="text-align:right">合計</td><td style="text-align:right">${sumQ}</td>${recv?`<td style="text-align:right">${sumR}</td><td style="text-align:right;color:var(--bad)">${hasDiff?(sumR-sumQ>0?'+':'')+(sumR-sumQ):''}</td>`:''}${adm?`<td></td><td style="text-align:right;color:#8a6d00">${sumC.toLocaleString()}</td>`:''}<td></td></tr></tfoot></table></div>
   ${canScan?`<div style="margin-top:12px;display:flex;gap:8px;align-items:center"><span style="font-size:20px">${d.st===0?'🔫':'📥'}</span><input id="scanIn" placeholder="${d.st===0?'掃描條碼或輸入貨號，按 Enter 加入（同一條碼再掃一次數量 +1）':'點收：掃描收到的商品條碼，按 Enter（收貨數 +1）'}" onkeydown="if(event.key==='Enter'){scan(this.value);this.value=''}" style="flex:1;border:2px solid var(--pri);border-radius:8px;padding:9px 12px;font-family:inherit;font-size:14px"></div><div class="muted" style="font-size:12px;margin-top:6px">設計稿可以點這些條碼模擬掃描：${samples}</div><div id="scanMsg" style="font-size:13px;margin-top:4px"></div>`:''}
