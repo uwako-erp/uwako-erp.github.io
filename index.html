@@ -415,7 +415,7 @@ h3{margin:0 0 12px;font-size:15px}
   <div style="margin-bottom:12px" id="uvSw"></div>
   <div id="uPeople" style="display:flex;gap:16px;align-items:flex-start">
     <div class="card" style="width:250px;flex-shrink:0;padding:10px;position:sticky;top:10px;max-height:calc(100vh - 120px);overflow:auto">
-      <div style="display:flex;gap:6px;margin-bottom:6px"><input id="uq" placeholder="搜尋姓名、工號、櫃點" oninput="drawUList()" style="flex:1;min-width:0;border:1px solid var(--line);border-radius:7px;padding:6px 8px;font-family:inherit;font-size:13px"><button class="btn pri sm" title="新增人員">＋</button></div>
+      <div style="display:flex;gap:6px;margin-bottom:6px"><input id="uq" placeholder="搜尋姓名、工號、櫃點" oninput="drawUList()" style="flex:1;min-width:0;border:1px solid var(--line);border-radius:7px;padding:6px 8px;font-family:inherit;font-size:13px"><button class="btn pri sm" title="新增人員" onclick="uNew()">＋</button></div>
       <label style="font-size:12px;color:var(--muted);display:block;margin-bottom:6px;cursor:pointer"><input type="checkbox" id="uOff" onchange="drawUList()"> 包含已停用員工 <b id="uOffN"></b></label>
       <div id="ulist" style="font-size:13px"></div>
     </div>
@@ -423,7 +423,7 @@ h3{margin:0 0 12px;font-size:15px}
       <div class="card" style="padding:14px 18px">
         <div style="display:flex;align-items:center;gap:10px">
           <span style="font-size:18px;font-weight:600" id="udName"></span><span class="mono muted" id="udId"></span><span id="udRole"></span><span id="udSt"></span>
-          <span style="flex:1"></span><button class="btn sm">另存為新帳號</button><button class="btn pri sm">儲存</button>
+          <span style="flex:1"></span><button class="btn sm" onclick="uNew(U())">另存為新帳號</button><button class="btn pri sm" onclick="uSave()">儲存</button>
         </div>
         <div class="steps" style="margin:14px 0 0" id="udTabs">
           <div class="step on" data-t="0">基本資料</div><div class="step" data-t="1">角色與功能</div><div class="step" data-t="2">店倉範圍</div><div class="step" data-t="3">品牌</div>
@@ -730,22 +730,7 @@ const PERM=[
 ];
 const SENS=[['看進價／成本',[1,0,1,0,0,0,0]],['改價',[1,1,0,0,1,0,0]],['作廢發票',[1,0,1,0,1,0,0]],['退貨不需審核',[1,1,0,0,1,0,0]]];
 const ROLE_SCOPE={'系統管理員':['全部','全部','全部'],'主管／督導':['全部','全部','全部'],'會計':['—','全部','—'],'倉管／採購':['所有倉庫','全部','全部'],'店長':['自己的櫃','所有直營專櫃、特賣、outlet','同上＋同公司的倉庫'],'店員':['自己的櫃','所有直營專櫃、特賣、outlet','同上＋同公司的倉庫'],'電商':['電商','直營專櫃、特賣、outlet、電商、新莊辦公室','新莊辦公室、瑕疵倉']};
-const USERS=[ // 示意人員（正式人員之後從資料庫讀）
- {id:'SK001',c2:'SK001',n:'管理員',role:'系統管理員',home:'',job:'總經理',brands:'all',acct:['宇河子'],st:'啟用',join:'2025-09-01',pii:0},
- {id:'SK101',c2:'SK101',n:'示意人員1',role:'店長',home:'',job:'經理',brands:['TAION'],acct:[],st:'啟用',join:'2025-09-01',pii:1},
- {id:'SK102',c2:'SK102',n:'示意人員2',role:'店員',home:'',job:'店員',brands:['TAION'],acct:[],st:'啟用',join:'2025-09-01',pii:1},
- {id:'SK105',c2:'SK105',n:'示意人員3',role:'店員',home:'',job:'店員',brands:['TAION'],acct:[],st:'啟用',join:'1993-06-10',pii:0},
- {id:'SK112',c2:'SK112',n:'示意人員4',role:'店員',home:'',job:'店員',brands:['TAION'],acct:[],st:'啟用',join:'2025-09-01',pii:1},
- {id:'SK115',c2:'SK115',n:'示意人員5',role:'店員',home:'',job:'店員',brands:['TAION'],acct:[],st:'啟用',join:'2025-09-01',pii:1},
- {id:'SK120',c2:'SK120',n:'示意人員6',role:'店員',home:'',job:'店員',brands:['TAION'],acct:[],st:'啟用',join:'2026-04-28',pii:1},
- {id:'SK122',c2:'SK122',n:'示意人員7',role:'店員',home:'',job:'店員',brands:['TAION'],acct:[],st:'啟用',join:'2026-05-06',pii:1},
- {id:'SK127',c2:'SK127',n:'示意人員8',role:'店員',home:'',job:'工讀生',brands:['TAION'],acct:[],st:'啟用',join:'2026-07-12',pii:1},
- {id:'SK128',c2:'0623',n:'示意人員9',role:'店員',home:'',job:'店員',brands:['TAION'],acct:[],st:'啟用',join:'2026-07-24',pii:2},
- {id:'SK131',c2:'SK131',n:'示意人員10',role:'店員',home:'',job:'店員',brands:['TAION'],acct:[],st:'啟用',join:'2026-12-01',pii:0},
- {id:'SK666',c2:'SK666',n:'電商小幫手',role:'電商',home:'E01',job:'其它',brands:'all',acct:[],st:'啟用',join:'2026-01-01',pii:0},
- {id:'SK667',c2:'SK667',n:'電商小幫手2',role:'電商',home:'E01',job:'其它',brands:'all',acct:[],st:'啟用',join:'2026-01-01',pii:0},
- {id:'SK999',c2:'',n:'管理員',role:'系統管理員',home:'',job:'總經理',brands:'all',acct:['宇河子'],st:'停用',join:'2025-09-01',pii:0},
-];
+const USERS=window.__USERS;
 const ALLROLE=['系統管理員','主管／督導','會計'];
 function stName(c){const x=STORES.find(y=>y.code===c);return x?x.n:''}
 function defScope(u){const sc={},hc=(STORES.find(x=>x.code===u.home)||{co:'yk'}).co;
@@ -758,7 +743,7 @@ function defScope(u){const sc={},hc=(STORES.find(x=>x.code===u.home)||{co:'yk'})
    case '電商':m=x.code===u.home;v='KE'.includes(k)||x.code==='W01';t=x.code==='W01'||x.code==='W03';break;}
   if(m){v=1;t=1}sc[x.code]={m:+!!m,v:+!!v,t:+!!t}});return sc}
 
-let curU='SK102',uTab=2,uView='people';
+let curU=(USERS[0]||{}).id,uTab=0,uView='people';
 const U=()=>USERS.find(x=>x.id===curU);
 function drawUV(){uvSw.innerHTML=`<span style="display:inline-flex;border:1px solid var(--line);border-radius:7px;overflow:hidden;background:#fff">${[['people','👤 人員設定'],['table','📋 人員總表'],['groups','🏷 店倉權限組'],['roles','🛡 角色權限表']].map(([k,l],i)=>`<a onclick="uView='${k}';drawUV()" style="padding:6px 16px;font-size:13px;cursor:pointer;${i?'border-left:1px solid var(--line);':''}${uView===k?'background:var(--pri);color:#fff':''}">${l}</a>`).join('')}</span>`;
  uPeople.style.display=uView==='people'?'flex':'none';uRoles.style.display=uView==='roles'?'block':'none';uTable.style.display=uView==='table'?'block':'none';uGroups.style.display=uView==='groups'?'flex':'none';if(uView==='groups')drawGroups();if(uView==='table')drawUTable();
@@ -884,7 +869,7 @@ const INVM={buy:{k:['進貨'],t:'進貨（第 2 段草稿）'},inv:{k:['調撥',
 let winOpen=false,invMode='inv',invType='調撥',curDoc='AT2612000061',showImp=false;
 const DOC=()=>DOCS.find(d=>d.no===curDoc);
 const isAdmin=()=>invAs.value==='admin';
-const staffScope=()=>eff(USERS.find(u=>u.id==='SK102'));
+const staffScope=()=>eff(USERS.find(u=>u.role==='店員')||{grp:'sales',home:''});
 const SN=c=>c?c+' '+stName(c):'—';
 function drawInv(){
  invTypes.innerHTML=INVM[invMode].k.length<2?'':`<span style="display:inline-flex;border:1px solid var(--line);border-radius:7px;overflow:hidden;background:#fff">${INVM[invMode].k.map((k,i)=>{const n=DOCS.filter(d=>d.type===k&&d.st<ITYPES[k].st.length-1).length;return `<a onclick="invType='${k}';const f=DOCS.find(d=>d.type==='${k}');if(f)curDoc=f.no;drawInv()" style="padding:7px 18px;font-size:14px;cursor:pointer;${i?'border-left:1px solid var(--line);':''}${invType===k?'background:var(--pri);color:#fff;font-weight:600':''}">${k}${n?` <span style="font-size:11px;opacity:.8">(${n} 未完成)</span>`:''}</a>`}).join('')}</span>`;
@@ -1742,6 +1727,61 @@ async function skuSave(){pmErr.textContent='';const ok=document.getElementById('
 function toast(t){let d=document.getElementById('erpToast');if(!d){d=document.createElement('div');d.id='erpToast';d.style.cssText='position:fixed;bottom:22px;left:50%;transform:translateX(-50%);background:#1c2333;color:#fff;padding:10px 18px;border-radius:8px;z-index:99;font-size:14px';document.body.appendChild(d)}d.textContent=t;d.style.display='block';clearTimeout(d._t);d._t=setTimeout(()=>d.style.display='none',3000)}
 function alertBox(t){toast(t)}
 
+// ===== 帳號與權限：接 Supabase（app 腳本載入後才執行 applyUserOverrides）=====
+function mapU(p){const all=BRANDS_ALL.every(b=>(p.brands||[]).includes(b));
+ return {id:p.emp_no||('?'+p.id.slice(0,6)),uid:p.id,c2:p.emp_no||'',n:p.name,role:p.role,home:p.home_store||'',job:p.job||'',email:p.email||'',
+  brands:all?'all':(p.brands||[]).slice(),acct:['系統管理員','會計'].includes(p.role)?['宇河子']:[],st:p.active?'啟用':'停用',join:(p.created_at||'').slice(0,10),pii:0}}
+const BRANDS_ALL=['TAION','DENIM CASA'];
+async function fnCall(body){const {data,error}=await sb.functions.invoke('admin-users',{body});
+ if(error){let m=error.message;try{const r=await error.context.json();if(r&&r.error)m=r.error}catch(_){}
+  if(/Failed to send|not found|404/i.test(m))m='伺服器端的「admin-users」功能還沒部署';throw new Error(m)}
+ if(data&&data.error)throw new Error(data.error);return data}
+async function reloadUsers(selEmp){const {data,error}=await sb.from('profiles').select('*').order('emp_no');if(error)throw error;
+ USERS.length=0;data.map(mapU).forEach(u=>{u.grp=ROLEG[u.role];u.sc=null;USERS.push(u)});if(selEmp)curU=selEmp;drawUList();drawUser()}
+const isSysAdmin=()=>ME&&ME.role==='系統管理員';
+const pwGen=()=>{const c='ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789';let s='';const a=crypto.getRandomValues(new Uint32Array(10));a.forEach(x=>s+=c[x%c.length]);return s};
+function uNew(from){if(!isSysAdmin())return toast('只有系統管理員可以新增帳號');from=from||{};
+ const st=['', ...STORES.map(x=>x.code)];
+ pmShell('＋ 新增人員帳號',`<div style="display:grid;grid-template-columns:repeat(2,1fr);gap:4px 14px">
+  ${fI('nuEmp','工號 *','','例：YK101')}${fI('nuName','姓名 *','','')}
+  ${fI('nuEmail','登入 Email *','','name@example.com',1,'email')}<div><label>初始密碼 *（至少 8 碼）</label><div style="display:flex;gap:6px"><input id="nuPw" value="${pwGen()}" style="font-family:monospace"><button class="btn sm" type="button" onclick="nuPw.value=pwGen()">換一組</button></div></div>
+  ${fS('nuRole','角色',ROLES,from.role||'店員')}<div><label>所屬店倉</label><select id="nuHome">${st.map(c=>`<option value="${c}" ${c===(from.home||'')?'selected':''}>${c?c+' '+stName(c):'（總部）'}</option>`).join('')}</select></div>
+  ${fI('nuJob','職位',from.job||'','店長、店員、工讀生…')}<div><label>可訪問品牌</label><div style="padding-top:6px">${BRANDS_ALL.map(b=>`<label style="display:inline;margin-right:14px;font-size:14px"><input type="checkbox" class="nuB" value="${b}" ${from.brands==='all'||!from.brands||(from.brands||[]).includes(b)?'checked':''} style="width:auto"> ${b}</label>`).join('')}</div></div>
+ </div><div class="muted" style="font-size:12px;margin-top:10px">建好後把 Email 和初始密碼交給本人（LINE 或口頭），登入就能用。店倉範圍跟著角色走（可在「店倉範圍」分頁看）。</div>`,
+ `<button class="btn" onclick="pmClose()">取消</button><button class="btn pri" id="pmOk" onclick="uCreate()">建立帳號</button>`)}
+async function uCreate(){pmErr.textContent='';const ok=document.getElementById('pmOk');
+ try{const brands=[...document.querySelectorAll('.nuB')].filter(x=>x.checked).map(x=>x.value);if(!brands.length)throw new Error('至少勾一個品牌');
+  const emp=nuEmp.value.trim().toUpperCase(),email=nuEmail.value.trim(),pw=nuPw.value;
+  ok.disabled=true;ok.textContent='建立中…';
+  await fnCall({action:'create',emp_no:emp,name:nuName.value.trim(),email,password:pw,role:nuRole.value,home_store:nuHome.value,job:nuJob.value.trim(),brands});
+  await reloadUsers(emp);
+  pmShell('✅ 帳號建好了',`<div style="font-size:15px;line-height:2;margin-top:8px">請把下面資料交給 <b>${esc(nuName.value)}</b>：<div class="card" style="margin-top:6px;font-family:monospace">網址：https://cylin2589.github.io/uwako-erp/<br>帳號：${esc(email)}<br>密碼：${esc(pw)}</div><div class="muted" style="font-size:12px">這個視窗關掉後就看不到密碼了；忘記的話，在人員基本資料按「重設密碼」</div></div>`,`<button class="btn pri" onclick="pmClose()">知道了</button>`)}
+ catch(e){pmErr.textContent='建立失敗：'+(e.message||e);ok.disabled=false;ok.textContent='建立帳號'}}
+async function uSave(){const u=U();if(!u||!u.uid)return;if(!isSysAdmin())return toast('只有系統管理員可以修改帳號');
+ try{const g=id=>document.getElementById(id);
+  if(g('uName'))u.n=g('uName').value.trim()||u.n;if(g('uHome'))u.home=g('uHome').value;if(g('uJob'))u.job=g('uJob').value.trim();
+  if(u.uid===ME.id&&(u.st==='停用'||u.role!=='系統管理員'))throw new Error('不能停用自己或拿掉自己的系統管理員');
+  const brands=u.brands==='all'?BRANDS_ALL.slice():u.brands;if(!brands.length)throw new Error('至少要有一個品牌');
+  const {error}=await sb.from('profiles').update({name:u.n,home_store:u.home||null,job:u.job||null,role:u.role,active:u.st!=='停用',brands}).eq('id',u.uid);if(error)throw error;
+  await reloadUsers(u.id);toast('已儲存 '+u.n)}
+ catch(e){toast('儲存失敗：'+(e.message||e));reloadUsers(u.id)}}
+function uPwOpen(){const u=U();if(!isSysAdmin())return toast('只有系統管理員可以重設密碼');
+ pmShell('🔑 重設密碼　'+esc(u.n),`<label>新密碼（至少 8 碼）</label><div style="display:flex;gap:6px"><input id="rpPw" value="${pwGen()}" style="font-family:monospace"><button class="btn sm" type="button" onclick="rpPw.value=pwGen()">換一組</button></div><div class="muted" style="font-size:12px;margin-top:8px">按確定後舊密碼立即失效，請把新密碼交給本人</div>`,
+ `<button class="btn" onclick="pmClose()">取消</button><button class="btn pri" id="pmOk" onclick="uPwSave()">確定重設</button>`)}
+async function uPwSave(){const ok=document.getElementById('pmOk');try{ok.disabled=true;await fnCall({action:'set_password',id:U().uid,password:rpPw.value});pmClose();toast('密碼已重設')}catch(e){pmErr.textContent='重設失敗：'+(e.message||e);ok.disabled=false}}
+function applyUserOverrides(){
+ uBase=function(u){const opts=['',...STORES.map(x=>x.code)];
+  return SEC('登入與基本資料',`<div><label style="display:block;font-size:12px;color:var(--muted);margin-bottom:3px">工號</label><input value="${esc(u.id)}" disabled style="width:100%;border:1px solid var(--line);border-radius:6px;padding:6px 8px;background:#f5f6f8"></div>`
+   +`<div><label style="display:block;font-size:12px;color:var(--muted);margin-bottom:3px">姓名</label><input id="uName" value="${esc(u.n)}" style="width:100%;border:1px solid var(--line);border-radius:6px;padding:6px 8px;font-family:inherit"></div>`
+   +`<div><label style="display:block;font-size:12px;color:var(--muted);margin-bottom:3px">所屬店倉</label><select id="uHome" style="width:100%;border:1px solid var(--line);border-radius:6px;padding:6px 8px;font-family:inherit">${opts.map(c=>`<option value="${c}" ${c===u.home?'selected':''}>${c?c+' '+stName(c):'（總部）'}</option>`).join('')}</select></div>`
+   +`<div><label style="display:block;font-size:12px;color:var(--muted);margin-bottom:3px">職位</label><input id="uJob" value="${esc(u.job)}" style="width:100%;border:1px solid var(--line);border-radius:6px;padding:6px 8px;font-family:inherit"></div>`
+   +`<div style="grid-column:span 2"><label style="display:block;font-size:12px;color:var(--muted);margin-bottom:3px">登入 Email</label><input value="${esc(u.email)}" disabled style="width:100%;border:1px solid var(--line);border-radius:6px;padding:6px 8px;background:#f5f6f8"></div>`
+   +`<div><label style="display:block;font-size:12px;color:var(--muted);margin-bottom:3px">建立日</label><input value="${esc(u.join)}" disabled style="width:100%;border:1px solid var(--line);border-radius:6px;padding:6px 8px;background:#f5f6f8"></div>`)
+  +`<div class="card" style="margin-bottom:14px"><h3>密碼</h3><div style="font-size:13px">管理員看不到密碼。員工忘記密碼時，按下面重設一組新的交給本人。</div><div style="margin-top:10px"><button class="btn sm" onclick="uPwOpen()">🔑 重設密碼</button></div></div>
+  <div class="muted" style="font-size:12px">改完姓名、店倉、角色、品牌、啟用／停用，記得按右上角「儲存」。</div>`};
+ if(!USERS.find(x=>x.id===curU)&&USERS.length)curU=USERS[0].id;
+ drawUList();drawUser()}
+
 async function fetchAll(t,cols,order){let out=[],from=0;for(;;){const {data,error}=await sb.from(t).select(cols).order(order).range(from,from+999);if(error)throw error;out=out.concat(data);if(data.length<1000)break;from+=1000}return out}
 async function sbLogin(){lgErr.textContent='';lgBtn.disabled=true;lgBtn.textContent='登入中…';
  const {error}=await sb.auth.signInWithPassword({email:lgEmail.value.trim(),password:lgPw.value});
@@ -1755,6 +1795,8 @@ async function boot(){
   if(!me||!me.active){login.style.display='flex';lgErr.textContent='這個帳號還沒開通 ERP 權限，請找系統管理員';await sb.auth.signOut();return}
   ME=me;
   const [stores,prods,skus]=await Promise.all([fetchAll('stores','*','code'),fetchAll('products','*','code'),fetchAll('skus','*','barcode')]);
+  const {data:profs,error:e2}=await sb.from('profiles').select('*').order('emp_no');if(e2)throw e2;
+  window.__USERS=profs.map(mapU);
   let costs=[];if(['系統管理員','會計'].includes(me.role)){costs=await fetchAll('product_costs','code,cost','code')}
   window.__STORES=stores.map(s=>({co:'yk',n:s.name,t:s.type,code:s.code,old:s.old_code||'',no:(s.detail||{}).no||'',st:s.active?'使用中':'停用中'}));
   window.__DETAIL=Object.fromEntries(stores.map(s=>[s.code,s.detail||{}]));
@@ -1768,7 +1810,8 @@ async function boot(){
    .sort((x,y)=>(FIRST.includes(x.code)?FIRST.indexOf(x.code):99)-(FIRST.includes(y.code)?FIRST.indexOf(y.code):99)||(x.ys==='2026 秋冬'?0:1)-(y.ys==='2026 秋冬'?0:1)||x.code.localeCompare(y.code));
   document.querySelectorAll('script.appjs').forEach(s=>{const n=document.createElement('script');n.textContent=s.textContent;document.body.appendChild(n)});
   meName.textContent=me.name;meRole.textContent=me.role;
-  const REAL=['home','products','detail','stores','store'];const _go=go;go=function(p){_go(p);demoTag.style.display=REAL.includes(p)?'none':''};
+  applyUserOverrides();
+  const REAL=['home','products','detail','stores','store','users'];const _go=go;go=function(p){_go(p);demoTag.style.display=REAL.includes(p)?'none':''};
   login.style.display='none';
  }catch(e){console.error(e);login.style.display='flex';lgErr.textContent='讀取資料失敗：'+(e.message||e)}
 }
