@@ -1755,7 +1755,7 @@ async function uCreate(){pmErr.textContent='';const ok=document.getElementById('
   ok.disabled=true;ok.textContent='建立中…';
   await fnCall({action:'create',emp_no:emp,name:nuName.value.trim(),email,password:pw,role:nuRole.value,home_store:nuHome.value,job:nuJob.value.trim(),brands});
   await reloadUsers(emp);
-  pmShell('✅ 帳號建好了',`<div style="font-size:15px;line-height:2;margin-top:8px">請把下面資料交給 <b>${esc(nuName.value)}</b>：<div class="card" style="margin-top:6px;font-family:monospace">網址：https://cylin2589.github.io/uwako-erp/<br>帳號：${esc(email)}<br>密碼：${esc(pw)}</div><div class="muted" style="font-size:12px">這個視窗關掉後就看不到密碼了；忘記的話，在人員基本資料按「重設密碼」</div></div>`,`<button class="btn pri" onclick="pmClose()">知道了</button>`)}
+  pmShell('✅ 帳號建好了',`<div style="font-size:15px;line-height:2;margin-top:8px">請把下面資料交給 <b>${esc(nuName.value)}</b>：<div class="card" style="margin-top:6px;font-family:monospace">網址：https://uwako-erp.github.io/<br>帳號：${esc(email)}<br>密碼：${esc(pw)}</div><div class="muted" style="font-size:12px">這個視窗關掉後就看不到密碼了；忘記的話，在人員基本資料按「重設密碼」</div></div>`,`<button class="btn pri" onclick="pmClose()">知道了</button>`)}
  catch(e){pmErr.textContent='建立失敗：'+(e.message||e);ok.disabled=false;ok.textContent='建立帳號'}}
 async function uSave(){const u=U();if(!u||!u.uid)return;if(!isSysAdmin())return toast('只有系統管理員可以修改帳號');
  try{const g=id=>document.getElementById(id);
