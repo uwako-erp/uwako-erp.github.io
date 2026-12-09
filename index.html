@@ -2333,8 +2333,8 @@ async function salShopCard(){
  const L=SAL.filter(s=>s.store==='E01'&&s.src==='日曜');if(!L.length)return;
  const q=L.reduce((a,s)=>a+(+s.qty||0),0),amt=L.reduce((a,s)=>a+(+s.amount||0),0);
  const d=document.createElement('div');d.id='salShopBox';d.className='card';d.style.marginTop='16px';
- d.innerHTML=`<div style="display:flex;align-items:center;gap:12px;margin-bottom:10px;flex-wrap:wrap"><b style="font-size:15px">📒 日曜已入帳的官網銷售（#1049 以前）</b><span class="muted" style="font-size:13px">${L.length} 張・${q} 件・$${amt.toLocaleString()}（含電商運費）・每天一張，點一列看明細</span></div>
- <div style="overflow:auto;max-height:420px"><table><thead><tr><th>單號</th><th>銷售日期</th><th style="text-align:right">件數</th><th style="text-align:right">金額</th><th>備註</th></tr></thead><tbody>
+ d.innerHTML=`<div style="display:flex;align-items:center;gap:12px;margin-bottom:10px;flex-wrap:wrap"><b style="font-size:15px">📒 日曜已入帳的官網銷售（#1049 以前）</b><span class="muted" style="font-size:13px">${L.length} 張・${q} 件・$${amt.toLocaleString()}（含電商運費）・一張訂單一筆，點一列看明細</span></div>
+ <div style="overflow:auto;max-height:420px"><table><thead><tr><th>訂單</th><th>下單日期</th><th style="text-align:right">件數</th><th style="text-align:right">金額</th><th>備註</th></tr></thead><tbody>
  ${L.map(s=>`<tr class="click" onclick="salGoto('${s.no}')"><td class="mono">${salE(s.no)}</td><td>${s.date}</td><td style="text-align:right">${s.qty}</td><td style="text-align:right">$${(+s.amount||0).toLocaleString()}</td><td class="muted" style="font-size:12px">${salE(s.memo||'')}</td></tr>`).join('')}
  </tbody></table></div>`;
  shopBody.appendChild(d)}
