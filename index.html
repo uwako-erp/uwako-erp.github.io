@@ -388,9 +388,9 @@ h3{margin:0 0 12px;font-size:15px}
     <span style="font-size:12px">開單日期用上方的日期區間；查出來後，每個表頭的 ▾ 可以再勾選篩選、排序</span>
   </div><div style="overflow-x:auto;min-height:280px"><table id="invList"></table></div><div class="muted" style="font-size:12px;margin-top:6px" id="invListN"></div></div>
   <div id="invPrev"></div>
-  <div id="invWin" onclick="if(event.target===this)closeWin()" style="display:none;position:fixed;inset:0;background:rgba(20,30,50,.45);z-index:50;overflow:auto;padding:28px 36px">
+  <div id="invWin" onclick="if(event.target===this)closeWin()" style="display:none;position:fixed;inset:0;background:rgba(20,30,50,.45);z-index:50;overflow:auto;padding:0 36px 28px">
     <div style="background:#f4f6f9;border-radius:12px;max-width:1320px;margin:0 auto;box-shadow:0 20px 60px rgba(0,0,0,.35)">
-      <div style="display:flex;align-items:center;gap:10px;padding:10px 16px;background:#1f2a44;color:#fff;border-radius:12px 12px 0 0;position:sticky;top:-28px;z-index:2">
+      <div style="display:flex;align-items:center;gap:10px;padding:10px 16px;background:#1f2a44;color:#fff;border-radius:0;position:sticky;top:0;z-index:2">
         <b id="invWinT" style="font-size:15px"></b><span style="flex:1"></span>
         <a title="正式版：把這張單拉成獨立的瀏覽器視窗，可以兩張單並排對照" style="cursor:pointer;font-size:13px;opacity:.85;border:1px solid rgba(255,255,255,.4);border-radius:6px;padding:3px 10px">⧉ 開成獨立視窗</a>
         <a onclick="closeWin()" title="關閉（Esc）" style="cursor:pointer;font-size:22px;line-height:1;padding:0 4px">✕</a>
@@ -1957,8 +1957,16 @@ async function replBack(){const d=DOC();
 function invPost(d){if(!d||typeof invDoc==='undefined')return;
  const cs=[...invDoc.children].filter(x=>x.classList&&x.classList.contains('card'));
  if(cs.length>=2&&!invDoc.querySelector('.docHead')){const w=document.createElement('div');w.className='docHead';invDoc.insertBefore(w,cs[0]);w.appendChild(cs[0]);w.appendChild(cs[1]);
-  const hd=invWin.firstElementChild&&invWin.firstElementChild.firstElementChild;w.style.cssText=`position:sticky;top:${hd?hd.offsetHeight-28:16}px;z-index:1;background:#f4f6f9;padding-top:8px;margin-top:-8px;box-shadow:0 6px 8px -6px rgba(0,0,0,.15)`;
-  cs[1].style.marginBottom='8px'}
+  const hd=invWin.firstElementChild&&invWin.firstElementChild.firstElementChild;w.style.cssText=`position:sticky;top:${hd?hd.offsetHeight:44}px;z-index:1;background:#f4f6f9;padding-top:8px;margin-top:-8px;box-shadow:0 6px 8px -6px rgba(0,0,0,.15)`;
+  // 壓矮：步驟條併到單號那一排、卡片間距縮小
+  const top=cs[0].firstElementChild,stp=cs[0].querySelector('.steps');cs[0].style.padding='10px 16px';cs[0].style.marginBottom='8px';
+  if(top&&stp){stp.style.cssText='margin:0 0 0 12px;flex:1;min-width:260px;font-size:12px';const sp=[...top.children].find(x=>x.style&&x.style.flex==='1 1 0%'||x.getAttribute('style')==='flex:1');if(sp)sp.replaceWith(stp);else top.insertBefore(stp,top.children[3]||null)}
+  const hint=cs[0].querySelector('.muted');if(hint)hint.style.marginTop='6px';
+  cs[1].style.marginBottom='8px';cs[1].style.padding='10px 16px';const g=cs[1].firstElementChild;if(g)g.style.gap='6px 16px'}
+ // 已審核的單：單內也有「↩ 反審核」（限主管／管理員），在列印左邊
+ if(d.st>0&&isAdmin()&&(isINV(d)||d.type==='採購')&&!invDoc.querySelector('.revBtn')){const pb=[...invDoc.querySelectorAll('button')].find(b=>/列印/.test(b.textContent));
+  if(pb){const b=document.createElement('button');b.className='btn sm revBtn';b.style.cssText='color:var(--warn);border-color:#f0cf9a';b.textContent='↩ 反審核';b.title='退回草稿：已異動的庫存、成本自動沖回，之後才能修改';
+   b.onclick=()=>{if(confirm(`確定要反審核 ${d.no}？\n退回草稿後，這張單造成的庫存與成本異動會自動沖回。`))revDoc(d.no)};pb.parentNode.insertBefore(b,pb)}}
  if(['收貨','採購'].includes(d.type)&&d.st>0){const fc=[...invDoc.querySelectorAll('.card')].find(c=>c.querySelector('h3')&&/付款與到岸成本/.test(c.querySelector('h3').textContent));
   if(fc&&!fc.dataset.lk){fc.dataset.lk=1;fc.querySelectorAll('input,select,button').forEach(e=>{e.disabled=true});fc.querySelectorAll('a[onclick*="payDel"]').forEach(e=>e.remove());
    const n=document.createElement('div');n.style.cssText='margin:-4px 0 10px;padding:8px 12px;background:#fff7e6;border:1px solid #f0cf9a;border-radius:8px;font-size:13px;color:#8a5a00';
