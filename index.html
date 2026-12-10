@@ -3578,7 +3578,7 @@ function hcAnnual(hire,asOf){if(!hire)return null;const h=new Date(hire+'T00:00:
  return {days:tab(y),from:hcD(add(y*12)),to:hcD(new Date(add((y+1)*12)-864e5)),next:hcD(add((y+1)*12)),nextDays:tab(y+1)}}
 
 // ===== 人資第 2 段（12/10）：排班、出勤紀錄、請假加班簽核、考勤設定、LINE 綁定碼 =====
-const HR_LIFF='__LIFF__';
+const HR_LIFF='2013111420-QRz729IS';
 let H2={staff:[],sh:[],sites:[],lt:[],set:[],cfg:null,sch:[],pun:[],req:[],line:[],from:'',to:''};
 const h2Adm=()=>!!ME&&['系統管理員','會計'].includes(ME.role);
 const h2Can=()=>h2Adm()||(!!ME&&ME.role==='店長');
@@ -3797,7 +3797,7 @@ async function boot(){
   meName.textContent=me.name;meRole.textContent=me.role;
   applyUserOverrides();applyHomeOverrides();applyPoOverrides();applyInvOverrides();applyHrOverrides();applyHr2Overrides();applyPosOverrides();applySalesOverrides();applyRptOverrides();applyStockQOverrides();applyMobileOverrides();applyDlOverrides();applyLoanOverrides();applyEcpayOverrides();applyArOverrides();applyCtOverrides();applyTblFOverrides();applyImpOverrides();applyPosWindow();
   const REAL=['home','products','detail','stores','store','users','acct','shop','sales','reports','stockq','mobile','import','dealer','loan','ecpay','ar','hr','hrsch','hratt','hrreq','hrset'];let curPg='home';const tag=()=>{demoTag.style.display=REAL.includes(curPg)||curPg==='inv'?'none':''};
-  const _go=go;go=function(p){_go(p);curPg=p;tag();if(p==='acct'&&!acctFrame.src)acctFrame.src='acct.html?v=12101818'};const _di=drawInv;drawInv=function(){_di();tag()};
+  const _go=go;go=function(p){_go(p);curPg=p;tag();if(p==='acct'&&!acctFrame.src)acctFrame.src='acct.html?v=12101839'};const _di=drawInv;drawInv=function(){_di();tag()};
   login.style.display='none';window.__booted=1;window.__booting=0;
  }catch(e){window.__booting=0;console.error(e);login.style.display='flex';lgErr.textContent='讀取資料失敗：'+(e.message||e)}
 }
