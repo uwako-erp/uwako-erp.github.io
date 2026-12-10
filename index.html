@@ -2352,7 +2352,7 @@ async function salShopCard(){
  <div style="overflow:auto;max-height:420px"><table><thead><tr><th>訂單</th><th>下單日期</th><th style="text-align:right">件數</th><th style="text-align:right">金額</th><th>備註</th></tr></thead><tbody>
  ${L.map(s=>`<tr class="click" onclick="salGoto('${s.no}')"><td class="mono">${salE(s.no)}</td><td>${s.date}</td><td style="text-align:right">${s.qty}</td><td style="text-align:right">$${(+s.amount||0).toLocaleString()}</td><td class="muted" style="font-size:12px">${salE(s.memo||'')}</td></tr>`).join('')}
  </tbody></table></div>`;
- shopBody.appendChild(d)}
+ shopBody.appendChild(d);if(typeof tfFoot==='function')tfFoot(d.querySelector('table'))}
 async function salGoto(no){go('salesEC');await drawSales();salShow(no)}
 const salSN=c=>((window.__STORES||[]).find(s=>s.code===c)||{}).n||c;
 const salSrc=s=>s.src==='日曜'?'日曜匯入':s.src==='POS'?'POS':s.shop_order?'Shopify 匯入':(s.src||'');
@@ -2684,8 +2684,19 @@ function tblF(tb,key,opt){if(!tb||!tb.tHead)return;opt=opt||{};tb.__tf={key,opt}
  const ft=tb.tFoot&&tb.tFoot.rows[0];if(ft&&ft.cells.length===ths.length){const on=Object.keys(F).length;
   [...ft.cells].forEach((c,i)=>{if(c.dataset.tf0==null)c.dataset.tf0=c.innerHTML;if(!on){c.innerHTML=c.dataset.tf0;return}
    const o=tfTxt({innerText:c.dataset.tf0.replace(/<[^>]+>/g,'')});if(/^合計/.test(o)){c.innerHTML='合計（篩選後）';return}
-   if(!tfNum(o)||o==='')return;const s=R.filter(r=>r.style.display!=='none').reduce((a,r)=>{const t=tfTxt(r.cells[i]).replace(/[,$ ]/g,'');return a+(isNaN(+t)?0:+t)},0);c.textContent=Math.round(s).toLocaleString()})}
+   if(!tfNum(o)||o==='')return;const s=R.filter(r=>r.style.display!=='none').reduce((a,r)=>{const t=tfTxt(r.cells[i]).replace(/[,$ ]/g,'');return a+(isNaN(+t)?0:+t)},0);const v=Math.round(s).toLocaleString();c.textContent=/\$/.test(o)?(s<0?'-$'+v.replace('-',''):'$'+v):v})}
  if(opt.after)opt.after(v,R.length,Object.keys(F).length)}
+// 單據列表自動合計列：表頭是件數／數量／金額這類的欄位加總，固定在表格底部；要在 tblF 之前呼叫（篩選時 tblF 會依看得到的列重算）
+const TF_SUM=/^(件數|數量|盤點數|申請數|配貨數|實盤數|帳面數|差異|已收|未交|已交|金額|吊牌金額|結算金額|實收|折前|折後|外幣金額|總金額|成本金額)/;
+function tfFoot(tb,re){if(!tb||!tb.tHead||!tb.tBodies[0])return;re=re||TF_SUM;if(tb.tFoot)tb.tFoot.remove();
+ const ths=[...tb.tHead.rows[0].cells],nm=th=>tfTxt(th).replace(/[\s▾↑↓]+$/,''),R=tfRows(tb);
+ const cols=ths.map((th,i)=>re.test(nm(th))?i:-1).filter(i=>i>=0);if(!cols.length||!R.length)return;
+ const lab=ths.findIndex((th,i)=>nm(th)&&!cols.includes(i)),fs='position:sticky;bottom:0;z-index:1;background:#f3f5f9;font-weight:700;border-top:2px solid var(--line)';
+ const tr=tb.createTFoot().insertRow();
+ ths.forEach((th,i)=>{const c=tr.insertCell();c.style.cssText=fs;if(th.style.textAlign)c.style.textAlign=th.style.textAlign;
+  if(i===lab){c.textContent='合計';return}if(!cols.includes(i))return;c.style.textAlign='right';
+  let s=0,dl=false;R.forEach(r=>{const t=tfTxt(r.cells[i]);if(/\$/.test(t))dl=true;const n=+t.replace(/[,$ ]/g,'');if(t!==''&&!isNaN(n))s+=n});
+  const v=Math.round(s).toLocaleString();c.textContent=dl?(s<0?'-$'+v.replace('-',''):'$'+v):v})}
 function tfClear(key){delete TF[key];delete TFS[key];document.querySelectorAll('table').forEach(t=>{if(t.__tf&&t.__tf.key===key)tblF(t,key,t.__tf.opt)})}
 function tfClose(){const p=document.getElementById('tfP');if(p)p.remove();document.removeEventListener('mousedown',tfOut,true);TFP=null}
 function tfOut(e){const p=document.getElementById('tfP');if(p&&!p.contains(e.target))tfClose()}
@@ -2732,7 +2743,7 @@ function applyTblFOverrides(){
  // 單據列表（採購／收貨／調撥／補貨／入庫／出庫／盤點）
  const _di=drawInv;drawInv=function(){_di.apply(this,arguments);const tb=document.getElementById('invList');if(!tb||!tb.tHead)return;
   const key='inv|'+invType;
-  tblF(tb,key,{skip:th=>/刪除|反審核/.test(th.textContent),after:(v,n,f)=>{const el=document.getElementById('invListN');if(!el)return;el.querySelector('.tfInfo')?.remove();
+  tfFoot(tb);tblF(tb,key,{skip:th=>/刪除|反審核/.test(th.textContent),after:(v,n,f)=>{const el=document.getElementById('invListN');if(!el)return;el.querySelector('.tfInfo')?.remove();
    if(f){const s=document.createElement('span');s.className='tfInfo';s.innerHTML=` <b style="color:var(--pri)">已篩選 ${f} 欄，顯示 ${v}／${n} 張</b> <a class="rg" onclick="tfClear('${key}')">清除篩選</a>`;el.appendChild(s)}}});
   // 單據內的商品明細表（逐筆／矩陣）也加篩選；detT 自己有篩選，不重複加
   document.querySelectorAll('#p-inv table').forEach((t,k)=>{if(t===tb||t.id==='detT'||!t.tHead||!t.tBodies[0])return;
@@ -2760,8 +2771,11 @@ function applyTblFOverrides(){
  if(typeof drawUTable==='function'){const _u=drawUTable;drawUTable=function(){const r=_u.apply(this,arguments);uF();return r}}
  if(typeof drawUV==='function'){const _v=drawUV;drawUV=function(){const r=_v.apply(this,arguments);uF();return r}}
  // 銷售單列表
- if(typeof drawSales==='function'){const _ds=drawSales;drawSales=async function(){const r=await _ds.apply(this,arguments);const b=document.getElementById('salList');if(b)tblF(b.closest('table'),'sales',{after:(v,n,f)=>{const el=document.getElementById('salSum');if(!el)return;el.querySelector('.tfInfo')?.remove();
-   if(f){const s=document.createElement('span');s.className='tfInfo';s.innerHTML=`　<b style="color:var(--pri)">已篩選 ${f} 欄，顯示 ${v}／${n} 張（上面合計為篩選前）</b> <a class="rg" onclick="tfClear('sales')">清除篩選</a>`;el.appendChild(s)}}});return r}}
+ if(typeof drawSales==='function'){const _ds=drawSales;drawSales=async function(){const r=await _ds.apply(this,arguments);const b=document.getElementById('salList');if(b)tfFoot(b.closest('table'));if(b)tblF(b.closest('table'),'sales',{after:(v,n,f)=>{const el=document.getElementById('salSum');if(!el)return;el.querySelector('.tfInfo')?.remove();
+   if(f){const s=document.createElement('span');s.className='tfInfo';s.innerHTML=`　<b style="color:var(--pri)">已篩選 ${f} 欄，顯示 ${v}／${n} 張（上面合計為篩選前，表格底部合計為篩選後）</b> <a class="rg" onclick="tfClear('sales')">清除篩選</a>`;el.appendChild(s)}}});return r}}
+ // Shopify 訂單列表
+ if(typeof drawShop==='function'){const _sh=drawShop;drawShop=function(){const r=_sh.apply(this,arguments);
+  document.querySelectorAll('#shopBody table').forEach(t=>{if(t.closest('#salShopBox')||!t.tHead)return;const h=tfTxt(t.tHead.rows[0].cells[0]);if(/^訂單/.test(h))tfFoot(t)});return r}}
 }
 
 // ===== 庫存查詢（12/10，仿日曜「按貨號查庫存」）：條碼／貨號／品名 → 各店倉 × 顏色 × 尺碼 =====
@@ -5190,7 +5204,7 @@ async function boot(){
   meName.textContent=me.name;meRole.textContent=me.role;
   applyUserOverrides();applyHomeOverrides();applyPoOverrides();applyInvOverrides();applyHrOverrides();applyHr2Overrides();applyHr3Overrides();applyHr4Overrides();applyHr5Overrides();applyPosOverrides();applySalesOverrides();applyRptOverrides();applyStockQOverrides();applyMobileOverrides();applyDlOverrides();applyLoanOverrides();applyEcpayOverrides();applyArOverrides();applyCtOverrides();applyTblFOverrides();applyImpOverrides();applyTagOverrides();applyInvRptOverrides();applyHelpOverrides();applyPosWindow();applyPromoOverrides();applyNavCollapse();
   const REAL=['home','products','detail','stores','store','users','acct','shop','sales','reports','stockq','mobile','import','dealer','loan','ecpay','ar','hr','hrsch','hratt','hrreq','hrset','hrpay','tag','invrpt','ivpsi','ivavail','ivhist','ivstruct','promo'];let curPg='home';const tag=()=>{demoTag.style.display=REAL.includes(curPg)||curPg==='inv'?'none':''};
-  const _go=go;go=function(p){_go(p);curPg=p;tag();if(p==='acct'&&!acctFrame.src)acctFrame.src='acct.html?v=12110650'};const _di=drawInv;drawInv=function(){_di();tag()};
+  const _go=go;go=function(p){_go(p);curPg=p;tag();if(p==='acct'&&!acctFrame.src)acctFrame.src='acct.html?v=12110652'};const _di=drawInv;drawInv=function(){_di();tag()};
   login.style.display='none';window.__booted=1;window.__booting=0;try{sessGuard()}catch(e){console.warn(e)}
  }catch(e){window.__booting=0;console.error(e);login.style.display='flex';lgErr.textContent='讀取資料失敗：'+(e.message||e)}
 }
