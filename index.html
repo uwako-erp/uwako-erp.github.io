@@ -4837,7 +4837,7 @@ const HELP_SECS=[
  <ul><li>庫存增加，成本用<b>移動加權平均</b>更新；採購單自動變「部分到貨／已全部到貨」。</li>
  <li><b>會計自動傳票</b>（日期＝收貨日）：借 1231 存貨（貨款＋到岸費用）、1268 進口營業稅；貸 L/C、O/A → 2111 短期借款（到期＝收貨日＋180 天）、T/T 有付款日 → 1113 合庫／沒填 → 2141 應付帳款、到岸費用 → 1111 現金。</li></ul></li>
 <li><b>費用事後補登</b>：直接在收貨單補 → 成本與傳票自動重算（已賣出的部分記成本調整）。</li>
-<li><b>融資還款</b>（日常作業 › 🏦 融資還款）：登記還款 → 自動支出傳票（借 2111＋利息／手續費，貸 銀行）。首頁會提醒 30 天內到期。</li>
+<li><b>融資還款</b>（會計作業 › 🏦 融資還款）：登記還款 → 自動支出傳票（借 2111＋利息／手續費，貸 銀行）。首頁會提醒 30 天內到期。</li>
 <li>收貨下方「列印條碼」可直接印 4×6cm 吊牌。</li>
 </ol>`},
  {k:'sale',t:'🧾 銷售經銷→會計',h:`
@@ -4846,8 +4846,8 @@ const HELP_SECS=[
 <li><b>門市與官網銷售</b>：每通路每月底自動 2 張傳票（營收、成本）。A11 記應收-百貨，官網記 1142 綠界。</li>
 <li><b>Shopify 訂單</b>：匯入 orders_export.csv → 自動從全虹 W01 調到 Shopify 倉 E01 再扣庫存。</li>
 <li><b>經銷出貨</b>（零售管理 › 🚚 經銷出貨）：買斷客戶開出貨單 → 扣庫存＋記應收／營收／成本；生云寄賣先調撥到 D05，賣出後再開結算單。</li>
-<li><b>應收收款</b>（日常作業 › 💰 應收收款）：勾同客戶多筆 → 產生收款傳票（含專櫃抽成、手續費）。</li>
-<li><b>綠界對帳</b>（日常作業 › 💳 綠界對帳）：登記手續費發票、提領 → 自動傳票＋進項發票。</li>
+<li><b>應收收款</b>（會計作業 › 💰 應收收款）：勾同客戶多筆 → 產生收款傳票（含專櫃抽成、手續費）。</li>
+<li><b>綠界對帳</b>（會計作業 › 💳 綠界對帳）：登記手續費發票、提領 → 自動傳票＋進項發票。</li>
 <li><b>盤點</b>：盤盈虧審核後自動記 5131 存貨盤損／5132 存貨盤盈。</li>
 </ul>`},
  {k:'acct',t:'📒 會計注意',h:`
@@ -4888,6 +4888,9 @@ function applyHelpOverrides(){if(document.getElementById('p-help')||!ME)return;
 // 每組的開合狀態記在瀏覽器；切到某頁時，該頁所在的組自動展開。首頁（不在任何組）永遠顯示。
 function applyNavCollapse(){
  const nav=document.getElementById('nav');if(!nav||nav.__nc)return;nav.__nc=1;
+ // 12/11 Henry：「日常作業」改名「會計作業」；「報表中心」移到庫存管理「簡單進銷存」上面
+ const gd=[...nav.querySelectorAll('.grp')].find(g=>g.textContent.trim()==='日常作業');if(gd)gd.textContent='會計作業';
+ const rp=nav.querySelector('a[data-p="reports"]'),ps=nav.querySelector('a[data-p="ivpsi"]');if(rp&&ps)nav.insertBefore(rp,ps);
  const st=document.createElement('style');
  st.textContent='#nav .grp{cursor:pointer;user-select:none;display:flex;align-items:center;justify-content:space-between}#nav .grp:hover{color:#fff}'
   +'#nav .grp::after{content:"▸";font-size:11px;opacity:.7;margin-right:6px}#nav .grp.nc-open::after{content:"▾"}#nav a.nc-hide{display:none!important}';
@@ -4949,7 +4952,7 @@ async function boot(){
   meName.textContent=me.name;meRole.textContent=me.role;
   applyUserOverrides();applyHomeOverrides();applyPoOverrides();applyInvOverrides();applyHrOverrides();applyHr2Overrides();applyHr3Overrides();applyHr4Overrides();applyHr5Overrides();applyPosOverrides();applySalesOverrides();applyRptOverrides();applyStockQOverrides();applyMobileOverrides();applyDlOverrides();applyLoanOverrides();applyEcpayOverrides();applyArOverrides();applyCtOverrides();applyTblFOverrides();applyImpOverrides();applyTagOverrides();applyInvRptOverrides();applyHelpOverrides();applyPosWindow();applyNavCollapse();
   const REAL=['home','products','detail','stores','store','users','acct','shop','sales','reports','stockq','mobile','import','dealer','loan','ecpay','ar','hr','hrsch','hratt','hrreq','hrset','hrpay','tag','invrpt','ivpsi','ivavail','ivhist','ivstruct'];let curPg='home';const tag=()=>{demoTag.style.display=REAL.includes(curPg)||curPg==='inv'?'none':''};
-  const _go=go;go=function(p){_go(p);curPg=p;tag();if(p==='acct'&&!acctFrame.src)acctFrame.src='acct.html?v=12110112'};const _di=drawInv;drawInv=function(){_di();tag()};
+  const _go=go;go=function(p){_go(p);curPg=p;tag();if(p==='acct'&&!acctFrame.src)acctFrame.src='acct.html?v=12110123'};const _di=drawInv;drawInv=function(){_di();tag()};
   login.style.display='none';window.__booted=1;window.__booting=0;
  }catch(e){window.__booting=0;console.error(e);login.style.display='flex';lgErr.textContent='讀取資料失敗：'+(e.message||e)}
 }
