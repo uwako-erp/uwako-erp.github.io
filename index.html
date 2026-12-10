@@ -3190,6 +3190,69 @@ async function lnDel(id){const p=LPAYS.find(x=>x.id===id);if(!p||!window.confirm
 function lnTodo(){if(!LOANS)return [];return LOANS.filter(x=>+x.twd-(+x.paid)>0.5&&lnDays(x.due)<=30).map(x=>{const d=lnDays(x.due);
  return `🏦 融資 <b>${x.loan}${x.ref?' '+lnE(x.ref):''}</b> ${d<0?`<b style="color:var(--bad)">已逾期 ${-d} 天</b>`:`<b>${d}</b> 天後到期（${x.due}）`}，未還 $${lnN(Math.round(+x.twd-(+x.paid)))} <a href="#" onclick="go('loan');return false">去登記</a>`})}
 
+// ===== 綠界對帳（12/10）：每月手續費發票＋提領到銀行 → 自動傳票；看綠界帳戶（1142 C004）每月餘額 =====
+// 報價：國內卡 2.25%（未稅）＋每筆信用卡 1 元處理費，月底開全額手續費發票（格式 25，賣方 97025978）
+let ECP=null,ECSUM=null,ECSALE=null,ECBANK=null;
+const ecCan=()=>!!ME&&['系統管理員','會計'].includes(ME.role);
+const ecN=v=>(+v||0).toLocaleString('en-US',{maximumFractionDigits:0});
+const ecE=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function applyEcpayOverrides(){if(document.getElementById('p-ecpay')||!ecCan())return;
+ const ref=document.querySelector('#nav a[data-p="loan"]')||document.querySelector('#nav a[data-p="acct"]');
+ const a=document.createElement('a');a.dataset.p='ecpay';a.textContent='💳 綠界對帳';a.onclick=()=>go('ecpay');if(ref)ref.after(a);
+ const sec=document.createElement('section');sec.className='page';sec.id='p-ecpay';
+ sec.innerHTML=`<div style="display:flex;align-items:center;gap:10px;margin-bottom:10px;flex-wrap:wrap"><span class="muted" style="font-size:13px">官網銷售自動記在 1142 應收-金流平台（綠界）。每月底綠界開手續費發票、從代收款扣掉；提領到銀行時再登記一次。兩種都會自動產生傳票，手續費發票同時登記進項（401 用）。</span><span style="flex:1"></span>
+  <button class="btn sm" onclick="ecLoad(true)">↻ 重新讀取</button><button class="btn sm pri" onclick="ecForm('手續費')">＋ 登記手續費發票</button><button class="btn sm pri" onclick="ecForm('提領')">＋ 登記提領到銀行</button></div>
+ <h3 style="margin:6px 0 8px">綠界帳戶每月</h3>
+ <div class="card" style="padding:0;overflow:auto"><table><thead><tr><th>月份</th><th style="text-align:right">官網訂單</th><th style="text-align:right">官網銷售（含稅，記應收）</th><th style="text-align:right">估算手續費（含稅）</th><th style="text-align:right">已登記手續費（含稅）</th><th style="text-align:right">提領到銀行</th><th style="text-align:right">月底綠界餘額</th></tr></thead><tbody id="ecSum"></tbody></table></div>
+ <div class="muted" style="font-size:12px;margin-top:4px">估算手續費＝銷售額 × 2.25% ＋ 每筆 1 元，再加 5% 稅，只供核對；實際以綠界發票為準。月底餘額應接近綠界後台的帳戶餘額。</div>
+ <h3 style="margin:18px 0 8px">登記紀錄</h3>
+ <div class="card" style="padding:0;overflow:auto"><table><thead><tr><th>日期</th><th>類別</th><th>所屬月份</th><th>發票號碼</th><th style="text-align:right">未稅</th><th style="text-align:right">稅額</th><th style="text-align:right">金額</th><th>銀行</th><th>備註</th><th>登記人</th><th></th></tr></thead><tbody id="ecList"></tbody></table></div>`;
+ const pg=document.getElementById('p-loan')||document.getElementById('p-acct');pg.parentNode.insertBefore(sec,pg.nextSibling);
+ const _g=go;go=function(p){_g(p);if(p==='ecpay'){ttl.textContent='綠界對帳';document.querySelectorAll('#nav a[data-p]').forEach(x=>x.classList.toggle('on',x.dataset.p==='ecpay'));if(typeof demoTag!=='undefined')demoTag.style.display='none';ecLoad()}}}
+async function ecLoad(force){if(ECP&&!force)return ecDraw();
+ try{const [a,b,c,d]=await Promise.all([sb.from('acct_ecpay').select('*').order('date',{ascending:false}),sb.rpc('acct_ecpay_summary'),sb.from('sales').select('date,amount').eq('store','E01'),sb.from('acct_banks').select('*').eq('active',true).order('code')]);
+  for(const r of [a,b,c,d])if(r.error)throw r.error;ECP=a.data;ECSUM=b.data||[];ECSALE=c.data||[];ECBANK=d.data||[];ecDraw()}
+ catch(e){document.getElementById('ecSum').innerHTML=`<tr><td colspan="7" style="color:var(--bad)">讀取失敗：${ecE(e.message||e)}</td></tr>`}}
+const ecBank=acc=>((ECBANK||[]).find(b=>b.acc===acc)||{}).name||acc;
+function ecDraw(){const S={},add=(ym,k,v)=>{S[ym]=S[ym]||{n:0,sale:0,est:0,fee:0,wd:0};S[ym][k]+=v};
+ ECSALE.forEach(s=>{const ym=String(s.date).slice(0,7);add(ym,'n',1);add(ym,'sale',+s.amount||0)});
+ ECP.forEach(e=>{if(e.kind==='手續費')add(e.ym||String(e.date).slice(0,7),'fee',(+e.net||0)+(+e.tax||0));else add(String(e.date).slice(0,7),'wd',+e.amount||0)});
+ const bal={};ECSUM.forEach(r=>bal[r.ym]=(+r.dr||0)-(+r.cr||0));Object.keys(bal).forEach(ym=>{S[ym]=S[ym]||{n:0,sale:0,est:0,fee:0,wd:0}});
+ let run=0;const ms=Object.keys(S).sort();
+ ecSum.innerHTML=ms.length?ms.map(ym=>{const x=S[ym];x.est=Math.round((x.sale*0.0225+x.n)*1.05);run+=bal[ym]||0;const diff=x.fee&&x.est?Math.abs(x.fee-x.est)/x.est:0;
+  return `<tr><td>${ym}</td><td style="text-align:right">${ecN(x.n)}</td><td style="text-align:right">${ecN(x.sale)}</td><td style="text-align:right" class="muted">${ecN(x.est)}</td>
+   <td style="text-align:right;${!x.fee&&x.n&&ym<TODAY().slice(0,7)?'color:var(--bad);font-weight:700':diff>0.15?'color:var(--warn)':''}">${x.fee?ecN(x.fee):(x.n&&ym<TODAY().slice(0,7)?'未登記':'—')}</td>
+   <td style="text-align:right">${x.wd?ecN(x.wd):'—'}</td><td style="text-align:right;font-weight:700">${ecN(run)}</td></tr>`}).join(''):'<tr><td colspan="7" class="muted">還沒有官網銷售</td></tr>';
+ ecList.innerHTML=ECP.length?ECP.map(e=>`<tr><td>${e.date}</td><td>${e.kind}</td><td>${ecE(e.ym||'')}</td><td class="mono">${ecE(e.inv_no||'')}</td><td style="text-align:right">${e.kind==='手續費'?ecN(e.net):''}</td><td style="text-align:right">${e.kind==='手續費'?ecN(e.tax):''}</td>
+  <td style="text-align:right;font-weight:700">${ecN(e.kind==='手續費'?(+e.net||0)+(+e.tax||0):e.amount)}</td><td>${e.kind==='提領'?ecE(ecBank(e.bank)):''}</td><td class="muted" style="font-size:12px">${ecE(e.memo||'')}</td><td style="font-size:12px">${ecE(e.by_name||'')}</td>
+  <td><a style="cursor:pointer;color:var(--bad);font-size:12px" onclick="ecDel(${e.id})">刪除</a></td></tr>`).join(''):'<tr><td colspan="11" class="muted">還沒有登記</td></tr>'}
+function ecForm(kind){let w=document.getElementById('ecWin');if(!w){w=document.createElement('div');w.id='ecWin';w.className='modal-bg';w.onclick=e=>{if(e.target===w)w.classList.remove('on')};document.body.appendChild(w)}
+ const ip='border:1px solid var(--line);border-radius:6px;padding:7px;font-family:inherit;font-size:14px;width:100%;box-sizing:border-box';
+ const F=(lab,h,span)=>`<div style="grid-column:span ${span||1}"><div class="muted" style="font-size:12px;margin-bottom:3px">${lab}</div>${h}</div>`;
+ const t=new Date(TODAY()+'T00:00:00');t.setDate(0);const lastEnd=t.toISOString().slice(0,10),lastYm=lastEnd.slice(0,7);
+ w.innerHTML=`<div class="modal" style="width:560px"><div style="display:flex;align-items:center"><h3 style="margin:0">${kind==='手續費'?'登記綠界手續費發票':'登記綠界提領到銀行'}</h3><span style="flex:1"></span><button class="btn sm" onclick="ecWin.classList.remove('on')">✕</button></div>
+  <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-top:12px">
+  ${kind==='手續費'?F('發票日期',`<input type="date" id="ecD" style="${ip}" value="${lastEnd}">`)+F('所屬月份',`<input type="month" id="ecYm" style="${ip}" value="${lastYm}">`)+F('發票號碼',`<input id="ecInv" style="${ip}" placeholder="例 GW04199445" oninput="this.value=this.value.toUpperCase().replace(/[^A-Z0-9]/g,'')">`,2)
+   +F('銷售額（未稅）',`<input id="ecNet" style="${ip}" oninput="ecTax()">`)+F('稅額（自動 5%，可改）',`<input id="ecTx" style="${ip}">`)
+   :F('提領日期（入帳日）',`<input type="date" id="ecD" style="${ip}" value="${TODAY()}">`)+F('入帳銀行',`<select id="ecB" style="${ip}">${(ECBANK||[]).filter(b=>b.acc!=='1111').map(b=>`<option value="${b.acc}" ${b.acc==='1113'?'selected':''}>${ecE(b.name)}（${b.acc}）</option>`).join('')}</select>`)
+   +F('入帳金額',`<input id="ecAmt" style="${ip}">`,2)}
+  ${F('備註',`<input id="ecM" style="${ip}">`,2)}</div>
+  <div id="ecErr" style="color:var(--bad);font-size:13px;min-height:18px;margin-top:8px"></div>
+  <div style="display:flex;justify-content:flex-end;gap:10px"><button class="btn" onclick="ecWin.classList.remove('on')">取消</button><button class="btn pri" id="ecOk" onclick="ecSave('${kind}')">登記並產生傳票</button></div></div>`;
+ w.classList.add('on')}
+function ecTax(){const n=+String(ecNet.value).replace(/,/g,'')||0;ecTx.value=n?Math.round(n*0.05):''}
+async function ecSave(kind){const e=document.getElementById('ecErr'),num=id=>+String(document.getElementById(id).value||'').replace(/,/g,'')||0;e.textContent='';
+ if(!ecD.value)return e.textContent='請填日期';let row={kind,date:ecD.value,memo:ecM.value.trim()||null,by_name:ME.name};
+ if(kind==='手續費'){if(!/^[A-Z]{2}\d{8}$/.test(ecInv.value))return e.textContent='發票號碼格式：2 個英文＋8 個數字';if(!num('ecNet'))return e.textContent='請填未稅金額';
+  if(ECP.some(x=>x.inv_no===ecInv.value))return e.textContent='這張發票已經登記過了';row={...row,ym:ecYm.value,inv_no:ecInv.value,net:num('ecNet'),tax:num('ecTx')}}
+ else{if(!num('ecAmt'))return e.textContent='請填入帳金額';row={...row,amount:num('ecAmt'),bank:ecB.value}}
+ ecOk.disabled=true;const {error}=await sb.from('acct_ecpay').insert(row);ecOk.disabled=false;if(error)return e.textContent='登記失敗：'+error.message;
+ if(typeof logChange==='function')await logChange(null,'會計：綠界'+kind,kind==='手續費'?`${row.inv_no} ${ecN(row.net+row.tax)}`:ecN(row.amount));
+ ecWin.classList.remove('on');toast('已登記，會計傳票已自動產生');ecLoad(true)}
+async function ecDel(id){const x=ECP.find(r=>r.id===id);if(!x||!window.confirm(`刪除 ${x.date} 綠界${x.kind}？對應的傳票${x.kind==='手續費'?'與進項發票':''}也會一起刪掉`))return;
+ const {error}=await sb.from('acct_ecpay').delete().eq('id',id);if(error)return toast('刪除失敗：'+error.message);
+ if(typeof logChange==='function')await logChange(null,'會計：刪除綠界'+x.kind,x.inv_no||x.date);toast('已刪除');ecLoad(true)}
+
 async function fetchAll(t,cols,order){let out=[],from=0;for(;;){const {data,error}=await sb.from(t).select(cols).order(order).range(from,from+999);if(error)throw error;out=out.concat(data);if(data.length<1000)break;from+=1000}return out}
 async function sbLogin(){lgErr.textContent='';lgBtn.disabled=true;lgBtn.textContent='登入中…';
  const {error}=await sb.auth.signInWithPassword({email:lgEmail.value.trim(),password:lgPw.value});
@@ -3227,8 +3290,8 @@ async function boot(){
    STOCK={};stk0.forEach(x=>{(STOCK[x.store_code]=STOCK[x.store_code]||{})[x.barcode]=x.qty})}
   if(!window.__appjs)document.querySelectorAll('script.appjs').forEach(s=>{window.__appjs=1;const n=document.createElement('script');n.textContent=s.textContent;document.body.appendChild(n)});
   meName.textContent=me.name;meRole.textContent=me.role;
-  applyUserOverrides();applyHomeOverrides();applyPoOverrides();applyInvOverrides();applyPosOverrides();applySalesOverrides();applyRptOverrides();applyStockQOverrides();applyMobileOverrides();applyDlOverrides();applyLoanOverrides();applyTblFOverrides();applyImpOverrides();
-  const REAL=['home','products','detail','stores','store','users','acct','shop','sales','reports','stockq','mobile','import','dealer','loan'];let curPg='home';const tag=()=>{demoTag.style.display=REAL.includes(curPg)||(curPg==='inv'&&invMode!=='count')?'none':''};
+  applyUserOverrides();applyHomeOverrides();applyPoOverrides();applyInvOverrides();applyPosOverrides();applySalesOverrides();applyRptOverrides();applyStockQOverrides();applyMobileOverrides();applyDlOverrides();applyLoanOverrides();applyEcpayOverrides();applyTblFOverrides();applyImpOverrides();
+  const REAL=['home','products','detail','stores','store','users','acct','shop','sales','reports','stockq','mobile','import','dealer','loan','ecpay'];let curPg='home';const tag=()=>{demoTag.style.display=REAL.includes(curPg)||(curPg==='inv'&&invMode!=='count')?'none':''};
   const _go=go;go=function(p){_go(p);curPg=p;tag();if(p==='acct'&&!acctFrame.src)acctFrame.src='acct.html'};const _di=drawInv;drawInv=function(){_di();tag()};
   login.style.display='none';window.__booted=1;window.__booting=0;
  }catch(e){window.__booting=0;console.error(e);login.style.display='flex';lgErr.textContent='讀取資料失敗：'+(e.message||e)}
