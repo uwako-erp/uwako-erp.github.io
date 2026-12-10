@@ -264,7 +264,7 @@ h3{margin:0 0 12px;font-size:15px}
       <a data-p="io">📥 出入庫</a>
       <a data-p="ioIn" style="padding-left:46px;font-size:13px;opacity:.9">入庫</a>
       <a data-p="ioOut" style="padding-left:46px;font-size:13px;opacity:.9">出庫</a>
-      <a data-p="count">📋 盤點<span class="tag-later">草稿</span></a>
+      <a data-p="count">📋 盤點</a>
       <a onclick="openPOS()">🧾 POS 收銀</a>
       <a data-p="shop">🛒 Shopify 訂單</a>
       <div class="grp">系統</div>
@@ -875,10 +875,8 @@ const L=(i,q)=>({...SKUS[i],q,r:null});
 const DOCS=[
  ...(window.__INV||[]),
  ...(window.__PO||[]),
- {no:'CT2611000002',type:'盤點',date:'2026-11-30',wh:'K01',mode:'抽盤',scope:'TAION 001ZML-1',snap:'2026-11-30 21:30',boxes:['1'],box:'1',st:2,memo:'月底抽盤',lines:[8,9,10,11,12].map((i,j)=>({...SKUS[i],book:[3,1,2,0,1][j],q:[3,0,2,1,1][j],bx:[['1'],[],['1'],['1'],['1']][j]}))},
- {no:'CT2612000003',type:'盤點',date:'2026-12-06',wh:'W02',mode:'全盤',scope:'',snap:'2026-12-06 09:30',boxes:['1','2'],box:'1',st:0,memo:'月底全盤',lines:[0,1,2,3,4,5,6,7].map(i=>({...SKUS[i],book:[2,1,3,0,2,1,1,2][i],q:[2,1,2,0,2,0,1,0][i],bx:[['1'],['1'],['1','2'],[],['2'],[],['2'],[]][i]}))},
 ];
-const INVM={pr:{k:['採購','收貨'],t:'採購／收貨（全部）'},buy:{k:['採購'],t:'採購'},recv:{k:['收貨'],t:'收貨'},inv:{k:['調撥'],t:'調撥（全部）'},atOut:{k:['調撥'],t:'調撥／調出'},atIn:{k:['調撥'],t:'調撥／調入'},repl:{k:['補貨'],t:'補貨（全部）'},rpApply:{k:['補貨'],t:'補貨／申請'},rpAlloc:{k:['補貨'],t:'補貨／配貨'},ioIn:{k:['入庫'],t:'出入庫／入庫'},ioOut:{k:['出庫'],t:'出入庫／出庫'},io:{k:['入庫','出庫'],t:'出入庫'},count:{k:['盤點'],t:'盤點（第 2 段草稿）'}};
+const INVM={pr:{k:['採購','收貨'],t:'採購／收貨（全部）'},buy:{k:['採購'],t:'採購'},recv:{k:['收貨'],t:'收貨'},inv:{k:['調撥'],t:'調撥（全部）'},atOut:{k:['調撥'],t:'調撥／調出'},atIn:{k:['調撥'],t:'調撥／調入'},repl:{k:['補貨'],t:'補貨（全部）'},rpApply:{k:['補貨'],t:'補貨／申請'},rpAlloc:{k:['補貨'],t:'補貨／配貨'},ioIn:{k:['入庫'],t:'出入庫／入庫'},ioOut:{k:['出庫'],t:'出入庫／出庫'},io:{k:['入庫','出庫'],t:'出入庫'},count:{k:['盤點'],t:'盤點'}};
 let winOpen=false,invMode='inv',invType='調撥',curDoc='AT2612000061',showImp=false;
 const DOC=()=>DOCS.find(d=>d.no===curDoc);
 const isAdmin=()=>!!ME&&['系統管理員','會計'].includes(ME.role);
@@ -1986,6 +1984,8 @@ let STOCK={},PQ={f:'',t:'',k:'',all:false};
 const stk=(s,b)=>(STOCK[s]||{})[b]||0;
 async function refreshStock(){try{const r=await fetchAll('stock','store_code,barcode,qty','barcode');STOCK={};r.forEach(x=>{(STOCK[x.store_code]=STOCK[x.store_code]||{})[x.barcode]=x.qty})}catch(e){console.error(e)}}
 function invMapDoc(o,ls,pb,cm){const ex=o.extra||{};
+ if(o.type==='盤點'){const bx=ex.boxes&&ex.boxes.length?ex.boxes:['1'];return {no:o.no,type:'盤點',date:o.date,wh:o.wh||'',st:o.st,memo:o.memo||'',by:o.by_name,mode:ex.mode||'全盤',scope:ex.scope||'',snap:ex.snap||'',boxes:bx,box:bx[0],gain:ex.gain,loss:ex.loss,db:true,
+  lines:ls.sort((a,b)=>a.line-b.line).map(l=>{const p=pb[l.code]||{},e=l.extra||{};return {id:l.id,bc:l.barcode,code:l.code,name:p.name||l.code,color:l.color,size:l.size,price:+(p.price||0),q:l.qty,book:+(e.book||0),bx:e.bx||[],cost:cm[l.code]}})}}
  return {no:o.no,type:o.type,date:o.date,wh:o.wh,from:o.from_wh,to:o.to_wh||'',vendor:o.vendor,reason:o.reason,st:o.st,memo:o.memo||'',by:o.by_name,po:o.po,fee:o.fee||null,ship:o.ship||(o.type==='收貨'?'':'自送'),ref:o.ref||'',tn:o.tn||'',eta:o.eta||'',rdate:o.recv_date||'',pdate:o.pay_date||'',at:ex.at||null,db:true,
   lines:ls.sort((a,b)=>a.line-b.line).map(l=>{const p=pb[l.code]||{},e=l.extra||{};return {id:l.id,bc:l.barcode||'（未建條碼）',code:l.code,name:p.name||l.code,color:l.color,size:l.size,price:+(p.price||0),q:l.qty,r:l.recv,fp:l.fp==null?undefined:+l.fp,cost:l.cost==null?(cm[l.code]??undefined):Math.round(+l.cost),pc:l.posted_cost==null?null:+l.posted_cost,a:e.a??null}})}}
 // 畫面前整理：補貨單帶入即時庫存；收貨單依費用重算到岸成本
@@ -3336,6 +3336,88 @@ async function arDel(id){const r=ARR.find(x=>x.id===id);if(!r||!window.confirm(`
  const {error}=await sb.from('acct_ar_rcpts').delete().eq('id',id);if(error)return toast('刪除失敗：'+error.message);
  if(typeof logChange==='function')await logChange(null,'會計：刪除應收收款',r.date);toast('已刪除');arLoad(true)}
 
+// ===== 盤點單正式版（12/10）：inv_docs type='盤點'，掃描／匯入用 ct_add 即時寫入（多人分箱號同時掃不會互蓋），
+//       提交（ct_submit）依基準時間算帳面數 → 看差異 → 審核（ct_approve）調整庫存；反審核 ct_revert =====
+const ctCanOk=()=>isAdmin()||canCost()||['倉管／採購','店長'].includes(ME.role);
+const ctCanRev=()=>isAdmin()||canCost();
+const ctNow=()=>TODAY()+' '+new Date().toTimeString().slice(0,5);
+let _ctHT=null;
+function ctHeadSave(d,now){clearTimeout(_ctHT);const f=async()=>{const {error}=await sb.from('inv_docs').update({wh:d.wh||null,memo:d.memo||null,extra:{mode:d.mode,scope:d.scope||'',snap:d.snap||'',boxes:d.boxes},updated_at:new Date().toISOString()}).eq('no',d.no);if(error)toast('儲存失敗：'+dbMsg(error))};if(now)return f();_ctHT=setTimeout(f,500)}
+async function ctReload(d,quiet){const [{data:h,error:e1},{data:ls,error:e2}]=await Promise.all([sb.from('inv_docs').select('*').eq('no',d.no).maybeSingle(),sb.from('inv_lines').select('*').eq('doc_no',d.no)]);
+ if(e1||e2){toast('讀取失敗：'+dbMsg(e1||e2));return}if(!h)return;
+ const pb=Object.fromEntries(P.map(p=>[p.code,{name:p.name,price:p.price}])),cm=Object.fromEntries(P.map(p=>[p.code,p.cost||undefined]));
+ const n=invMapDoc(h,ls||[],pb,cm);n.box=d.boxes.includes(d.box)&&n.boxes.includes(d.box)?d.box:n.box;Object.assign(d,n);if(!quiet)toast('✔ 已更新（含其他人掃的）')}
+async function ctAdd(items,set){const d=DOC();if(!d||d.type!=='盤點'||d.st!==0)return null;
+ const {data,error}=await sb.rpc('ct_add',{p_no:d.no,p_box:d.box,p_items:items,p_set:!!set});if(error){alert0('寫入失敗：'+dbMsg(error));return null}
+ (data.ok||[]).forEach(r=>{let ln=d.lines.find(x=>x.bc===r.bc);if(!ln){const k=SKUS.find(x=>x.bc===r.bc)||{};ln={id:r.id,bc:r.bc,code:k.code,name:k.name,color:k.color,size:k.size,price:k.price||0,book:0,bx:[],cost:(P.find(p=>p.code===k.code)||{}).cost};d.lines.push(ln)}ln.q=r.q;ln.bx=r.bx||[];ln.id=r.id});
+ return data}
+function ctBookAll(d){if(d.st!==0)return;d.lines.forEach(x=>x.book=stk(d.wh,x.bc))}
+function drawCount(d){ctBookAll(d);const T=ITYPES['盤點'],cc=canCost(),lock=d.st>0,sc=staffScope();
+ const all=STORES.filter(x=>x.st!=='停用中'&&(isAdmin()||sc[x.code]?.m)).map(x=>[x.code,x.n]);
+ const steps=T.st.map((t,i)=>`<div class="step ${i<d.st?'done':i===d.st?'on':''}">${i<d.st?'✔':i+1} ${t}</div>`).join('');
+ const wlock=lock||d.lines.length>0;
+ const head=inp('開單日期',d.date,'',true)+sel('盤點倉庫',all,d.wh,"DOC().wh=this.value;ctHeadSave(DOC());drawInv()",wlock)+sel('盤點方式',['全盤','抽盤'],d.mode,"DOC().mode=this.value;ctHeadSave(DOC());drawInv()",lock)
+  +inp('盤點基準時間（帳面數以這個時間為準）',d.snap,"DOC().snap=this.value;ctHeadSave(DOC())",lock)
+  +(d.mode==='抽盤'?inp('抽盤範圍（貨號／品名／類別關鍵字，空白隔開；不填＝只比對有掃到的）',d.scope||'',"DOC().scope=this.value;ctHeadSave(DOC())",lock,2):'')
+  +inp('盤點人員',d.by||ME.name,'',true)+inp('備註',d.memo,"DOC().memo=this.value;ctHeadSave(DOC())",lock,d.mode==='抽盤'?1:3);
+ const cost=x=>x.cost||0;
+ const L=[...d.lines].sort((a,b)=>(a.code||'').localeCompare(b.code||'')||(a.color||'').localeCompare(b.color||'')||(a.size||'').localeCompare(b.size||'',undefined,{numeric:true}));
+ const show=L.filter(x=>!d.onlyDiff||x.q!==x.book);
+ const rows=show.map(x=>{const df=x.q-x.book;return `<tr style="${df&&d.st>0?'background:#fff1f0':''}"><td class="mono">${x.bc}</td><td class="mono">${esc(x.code)}</td><td>${esc(x.name)}</td><td>${esc(x.color)}</td><td>${esc(x.size)}</td><td class="muted">${x.bx.join('、')||'—'}</td><td style="text-align:right">${x.book}</td>
+  <td style="text-align:right">${d.st===0?`<input value="${x.q}" style="width:56px;text-align:right;font-weight:700" onchange="ctSetQ('${x.bc}',this.value)">`:`<b>${x.q}</b>`}</td><td style="text-align:right;font-weight:600;color:${df>0?'var(--ok)':'var(--bad)'}">${df?(df>0?'+':'')+df:''}</td>${cc?`<td style="text-align:right;color:#8a6d00">${cost(x)?Math.round(cost(x)).toLocaleString():'—'}</td><td style="text-align:right;color:#8a6d00">${df&&cost(x)?Math.round(df*cost(x)).toLocaleString():''}</td>`:''}</tr>`}).join('');
+ const gain=d.lines.reduce((a,x)=>a+Math.max(0,x.q-x.book),0),loss=d.lines.reduce((a,x)=>a+Math.max(0,x.book-x.q),0),amt=Math.round(d.lines.reduce((a,x)=>a+(x.q-x.book)*cost(x),0));
+ const whTot=Object.values(STOCK[d.wh]||{}).reduce((a,q)=>a+(q>0?q:0),0),bookTot=d.st===0&&d.mode==='全盤'?whTot:d.lines.reduce((a,x)=>a+x.book,0);
+ let btns='',hint='';
+ if(d.st===0){btns=`<button class="btn sm" onclick="ctReload(DOC()).then(drawInv)">↻ 更新（看其他人掃的）</button><button class="btn pri sm" onclick="ctSubmit()">提交盤點 →</button>`;hint=(d.mode==='全盤'?'全盤：提交時，帳上有、但沒掃到的商品一律算盤虧。':'抽盤：只比對有掃到的、和抽盤範圍內的商品，其他不動。')+'掃描即時存檔；帳面數以「基準時間」為準，之後的銷售、調撥不影響，營業中也能盤。'}
+ else if(d.st===1){btns=`<button class="btn sm" onclick="ctBack()">↩ 退回重盤</button>${ctCanOk()?`<button class="btn pri sm" onclick="ctApprove()">審核，調整庫存 →</button>`:'<span class="muted" style="font-size:12px">等主管／店長審核</span>'}`;hint=`帳面數已依基準時間 ${d.snap} 算好。先看差異，有疑問的退回重盤（可以只重掃有差異的）；審核後才調整庫存`}
+ else{btns=ctCanRev()?`<button class="btn sm" style="color:var(--warn);border-color:#f0cf9a" onclick="ctRevert()">↩ 反審核</button>`:'';hint=`已審核：盤盈 ${d.gain??gain} 件、盤虧 ${d.loss??loss} 件，庫存已調整`}
+ invDoc.innerHTML=`<div class="card" style="padding:14px 18px;margin-bottom:14px"><div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><span class="pill p-pri" style="font-size:13px">盤點單</span><span class="mono" style="font-size:18px;font-weight:700">${d.no}</span>${stPill(d)}<span style="flex:1"></span>${btns}<button class="btn sm" onclick="expDocCsv()">⬇ 匯出</button></div><div class="steps" style="margin:14px 0 6px">${steps}</div><div class="muted" style="font-size:12px">${hint}</div></div>
+ <div class="card" style="margin-bottom:14px"><div style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px 16px">${head}</div></div>
+ <div class="row" style="margin-bottom:14px"><div class="card" style="flex:1;text-align:center"><div class="muted" style="font-size:12px">${d.st===0&&d.mode==='全盤'?'帳上庫存（目前）':'帳面數'}</div><div style="font-size:22px;font-weight:700">${bookTot}</div></div><div class="card" style="flex:1;text-align:center"><div class="muted" style="font-size:12px">已盤點</div><div style="font-size:22px;font-weight:700">${d.lines.reduce((a,x)=>a+x.q,0)}</div></div><div class="card" style="flex:1;text-align:center"><div class="muted" style="font-size:12px">盤盈</div><div style="font-size:22px;font-weight:700;color:var(--ok)">+${gain}</div></div><div class="card" style="flex:1;text-align:center"><div class="muted" style="font-size:12px">盤虧${d.st===0&&d.mode==='全盤'?'（提交後含沒掃到的）':''}</div><div style="font-size:22px;font-weight:700;color:var(--bad)">−${loss}</div></div>${cc?`<div class="card" style="flex:1;text-align:center"><div class="muted" style="font-size:12px">差異金額（成本）🔒</div><div style="font-size:22px;font-weight:700;color:#8a6d00">${amt.toLocaleString()}</div></div>`:''}</div>
+ <div class="card">
+  ${d.st===0?`<div style="display:flex;gap:8px;align-items:center;margin-bottom:10px;flex-wrap:wrap"><b style="font-size:13px">目前箱號</b>${d.boxes.map(b=>`<a onclick="DOC().box='${b}';drawInv()" style="cursor:pointer;padding:4px 12px;border-radius:6px;border:1px solid ${d.box===b?'var(--pri)':'var(--line)'};${d.box===b?'background:var(--pri);color:#fff':''}">箱 ${esc(b)}</a>`).join('')}<button class="btn sm" onclick="const d=DOC();const b=String(d.boxes.length+1);d.boxes.push(b);d.box=b;ctHeadSave(d);drawInv()">＋ 新箱號</button><span class="muted" style="font-size:12px">多人同時盤：每人選自己的箱號掃，數量即時合併；按「↻ 更新」看別人掃的</span></div>
+  <div style="display:flex;gap:8px;align-items:center"><span style="font-size:20px">🔫</span><input id="scanIn" placeholder="掃描條碼，按 Enter（盤點數 +1）" onkeydown="if(event.key==='Enter'){scan(this.value);this.value=''}" style="flex:1;border:2px solid var(--pri);border-radius:8px;padding:9px 12px;font-family:inherit;font-size:14px"><button class="btn sm" onclick="ctTxt.click()">📄 匯入盤點機 TXT</button><input type="file" id="ctTxt" accept=".txt,.csv" style="display:none" onchange="ctImport(this)"></div><div class="muted" style="font-size:12px;margin-top:6px">TXT 格式：每行「條碼,數量」，或每行一個條碼（一行算 1 件）</div><div id="scanMsg" style="font-size:13px;margin:4px 0 8px"></div>`:''}
+  <label style="font-size:13px;cursor:pointer"><input type="checkbox" ${d.onlyDiff?'checked':''} onchange="DOC().onlyDiff=this.checked;drawInv()"> 只顯示有差異的</label>
+  <div style="overflow:auto;margin-top:8px"><table><thead><tr><th>條碼</th><th>貨號</th><th>品名</th><th>顏色</th><th>尺碼</th><th>箱號</th><th style="text-align:right">${d.st===0?'目前帳上':'帳面數'}</th><th style="text-align:right">盤點數</th><th style="text-align:right">差異</th>${cc?'<th style="text-align:right;color:#8a6d00">平均成本 🔒</th><th style="text-align:right;color:#8a6d00">差異金額 🔒</th>':''}</tr></thead><tbody>${rows||`<tr><td colspan="11" class="muted" style="text-align:center;padding:16px">${d.lines.length?'沒有差異 👍':'還沒有掃描'}</td></tr>`}</tbody></table></div></div>`;
+ const si=document.getElementById('scanIn');if(si)si.focus({preventScroll:true})}
+async function ctScan(v){const d=DOC();v=(v||'').trim();if(!v)return;
+ const k=SKUS.find(x=>x.bc===v);if(!k){scanMsg.innerHTML=`<span style="color:var(--bad)">⚠ 找不到條碼「${esc(v)}」</span>`;return}
+ const r=await ctAdd([{bc:v,q:1}]);if(!r)return;drawInv();const ln=d.lines.find(x=>x.bc===v);
+ scanMsg.innerHTML=`<span style="color:var(--ok)">✔ 箱 ${esc(d.box)}：${esc(k.code)} ${esc(k.color)} ${esc(k.size)}　盤點 ${ln.q}／帳上 ${ln.book}</span>${ln.book<=0?' <span style="color:var(--bad)">（帳上沒有這件＝盤盈）</span>':''}`}
+async function ctSetQ(bc,v){const q=parseInt(v,10);if(!(q>=0)){drawInv();return}await ctAdd([{bc,q}],true);drawInv()}
+async function ctImport(inp0){const f=inp0.files[0];inp0.value='';if(!f)return;const t=await f.text(),m={};let n=0;
+ t.split(/\r?\n/).forEach(s=>{s=s.trim();if(!s)return;const a=s.split(/[,\t;]/).map(x=>x.trim());if(!/^\w+$/.test(a[0]))return;const q=a.length>1&&a[1]!==''?parseInt(a[1],10):1;if(!(q>0))return;m[a[0]]=(m[a[0]]||0)+q;n++});
+ const items=Object.entries(m).map(([bc,q])=>({bc,q}));if(!items.length){alert0('檔案裡沒有讀到條碼');return}
+ const r=await ctAdd(items);if(!r)return;drawInv();const tot=items.reduce((a,x)=>a+x.q,0)-items.filter(x=>(r.bad||[]).includes(x.bc)).reduce((a,x)=>a+x.q,0);
+ logChange(DOC().no,'盤點匯入 TXT',`箱 ${DOC().box}：${tot} 件`);
+ scanMsg.innerHTML=`<span style="color:var(--ok)">✔ 已匯入 ${tot} 件（箱 ${esc(DOC().box)}）</span>${(r.bad||[]).length?`　<span style="color:var(--bad)">⚠ ${r.bad.length} 個條碼找不到，沒有匯入：${r.bad.map(esc).join('、')}</span>`:''}`}
+async function ctSubmit(){const d=DOC();if(!d.wh){alert0('請先選盤點倉庫');return}if(!d.lines.some(x=>x.q>0)&&!confirm('一件都還沒掃，確定要提交？（全盤的話帳上商品會全部算盤虧）'))return;
+ if(!/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/.test(d.snap||'')){alert0('盤點基準時間請填「2026-12-10 21:30」這種格式');return}
+ await ctHeadSave(d,true);const {error}=await sb.rpc('ct_submit',{p_no:d.no});if(error){alert0('提交失敗：'+dbMsg(error));return}
+ await ctReload(d,true);d.onlyDiff=true;logChange(d.no,'提交盤點',`${d.lines.reduce((a,x)=>a+x.q,0)} 件`);drawInv();toast('✔ 已提交，請看差異')}
+async function ctBack(){const d=DOC();const {error}=await sb.rpc('ct_back',{p_no:d.no});if(error){alert0(dbMsg(error));return}await ctReload(d,true);d.onlyDiff=false;logChange(d.no,'盤點退回重盤','');drawInv();toast('已退回，可以繼續掃')}
+async function ctApprove(){const d=DOC();const g=d.lines.reduce((a,x)=>a+Math.max(0,x.q-x.book),0),l=d.lines.reduce((a,x)=>a+Math.max(0,x.book-x.q),0);
+ if(!confirm(`審核 ${d.no}？\n盤盈 ${g} 件、盤虧 ${l} 件，庫存會依差異調整。`))return;
+ const {data,error}=await sb.rpc('ct_approve',{p_no:d.no});if(error){alert0('審核失敗：'+dbMsg(error));return}
+ await ctReload(d,true);await refreshStock();logChange(d.no,'審核盤點單',`盤盈 ${data.gain} 件、盤虧 ${data.loss} 件`);drawInv();toast(`✔ 已審核：盤盈 ${data.gain}、盤虧 ${data.loss}，庫存已調整`)}
+async function ctRevert(){const d=DOC();if(!confirm(`反審核 ${d.no}？這張盤點造成的庫存調整會沖回，回到「已提交」。`))return;
+ const {error}=await sb.rpc('ct_revert',{p_no:d.no});if(error){alert0('反審核失敗：'+dbMsg(error));return}
+ await ctReload(d,true);await refreshStock();logChange(d.no,'反審核盤點單','庫存已沖回');drawInv();toast('已反審核，庫存已沖回')}
+function applyCtOverrides(){
+ const _nd=newDoc;newDoc=async function(){if(invType!=='盤點')return _nd();
+  const sc=staffScope(),home=myHome(),mine=STORES.filter(x=>x.st!=='停用中'&&(isAdmin()||sc[x.code]?.m)).map(x=>x.code);
+  const d={type:'盤點',date:TODAY(),wh:mine.includes(home)?home:mine[0]||'',mode:'全盤',scope:'',snap:ctNow(),boxes:['1'],box:'1',st:0,memo:'',by:ME.name,lines:[]};
+  try{await invCreate(d);await ctHeadSave(d,true)}catch(e){toast('建立失敗：'+dbMsg(e));return}
+  DOCS.unshift(d);curDoc=d.no;winOpen=true;drawInv();logChange(d.no,'新增盤點單','');toast('✔ 已建立 '+d.no)};
+ const _sc=scan;scan=function(v){const d=DOC();if(d&&d.type==='盤點'){if(d.st===0)ctScan(v);return}return _sc(v)};
+ const _rv=revDoc;revDoc=async function(no){const d=DOCS.find(x=>x.no===no);if(!d||d.type!=='盤點')return _rv(no);d.revAsk=false;curDoc=no;
+  if(d.st===2)return ctRevert();if(d.st===1)return ctBack();drawInv()};
+ const _dd=delDoc;delDoc=async function(no){const d=DOCS.find(x=>x.no===no);
+  if(d&&d.type==='盤點'&&d.db){if(d.st!==0)return;const {error}=await sb.from('inv_docs').delete().eq('no',no);if(error){toast('刪除失敗：'+dbMsg(error));return}logChange(no,'刪除盤點單','')}
+  _dd(no)};
+ const _oi=openInv;openInv=function(m){_oi(m);if(m==='count'){const d=DOC();if(d&&d.type==='盤點'&&d.db&&d.st===0)ctReload(d,true).then(drawInv)}};
+ if(typeof INVM!=='undefined'&&INVM.count)INVM.count.t='盤點'}
+
 async function fetchAll(t,cols,order){let out=[],from=0;for(;;){const {data,error}=await sb.from(t).select(cols).order(order).range(from,from+999);if(error)throw error;out=out.concat(data);if(data.length<1000)break;from+=1000}return out}
 async function sbLogin(){lgErr.textContent='';lgBtn.disabled=true;lgBtn.textContent='登入中…';
  const {error}=await sb.auth.signInWithPassword({email:lgEmail.value.trim(),password:lgPw.value});
@@ -3373,8 +3455,8 @@ async function boot(){
    STOCK={};stk0.forEach(x=>{(STOCK[x.store_code]=STOCK[x.store_code]||{})[x.barcode]=x.qty})}
   if(!window.__appjs)document.querySelectorAll('script.appjs').forEach(s=>{window.__appjs=1;const n=document.createElement('script');n.textContent=s.textContent;document.body.appendChild(n)});
   meName.textContent=me.name;meRole.textContent=me.role;
-  applyUserOverrides();applyHomeOverrides();applyPoOverrides();applyInvOverrides();applyPosOverrides();applySalesOverrides();applyRptOverrides();applyStockQOverrides();applyMobileOverrides();applyDlOverrides();applyLoanOverrides();applyEcpayOverrides();applyArOverrides();applyTblFOverrides();applyImpOverrides();applyPosWindow();
-  const REAL=['home','products','detail','stores','store','users','acct','shop','sales','reports','stockq','mobile','import','dealer','loan','ecpay','ar'];let curPg='home';const tag=()=>{demoTag.style.display=REAL.includes(curPg)||(curPg==='inv'&&invMode!=='count')?'none':''};
+  applyUserOverrides();applyHomeOverrides();applyPoOverrides();applyInvOverrides();applyPosOverrides();applySalesOverrides();applyRptOverrides();applyStockQOverrides();applyMobileOverrides();applyDlOverrides();applyLoanOverrides();applyEcpayOverrides();applyArOverrides();applyCtOverrides();applyTblFOverrides();applyImpOverrides();applyPosWindow();
+  const REAL=['home','products','detail','stores','store','users','acct','shop','sales','reports','stockq','mobile','import','dealer','loan','ecpay','ar'];let curPg='home';const tag=()=>{demoTag.style.display=REAL.includes(curPg)||curPg==='inv'?'none':''};
   const _go=go;go=function(p){_go(p);curPg=p;tag();if(p==='acct'&&!acctFrame.src)acctFrame.src='acct.html'};const _di=drawInv;drawInv=function(){_di();tag()};
   login.style.display='none';window.__booted=1;window.__booting=0;
  }catch(e){window.__booting=0;console.error(e);login.style.display='flex';lgErr.textContent='讀取資料失敗：'+(e.message||e)}
