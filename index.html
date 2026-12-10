@@ -2809,6 +2809,43 @@ async function sqMoves(st,bc,lab){sqMv.innerHTML='<div class="card muted">讀取
   <div style="overflow:auto;max-height:360px"><table><thead><tr><th>時間</th><th>類型</th><th>單號</th><th style="text-align:right">數量</th><th style="text-align:right">結存</th></tr></thead><tbody>${L.map(m=>`<tr><td>${new Date(m.created_at).toLocaleString('zh-TW',{timeZone:'Asia/Taipei',hour12:false})}</td><td>${sqE(m.doc_type||'')}</td><td class="mono">${sqE(m.doc_no||'')}</td><td style="text-align:right;${m.qty<0?'color:var(--bad)':'color:var(--ok)'}">${m.qty>0?'+':''}${m.qty}</td><td style="text-align:right;font-weight:700">${m.bal}</td></tr>`).join('')||'<tr><td colspan="5" class="muted">沒有進出紀錄</td></tr>'}</tbody></table></div></div>`;
  sqMv.scrollIntoView({behavior:'smooth',block:'nearest'})}
 
+// ===== 手機掃碼查詢（12/10 接真資料）：掃條碼 → 該款各色各碼＋各櫃庫存 =====
+let MQ={code:null,ci:0,si:-1},MQS=null;
+function applyMobileOverrides(){const pg=document.getElementById('p-mobile');if(!pg||pg.dataset.real)return;pg.dataset.real=1;
+ const body=pg.querySelector('.ph-body'),top=pg.querySelector('.ph-top');if(top)top.textContent='📱 掃碼查詢庫存';
+ body.innerHTML=`<div style="display:flex;gap:6px"><input id="mqQ" inputmode="search" placeholder="掃條碼或輸入貨號" onkeydown="if(event.key==='Enter')mqFind()" style="flex:1;min-width:0;border:1px solid var(--line);border-radius:8px;padding:8px;font-size:15px;font-family:inherit"><button class="btn pri" onclick="mqFind()">查</button><button class="btn" title="用相機掃條碼" onclick="mqCam()">📷</button></div>
+  <div id="mqCamBox"></div><div id="mqOut"><div class="ph-card muted" style="font-size:13px">掃描或輸入條碼、貨號後，會顯示這一款各顏色、各尺碼在每個櫃的庫存。</div></div>`;
+ const side=pg.querySelector('.phone-wrap > .card');if(side)side.innerHTML=`<h3 style="margin-top:0">手機掃碼查詢</h3><div style="font-size:14px;line-height:1.8">・用手機打開 ERP 網址、點左側「📱 手機掃碼查詢」<br>・按 📷 用相機掃條碼（Android Chrome 支援；iPhone 請直接輸入或用掃碼槍）<br>・點顏色切換、點尺碼看那個尺碼在各櫃有幾件<br>・數字＝目前帳上庫存，「在途」是已出貨還沒點收的調撥<br>・店長／店員只看得到有「看庫存」權限的櫃</div>`;
+ const _g=go;go=function(p){_g(p);if(p==='mobile')setTimeout(()=>mqQ.focus(),50)}}
+function mqFind(){const q=mqQ.value.trim();if(!q)return;const P=window.__P||[],u=q.toUpperCase();
+ for(const p of P)for(let ci=0;ci<p.b.length;ci++){const si=p.b[ci].indexOf(q);if(si>=0){MQ={code:p.code,ci,si};mqQ.value='';return mqDraw(q)}}
+ const p=P.find(x=>x.code.toUpperCase()===u||x.code.toUpperCase()==='TAION-'+u)||P.find(x=>x.code.toUpperCase().includes(u));
+ if(!p){mqOut.innerHTML='<div class="ph-card" style="color:var(--bad)">找不到這個條碼／貨號</div>';return}
+ MQ={code:p.code,ci:0,si:-1};mqQ.value='';mqDraw()}
+function mqDraw(scanned){const p=(window.__P||[]).find(x=>x.code===MQ.code);if(!p)return;
+ const S=(window.__STORES||[]),see=sqCanSee(),VS=S.filter(s=>!see||see(s.code));
+ const TR={};(window.__INV||[]).filter(d=>d.type==='調撥'&&d.st===1).forEach(d=>d.lines.forEach(l=>{const k=d.to+'|'+l.bc;TR[k]=(TR[k]||0)+(+l.q||0)}));
+ const q=(st,bc)=>bc?((STOCK[st]||{})[bc]||0):0,B=p.b[MQ.ci]||[],[cc,cn,hx]=p.colors[MQ.ci]||[];
+ const zt=B.map(bc=>VS.reduce((a,s)=>a+q(s.code,bc),0));
+ const bcSel=MQ.si>=0?B[MQ.si]:null;
+ let list;
+ if(bcSel){list=VS.map(s=>({s,v:q(s.code,bcSel),t:TR[s.code+'|'+bcSel]||0})).filter(x=>x.v||x.t).sort((a,b)=>b.v-a.v);
+  list=list.map(x=>`<div style="display:flex;justify-content:space-between;padding:7px 2px;border-bottom:1px solid #eef0f3"><span>${sqE(x.s.n)}</span><span><b style="${x.v<0?'color:var(--bad)':''}">${x.v}</b>${x.t?` <span style="color:var(--pri);font-size:12px">＋在途 ${x.t}</span>`:''}</span></div>`).join('')||'<div class="muted" style="padding:8px 0">各櫃都沒有這個尺碼</div>'}
+ else{list=VS.map(s=>({s,Q:B.map(bc=>q(s.code,bc)),t:B.reduce((a,bc)=>a+(TR[s.code+'|'+bc]||0),0)})).map(x=>({...x,v:x.Q.reduce((a,b)=>a+b,0)})).filter(x=>x.Q.some(v=>v)||x.t).sort((a,b)=>b.v-a.v);
+  list=list.map(x=>`<div style="padding:7px 2px;border-bottom:1px solid #eef0f3"><div style="display:flex;justify-content:space-between"><span>${sqE(x.s.n)}</span><b>${x.v}${x.t?` <span style="color:var(--pri);font-size:12px;font-weight:400">＋在途 ${x.t}</span>`:''}</b></div><div class="muted" style="font-size:12px">${p.sizes.map((z,i)=>x.Q[i]?`${sqE(z)}×${x.Q[i]}`:'').filter(Boolean).join('　')}</div></div>`).join('')||'<div class="muted" style="padding:8px 0">各櫃都沒有這個顏色的庫存</div>'}
+ mqOut.innerHTML=`<div class="ph-card" style="display:flex;gap:10px;align-items:center"><div class="thumb" style="width:64px;height:64px;flex:none;background:${hx||'#ddd'};border-radius:10px"></div><div style="min-width:0"><div class="mono" style="font-weight:700">${sqE(p.code)}</div><div style="font-size:13px">${sqE(p.name)}</div><div class="muted" style="font-size:12px">${sqE(cn||'')}${bcSel?'・條碼 '+sqE(bcSel):''}</div></div></div>
+  <div class="ph-card"><div style="display:flex;justify-content:space-between"><b>NT$ ${(+p.price||0).toLocaleString()}</b><span class="pill p-gray">${sqE([p.cat,p.ys].filter(Boolean).join('・'))}</span></div>
+   <div class="muted" style="font-size:12px;margin-top:10px">顏色</div><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px">${p.colors.map(([c,n,h],i)=>`<span onclick="MQ.ci=${i};MQ.si=-1;mqDraw()" title="${sqE(n)}" style="cursor:pointer;display:inline-flex;align-items:center;gap:4px;font-size:11px;padding:2px 6px 2px 2px;border-radius:12px;border:2px solid ${i===MQ.ci?'var(--pri)':'transparent'}"><span class="dot" style="background:${h};width:18px;height:18px"></span>${sqE(n)}</span>`).join('')}</div>
+   <div class="muted" style="font-size:12px;margin-top:10px">尺碼（數字＝各櫃合計，點一下看各櫃）</div>
+   <div class="sizes">${p.sizes.map((z,i)=>B[i]?`<div class="sz${i===MQ.si?' on':''}" onclick="MQ.si=${MQ.si===i?-1:i};mqDraw()" style="cursor:pointer;${i===MQ.si?'background:var(--pri);color:#fff;border-color:var(--pri)':''}">${sqE(z)}<small style="display:block;font-weight:700;${zt[i]<0?'color:var(--bad)':zt[i]===0?'opacity:.4':''}">${zt[i]}</small></div>`:`<div class="sz" style="opacity:.3">${sqE(z)}<small style="display:block">—</small></div>`).join('')}</div></div>
+  <div class="ph-card"><div style="display:flex;justify-content:space-between;margin-bottom:4px"><b>各櫃庫存</b><span class="muted" style="font-size:12px">${sqE(cn||'')}${bcSel?' / '+sqE(p.sizes[MQ.si]):'（全部尺碼）'}</span></div>${list}</div>`}
+async function mqCam(){if(MQS){mqStop();return}
+ if(!('BarcodeDetector' in window)){mqCamBox.innerHTML='<div class="ph-card muted" style="font-size:12px">這支手機的瀏覽器不支援相機掃碼，請直接輸入條碼或用掃碼槍。</div>';return}
+ try{MQS=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}})}catch(e){mqCamBox.innerHTML='<div class="ph-card" style="color:var(--bad);font-size:12px">打不開相機：'+sqE(e.message)+'</div>';MQS=null;return}
+ mqCamBox.innerHTML='<div style="position:relative;margin-top:8px"><video id="mqV" playsinline autoplay muted style="width:100%;border-radius:12px;background:#000"></video><button class="btn sm" style="position:absolute;right:6px;top:6px" onclick="mqStop()">✕</button></div>';
+ mqV.srcObject=MQS;const det=new BarcodeDetector({formats:['ean_13','ean_8','code_128','upc_a','qr_code']});
+ const tick=async()=>{if(!MQS)return;try{const r=await det.detect(mqV);if(r.length){mqQ.value=r[0].rawValue;mqStop();mqFind();return}}catch(e){}requestAnimationFrame(tick)};tick()}
+function mqStop(){if(MQS){MQS.getTracks().forEach(t=>t.stop());MQS=null}if(window.mqCamBox)mqCamBox.innerHTML=''}
 async function fetchAll(t,cols,order){let out=[],from=0;for(;;){const {data,error}=await sb.from(t).select(cols).order(order).range(from,from+999);if(error)throw error;out=out.concat(data);if(data.length<1000)break;from+=1000}return out}
 async function sbLogin(){lgErr.textContent='';lgBtn.disabled=true;lgBtn.textContent='登入中…';
  const {error}=await sb.auth.signInWithPassword({email:lgEmail.value.trim(),password:lgPw.value});
@@ -2846,8 +2883,8 @@ async function boot(){
    STOCK={};stk0.forEach(x=>{(STOCK[x.store_code]=STOCK[x.store_code]||{})[x.barcode]=x.qty})}
   if(!window.__appjs)document.querySelectorAll('script.appjs').forEach(s=>{window.__appjs=1;const n=document.createElement('script');n.textContent=s.textContent;document.body.appendChild(n)});
   meName.textContent=me.name;meRole.textContent=me.role;
-  applyUserOverrides();applyHomeOverrides();applyPoOverrides();applyInvOverrides();applyPosOverrides();applySalesOverrides();applyRptOverrides();applyStockQOverrides();applyTblFOverrides();
-  const REAL=['home','products','detail','stores','store','users','acct','shop','sales','reports','stockq'];let curPg='home';const tag=()=>{demoTag.style.display=REAL.includes(curPg)||(curPg==='inv'&&invMode!=='count')?'none':''};
+  applyUserOverrides();applyHomeOverrides();applyPoOverrides();applyInvOverrides();applyPosOverrides();applySalesOverrides();applyRptOverrides();applyStockQOverrides();applyMobileOverrides();applyTblFOverrides();
+  const REAL=['home','products','detail','stores','store','users','acct','shop','sales','reports','stockq','mobile'];let curPg='home';const tag=()=>{demoTag.style.display=REAL.includes(curPg)||(curPg==='inv'&&invMode!=='count')?'none':''};
   const _go=go;go=function(p){_go(p);curPg=p;tag();if(p==='acct'&&!acctFrame.src)acctFrame.src='acct.html'};const _di=drawInv;drawInv=function(){_di();tag()};
   login.style.display='none';window.__booted=1;window.__booting=0;
  }catch(e){window.__booting=0;console.error(e);login.style.display='flex';lgErr.textContent='讀取資料失敗：'+(e.message||e)}
