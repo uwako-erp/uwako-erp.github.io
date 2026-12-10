@@ -3488,9 +3488,9 @@ async function hrOpen(id){const x=id?HRE.find(e=>e.id===id):{status:'在職',emp
  w.innerHTML=`<div class="modal" style="width:900px;max-width:96vw;max-height:92vh;overflow:auto"><div style="display:flex;align-items:center"><h3 style="margin:0">${id?'員工資料　'+hrE(x.emp_no+' '+x.name):'新增員工'}</h3><span style="flex:1"></span><button class="btn sm" onclick="hrWin.classList.remove('on')">✕</button></div>
   ${secs.map(s=>`<h4 style="margin:16px 0 8px;border-bottom:1px solid var(--line);padding-bottom:4px">${s}</h4><div style="display:grid;grid-template-columns:repeat(4,1fr);gap:10px">${HRF.filter(f=>f[4]===s).map(ctl).join('')}</div>
    ${s==='薪資'?`<div style="margin-top:10px"><div class="muted" style="font-size:12px;margin-bottom:4px">每月固定津貼（伙食津貼、職務加給、交通津貼…）</div><div id="hrAl">${al}</div><button class="btn sm" type="button" onclick="hrAlAdd()">＋ 新增津貼</button></div>
-    <div style="margin-top:14px"><div class="muted" style="font-size:12px;margin-bottom:4px">業績獎金（櫃點抽成）：勾選可以抽哪個櫃點的<b>當月總業績</b>、抽成比率（抽成＝業績 ÷ 1.05 × 抽成 %）；可以加好幾個櫃點。「門檻」＝業績達到才算（不填＝從 0 開始抽），「達標加給」＝達到門檻再加的固定金額。同一櫃點可以設好幾級，取達到的最高一級。</div>
-    <div style="display:flex;gap:8px;font-size:12px;color:var(--muted);margin-bottom:4px"><span style="flex:2">櫃點</span><span style="flex:1;text-align:right">抽成 %</span><span style="flex:1.3;text-align:right">業績門檻</span><span style="flex:1.2;text-align:right">達標加給</span><span style="width:34px"></span></div>
-    <div id="hrBn"><div class="muted" style="font-size:12px">讀取中…</div></div><button class="btn sm" type="button" onclick="hrBnAdd()">＋ 新增櫃點抽成</button></div>`:''}
+    <div style="margin-top:14px"><div class="muted" style="font-size:12px;margin-bottom:4px">業績獎金（櫃點抽成）：勾選可以抽哪個櫃點的<b>當月總業績</b>、抽成比率（抽成＝業績 ÷ 1.05 × 抽成 %）；可以加好幾個櫃點。「門檻」＝業績達到才算（不填＝從 0 開始抽），「達標加給」＝達到門檻再加的固定金額。只上部分期間的人填「起日～迄日」，就只加總這段期間的每日業績。同一櫃點可以設好幾級，取達到的最高一級。</div>
+    <div style="display:flex;gap:8px;font-size:12px;color:var(--muted);margin-bottom:4px"><span style="flex:2">櫃點</span><span style="flex:1.5">起日（空白＝月初）</span><span style="flex:1.5">迄日（空白＝月底）</span><span style="flex:1;text-align:right">抽成 %</span><span style="flex:1.3;text-align:right">業績門檻</span><span style="flex:1.2;text-align:right">達標加給</span><span style="width:34px"></span></div>
+    <div id="hrBn"></div><button class="btn sm" type="button" onclick="hrBnAdd()">＋ 新增櫃點抽成</button></div>`:''}
    ${s==='勞健保'?'<div class="muted" style="font-size:12px;margin-top:6px">投保級距表、自付額與公司負擔會在第 4 段「勞健保」自動帶出；現在先填投保金額。</div>':''}`).join('')}
   ${id?`<h4 style="margin:16px 0 8px;border-bottom:1px solid var(--line);padding-bottom:4px">異動紀錄</h4><div id="hrLog" class="muted" style="font-size:13px">讀取中…</div>`:''}
   <div id="hrErr" style="color:var(--bad);font-size:13px;min-height:18px;margin-top:10px"></div>
@@ -3506,9 +3506,9 @@ const hrAlRow=(a,i,ip)=>`<div style="display:flex;gap:8px;margin-bottom:6px" cla
 let HRBN0=[];
 const hrBnIp='border:1px solid var(--line);border-radius:6px;padding:7px;font-size:14px;box-sizing:border-box';
 const hrBnRow=t=>`<div class="hrBnR" style="display:flex;gap:8px;margin-bottom:6px"><select class="hrBnS" style="${hrBnIp};flex:2"><option value="">（選櫃點）</option>${HRS.filter(s=>s.active||s.code===t.store).map(s=>`<option value="${s.code}" ${s.code===t.store?'selected':''}>${hrE(s.name)}</option>`).join('')}</select>
- <input class="hrBnP" value="${+t.pct?t.pct:''}" placeholder="例：1" inputmode="decimal" style="${hrBnIp};flex:1;text-align:right"><input class="hrBnO" value="${+t.over?hrN(t.over):''}" placeholder="0" inputmode="decimal" style="${hrBnIp};flex:1.3;text-align:right"><input class="hrBnA" value="${+t.amt?hrN(t.amt):''}" placeholder="0" inputmode="decimal" style="${hrBnIp};flex:1.2;text-align:right"><button class="btn sm" type="button" onclick="this.parentNode.remove()">✕</button></div>`;
+ <input class="hrBnF" type="date" value="${t.from||''}" style="${hrBnIp};flex:1.5"><input class="hrBnT" type="date" value="${t.to||''}" style="${hrBnIp};flex:1.5"><input class="hrBnP" value="${+t.pct?t.pct:''}" placeholder="例：1" inputmode="decimal" style="${hrBnIp};flex:1;text-align:right"><input class="hrBnO" value="${+t.over?hrN(t.over):''}" placeholder="0" inputmode="decimal" style="${hrBnIp};flex:1.3;text-align:right"><input class="hrBnA" value="${+t.amt?hrN(t.amt):''}" placeholder="0" inputmode="decimal" style="${hrBnIp};flex:1.2;text-align:right"><button class="btn sm" type="button" onclick="this.parentNode.remove()">✕</button></div>`;
 function hrBnAdd(){document.getElementById('hrBn').insertAdjacentHTML('beforeend',hrBnRow({}))}
-const hrBnTxt=L=>L.map(t=>`${hrStore(t.store)} ${+t.pct||0}%${+t.over?'（滿 '+hrN(t.over)+'）':''}${+t.amt?'＋'+hrN(t.amt):''}`).join('、');
+const hrBnTxt=L=>L.map(t=>`${hrStore(t.store)}${t.from||t.to?'（'+(t.from||'月初').slice(5)+'～'+(t.to||'月底').slice(5)+'）':''} ${+t.pct||0}%${+t.over?'（滿 '+hrN(t.over)+'）':''}${+t.amt?'＋'+hrN(t.amt):''}`).join('、');
 function hrAlAdd(){document.getElementById('hrAl').insertAdjacentHTML('beforeend',hrAlRow({},0,'border:1px solid var(--line);border-radius:6px;padding:7px;font-size:14px;box-sizing:border-box'))}
 function hrNextNo(){const n=(HRE||[]).map(e=>/^UW(\d+)$/.exec(e.emp_no)).filter(Boolean).map(m=>+m[1]).filter(n=>n>=100);return 'UW'+String((n.length?Math.max(...n):100)+1).padStart(3,'0')}
 async function hrSave(){const err=document.getElementById('hrErr');err.textContent='';const o={};
@@ -3521,8 +3521,8 @@ async function hrSave(){const err=document.getElementById('hrErr');err.textConte
  if(o.pension_self<0||o.pension_self>6)return err.textContent='勞退自提要在 0～6% 之間';
  if(o.status==='離職'&&!o.leave_date)return err.textContent='狀態是離職，請填離職日';
  if(o.pay_type==='時薪'&&!o.hourly&&o.status==='在職')return err.textContent='計薪方式是時薪，請填時薪';
- const bn=[...document.querySelectorAll('#hrWin .hrBnR')].map(r=>({store:r.querySelector('.hrBnS').value,pct:+r.querySelector('.hrBnP').value.replace(/[,%]/g,'')||0,over:+r.querySelector('.hrBnO').value.replace(/,/g,'')||0,amt:+r.querySelector('.hrBnA').value.replace(/,/g,'')||0})).filter(t=>t.store||t.pct||t.amt);
- if(bn.some(t=>!t.store))return err.textContent='業績獎金有一列沒選櫃點';if(bn.some(t=>!t.pct&&!t.amt))return err.textContent='業績獎金每一列要填抽成 % 或達標加給';if(bn.some(t=>t.pct>100))return err.textContent='抽成 % 太大了，請確認';
+ const bn=[...document.querySelectorAll('#hrWin .hrBnR')].map(r=>({store:r.querySelector('.hrBnS').value,from:r.querySelector('.hrBnF').value||null,to:r.querySelector('.hrBnT').value||null,pct:+r.querySelector('.hrBnP').value.replace(/[,%]/g,'')||0,over:+r.querySelector('.hrBnO').value.replace(/,/g,'')||0,amt:+r.querySelector('.hrBnA').value.replace(/,/g,'')||0})).filter(t=>t.store||t.pct||t.amt);
+ if(bn.some(t=>!t.store))return err.textContent='業績獎金有一列沒選櫃點';if(bn.some(t=>!t.pct&&!t.amt))return err.textContent='業績獎金每一列要填抽成 % 或達標加給';if(bn.some(t=>t.from&&t.to&&t.from>t.to))return err.textContent='業績獎金的起日不能晚於迄日';if(bn.some(t=>t.pct>100))return err.textContent='抽成 % 太大了，請確認';
  o.allowances=[...document.querySelectorAll('#hrWin .hrAlR')].map(r=>({name:r.querySelector('.hrAlN').value.trim(),amt:+r.querySelector('.hrAlA').value.replace(/,/g,'')||0})).filter(a=>a.name&&a.amt);
  o.upd_at=new Date().toISOString();o.upd_by=ME.name;
  const old=HRCUR,btn=document.getElementById('hrOk');btn.disabled=true;
@@ -3862,13 +3862,15 @@ async function hpCompute(run){const ym=run.ym,a=ym+'-01',b=h2MEnd(ym);
  const emps=HP.emps.filter(e=>(!e.hire_date||e.hire_date<=b)&&(e.status!=='離職'||(e.leave_date&&e.leave_date>=a)));
  const {data:old}=await sb.from('hr_payslips').select('*').eq('run_id',run.id);const oldOf=id=>(old||[]).find(s=>s.emp_id===id);
  let rows=[];
- if(run.kind==='獎金'){const {data:ss,error}=await sb.rpc('hr_store_sales',{p_ym:ym});if(error)return error.message;
+ if(run.kind==='獎金'){const {data:ss,error}=await sb.rpc('hr_store_daily',{p_ym:ym});if(error)return error.message;
   for(const e of emps){const ru=HP.rules.find(r=>r.emp_id===e.id&&r.active);if(!ru||!(ru.tiers||[]).length)continue;
-   const tiers=(ru.tiers||[]).map(t=>({...t,store:t.store||ru.store||e.store})),stores=[...new Set(tiers.map(t=>t.store))];const items=[],info={stores:[]};
-   for(const st of stores){const amt=+((ss||[]).find(x=>x.store===st)||{}).amt||0;const T=tiers.filter(t=>t.store===st).sort((x,y)=>+y.over-+x.over).find(t=>amt>=+t.over);
+   // 每個「櫃點＋日期區間」分開算：區間只取跟本月重疊的日子，加總每日業績
+   const tiers=(ru.tiers||[]).map(t=>{const f=t.from&&t.from>a?t.from:a,to=t.to&&t.to<b?t.to:b;return {...t,store:t.store||ru.store||e.store,f,to2:to,key:(t.store||ru.store||e.store)+'|'+f+'|'+to}}).filter(t=>t.f<=t.to2);
+   const segs=[...new Set(tiers.map(t=>t.key))];const items=[],info={stores:[]};
+   for(const sg of segs){const [st,f,to]=sg.split('|'),part=f!==a||to!==b;const amt=(ss||[]).filter(x=>x.store===st&&x.d>=f&&x.d<=to).reduce((s,x)=>s+ +x.amt,0);const T=tiers.filter(t=>t.key===sg).sort((x,y)=>+y.over-+x.over).find(t=>amt>=+t.over);
     // 12/10 Henry：抽成＝實際業績 ÷ 1.05（未稅）× 抽成 %；門檻看實際業績
-    const net=amt/1.05,bonus=T?hpR(net*(+T.pct||0)/100+(+T.amt||0)):0;info.stores.push({store:st,sales:amt});
-    items.push({t:'加',name:stores.length>1?'業績獎金（'+h2Store(st)+'）':'業績獎金',amt:bonus,auto:true,note:`${h2Store(st)} ${ym} 總業績 ${hpN(amt)}`+(T?`：${+T.pct?'÷ 1.05 × '+T.pct+'%':''}${+T.amt?'＋達標 '+hpN(T.amt):''}`:'，未達門檻')})}
+    const net=amt/1.05,bonus=T?hpR(net*(+T.pct||0)/100+(+T.amt||0)):0;const per=part?`${f.slice(5)}～${to.slice(5)}`:ym;info.stores.push({store:st,sales:amt,per});
+    items.push({t:'加',name:segs.length>1?'業績獎金（'+h2Store(st)+(part?' '+per:'')+'）':'業績獎金',amt:bonus,auto:true,note:`${h2Store(st)} ${per} ${part?'業績':'總業績'} ${hpN(amt)}`+(T?`：${+T.pct?'÷ 1.05 × '+T.pct+'%':''}${+T.amt?'＋達標 '+hpN(T.amt):''}`:'，未達門檻')})}
    info.sales=info.stores.reduce((a,x)=>a+x.sales,0);rows.push(hpRow(run,e,info,items,oldOf(e.id)))}}
  else{await h2Range(a,b);const D=hcRange(emps,a,b,H2.sch,H2.pun,H2.req,H2.sh,H2.cfg);const lateDed=hpSet('late_deduct')!==0;
   const rL=hpSet('rate_labor')??12.5,rLs=hpSet('rate_labor_self')??20,rH=hpSet('rate_health')??5.17,rHs=hpSet('rate_health_self')??30;
@@ -3948,7 +3950,7 @@ async function hpDel(){const run=HP.run;if(!confirm(`刪除 ${run.ym} ${run.kind
 // ── 一個人的薪資單 ──
 let HPS=null;
 function hpSlip(id){const s=HP.slips.find(x=>x.id===id);if(!s)return;HPS=JSON.parse(JSON.stringify(s));hpSlipDraw()}
-function hpInfoHtml(run,s){const i=s.info||{};if(run.kind==='獎金')return (i.stores||[{store:i.store,sales:i.sales}]).map(x=>`${h2E(h2Store(x.store))} ${run.ym} 總業績 <b>${hpN(x.sales)}</b>`).join('<br>');
+function hpInfoHtml(run,s){const i=s.info||{};if(run.kind==='獎金')return (i.stores||[{store:i.store,sales:i.sales}]).map(x=>`${h2E(h2Store(x.store))} ${x.per||run.ym} 業績 <b>${hpN(x.sales)}</b>`).join('<br>');
  const L=Object.entries(i.leave||{});return `${i.pay_type==='時薪'?'時薪 '+hpN(i.hourly):'月薪 '+hpN(i.base)+'（時薪 '+hpN(i.hourly)+'）'}．${i.full?'整月在職':'在職 '+i.empDays+' 天'}．出勤 ${i.workDays||0} 天 ${i.workH||0} 小時${i.regH!=null?'（計薪 '+i.regH+' 時）':''}
   ${i.lateMin?'．遲到 '+i.lateMin+' 分':''}${i.earlyMin?'．早退 '+i.earlyMin+' 分':''}${i.absentH?'．曠職 '+i.absentH+' 時':''}${L.length?'<br>請假：'+L.map(([n,v])=>n+' '+v.h+' 時').join('、'):''}${(i.ot||[]).length?'<br>加班：'+i.ot.map(o=>o.d.slice(5)+' '+o.h+' 時'+(o.type!=='平'?'（'+HC_OFF[o.type]+'）':'')).join('、'):''}`}
 function hpSlipDraw(){const s=HPS,e=hpEmp(s.emp_id),run=HP.run,ed=run.status==='草稿',t=hpTot(s);
@@ -3988,7 +3990,7 @@ function hpPrint(){const run=HP.run,w=window.open('','_blank');if(!w)return toas
 
 // ════════ 業績獎金總覽（設定在「員工資料 › 薪資」）════════
 function hpRules(){const L=HP.emps.filter(e=>e.status!=='離職').map(e=>({e,r:HP.rules.find(x=>x.emp_id===e.id&&x.active&&(x.tiers||[]).length)}));
- const txt=r=>(r.tiers||[]).map(t=>`${h2E(h2Store(t.store||r.store))} <b>${+t.pct||0}%</b>${+t.over?'（滿 '+hpN(t.over)+'）':''}${+t.amt?'＋'+hpN(t.amt):''}`).join('<br>');
+ const txt=r=>(r.tiers||[]).map(t=>`${h2E(h2Store(t.store||r.store))}${t.from||t.to?'（'+(t.from||'月初').slice(5)+'～'+(t.to||'月底').slice(5)+'）':''} <b>${+t.pct||0}%</b>${+t.over?'（滿 '+hpN(t.over)+'）':''}${+t.amt?'＋'+hpN(t.amt):''}`).join('<br>');
  h2Modal('誰領業績獎金',`<div class="muted" style="font-size:12px;margin-bottom:8px">要修改請到「人資管理 › 👥 員工資料」打開該員工，在「薪資」區塊的<b>業績獎金（櫃點抽成）</b>設定。</div>
   <table style="width:100%"><thead><tr><th>員工</th><th>抽哪些櫃點、比率</th></tr></thead><tbody>${L.map(({e,r})=>`<tr><td>${h2E(e.emp_no+' '+e.name)}<br><span class="muted" style="font-size:12px">${h2E(h2Store(e.store))}．${h2E(e.title||'')}</span></td><td style="font-size:13px">${r?txt(r):'<span class="muted">不領</span>'}</td></tr>`).join('')}</tbody></table>
   <div style="margin-top:10px"><button class="btn sm pri" onclick="closeH2();go('hr')">前往員工資料 ›</button></div>`,null)}
@@ -4045,7 +4047,7 @@ async function boot(){
   meName.textContent=me.name;meRole.textContent=me.role;
   applyUserOverrides();applyHomeOverrides();applyPoOverrides();applyInvOverrides();applyHrOverrides();applyHr2Overrides();applyHr3Overrides();applyPosOverrides();applySalesOverrides();applyRptOverrides();applyStockQOverrides();applyMobileOverrides();applyDlOverrides();applyLoanOverrides();applyEcpayOverrides();applyArOverrides();applyCtOverrides();applyTblFOverrides();applyImpOverrides();applyPosWindow();
   const REAL=['home','products','detail','stores','store','users','acct','shop','sales','reports','stockq','mobile','import','dealer','loan','ecpay','ar','hr','hrsch','hratt','hrreq','hrset','hrpay'];let curPg='home';const tag=()=>{demoTag.style.display=REAL.includes(curPg)||curPg==='inv'?'none':''};
-  const _go=go;go=function(p){_go(p);curPg=p;tag();if(p==='acct'&&!acctFrame.src)acctFrame.src='acct.html?v=12101938'};const _di=drawInv;drawInv=function(){_di();tag()};
+  const _go=go;go=function(p){_go(p);curPg=p;tag();if(p==='acct'&&!acctFrame.src)acctFrame.src='acct.html?v=12101941'};const _di=drawInv;drawInv=function(){_di();tag()};
   login.style.display='none';window.__booted=1;window.__booting=0;
  }catch(e){window.__booting=0;console.error(e);login.style.display='flex';lgErr.textContent='讀取資料失敗：'+(e.message||e)}
 }
