@@ -1304,8 +1304,8 @@ function renderList(){const q=fq.value.trim().toLowerCase(),b=fb.value,c=fc.valu
  plist.innerHTML=L.map(p=>`<tr class="click" onclick="openP('${p.code}')"><td><div class="thumb">${picOf(p,0)}</div></td><td class="mono">${p.code}</td><td>${p.name}${p.en?`<div class="muted" style="font-size:11px">${p.en}</div>`:''}</td><td>${p.brand}</td><td>${p.cat}</td><td>${p.g}</td><td>${p.ys}</td><td>${p.colors.length}</td><td>${nB(p)}</td><td style="text-align:right">${p.st==='noprice'?'<span class="muted">—</span>':p.price.toLocaleString()}</td><td>${STATUS[p.st]}</td></tr>`).join('');
  pcount.textContent=`顯示 ${L.length} 款、${L.reduce((a,p)=>a+nB(p),0).toLocaleString()} 個條碼（12/7 匯入 TAION 貨品資料：共 ${P.length} 款、${P.reduce((a,p)=>a+nB(p),0).toLocaleString()} 個條碼）`}
 let cur,curC=0;
-function imgOf(p,ci){return p.img?encodeURI(`http://erpimg-xlarge.iqschool.com.tw/${p.code}_${p.colors[ci][1]}.jpg`):''}
-function picOf(p,ci,big){const u=imgOf(p,ci),fb=ic(p.cat,p.colors[ci][2]);return u?`<img src="${u}" style="max-width:100%;max-height:${big?'100%':'44px'};object-fit:contain" onerror="this.outerHTML=this.dataset.fb" data-fb='${fb.replace(/'/g,'&#39;')}'>`:(p.st==='nophoto'?'<span class="muted" style="font-size:10px">無圖</span>':fb)}
+function imgOf(p,ci){const c=p.colors[ci]||[];const k=String(c[0]||'').replace(/[^A-Za-z0-9-]/g,'')||String(c[1]||'X').replace(/[^A-Za-z0-9-]/g,'');return p.img?`img/${p.code}_${k}.jpg`:''}
+function picOf(p,ci,big){const u=imgOf(p,ci),fb=ic(p.cat,(p.colors[ci]||[])[2]);return u?`<img src="${u}" style="max-width:100%;max-height:${big?'100%':'44px'};object-fit:contain" onerror="this.outerHTML=this.dataset.fb" data-fb='${fb.replace(/'/g,'&#39;')}'>`:(p.st==='nophoto'?'<span class="muted" style="font-size:10px">無圖</span>':fb)}
 function nB(p){return p.b?p.b.flat().filter(Boolean).length:p.colors.length*p.sizes.length}
 function bc(p,ci,si){if(p.b)return p.b[ci][si]||'';let s=(p.brand==='TAION'?'457369':'471800')+String((p.code.length*7919+ci*131+si*17)%1000000).padStart(6,'0');let t=0;for(let i=0;i<12;i++)t+=(+s[i])*(i%2?3:1);return s+((10-t%10)%10)}
 function openP(code){cur=P.find(p=>p.code===code);curC=0;drawP();go('detail')}
@@ -4137,6 +4137,64 @@ async function lvBalance(){const y=new Date().getFullYear()+'',{data:R}=await sb
 async function pfList(){const {data,error}=await sb.from('hr_punch_fails').select('*').order('ts',{ascending:false}).limit(200);if(error)return toast(error.message);
  h2Modal('打卡失敗紀錄（最近 200 筆）',`<table style="font-size:13px;width:100%"><thead><tr><th>時間</th><th>員工</th><th>種類</th><th>原因</th><th>定位誤差</th><th>來源</th><th></th></tr></thead><tbody>${(data||[]).map(f=>`<tr><td>${h2T(f.ts)}</td><td>${h4E(h2Name(f.emp_id))}</td><td>${h4E(f.kind||'')}</td><td style="font-size:12px">${h4E(f.reason||'')}</td><td>${f.acc?Math.round(f.acc)+' 公尺':''}</td><td>${h4E(f.src||'')}</td><td>${f.lat?`<a href="https://www.google.com/maps/search/?api=1&query=${f.lat},${f.lng}" target="_blank" style="font-size:12px">地圖</a>`:''}</td></tr>`).join('')||'<tr><td colspan="7" class="muted">沒有失敗紀錄</td></tr>'}</tbody></table>`,null)}
 
+// ===== 📊 人資報表（仿 NUEIP nuBI：出勤、打卡、員額、異動、請假、加班、排班）=====
+const HB={tab:'出勤',a:null,b:null};
+function applyHr4Overrides(){if(document.getElementById('p-hrbi')||!h2Adm())return;const nav=document.getElementById('nav');if(!nav)return;
+ const a=document.createElement('a');a.dataset.p='hrbi';a.textContent='📊 人資報表';a.onclick=()=>go('hrbi');nav.appendChild(a);
+ setTimeout(()=>{const r=nav.querySelector('a[data-p="hrpay"]')||nav.querySelector('a[data-p="hrreq"]');if(r)r.after(a)},40);
+ const pg=document.getElementById('p-acct'),s=document.createElement('section');s.className='page';s.id='p-hrbi';s.innerHTML='<div class="muted">讀取中…</div>';pg.parentNode.insertBefore(s,pg.nextSibling);
+ const _g=go;go=function(p){_g(p);if(p==='hrbi'){ttl.textContent='人資報表';document.querySelectorAll('#nav a[data-p]').forEach(x=>x.classList.toggle('on',x.dataset.p===p));if(typeof demoTag!=='undefined')demoTag.style.display='none';hbShow()}}}
+const hbTile=(t,v,sub)=>`<div class="card" style="padding:12px 14px;min-width:120px;flex:1"><div class="muted" style="font-size:12px">${t}</div><div style="font-size:26px;font-weight:700;line-height:1.3">${v}</div>${sub?`<div class="muted" style="font-size:12px">${sub}</div>`:''}</div>`;
+const hbTiles=a=>`<div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px">${a.join('')}</div>`;
+// 橫條圖：單一系列、一個顏色，數值用文字色，滑過看說明
+function hbBar(title,rows,unit){rows=rows.filter(r=>r[1]>0);const mx=Math.max(1,...rows.map(r=>r[1]));
+ return `<div class="card" style="padding:12px 14px;flex:1;min-width:280px"><div style="font-weight:600;margin-bottom:8px">${title}</div>${rows.length?rows.map(r=>`<div title="${h4E(r[0]+'：'+r[1]+(unit||'')+(r[2]?'（'+r[2]+'）':''))}" style="display:grid;grid-template-columns:110px 1fr 70px;gap:8px;align-items:center;font-size:13px;margin:5px 0"><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${h4E(r[0])}</span><span style="background:var(--line);border-radius:4px;height:10px;overflow:hidden"><span style="display:block;height:100%;width:${Math.max(2,r[1]/mx*100)}%;background:var(--pri);border-radius:0 4px 4px 0"></span></span><span style="text-align:right">${Math.round(r[1]*10)/10}${unit||''}</span></div>`).join(''):'<div class="muted" style="font-size:13px">沒有資料</div>'}</div>`}
+const hbRow=a=>`<div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px">${a.join('')}</div>`;
+const hbCnt=(arr,f)=>{const m={};arr.forEach(x=>{const k=f(x);if(k!=null&&k!=='')m[k]=(m[k]||0)+1});return Object.entries(m).sort((a,b)=>b[1]-a[1])};
+const hbPct=(n,d)=>d?Math.round(n/d*1000)/10+'%':'—';
+async function hbShow(){const el=document.getElementById('p-hrbi');if(!HB.a){const m=h2M(new Date());HB.a=m+'-01';HB.b=hcD(new Date())}
+ el.innerHTML=`<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:12px">${['出勤','打卡','員額','異動','請假','加班','排班'].map(t=>`<button class="btn sm ${t===HB.tab?'pri':''}" onclick="HB.tab='${t}';hbShow()">${t}</button>`).join('')}
+  <span style="flex:1"></span><input type="date" id="hbA" value="${HB.a}" style="${h4Ip}"> ～ <input type="date" id="hbB" value="${HB.b}" style="${h4Ip}"><button class="btn sm" onclick="HB.a=hbA.value;HB.b=hbB.value;hbShow()">查詢</button></div><div id="hbBody" class="muted">讀取中…</div>`;
+ try{await h2Base();const a=HB.a,b=HB.b;const {data:EM}=await sb.from('hr_employees').select('*').order('emp_no');const E=EM||[];
+  const act=E.filter(e=>(!e.hire_date||e.hire_date<=b)&&(!e.leave_date||e.leave_date>=a)&&e.status!=='留職停薪');
+  const lab=e=>e.store||(typeof hrDept==='function'?hrDept(e.dept):e.dept)||'未分';const nm=id=>(E.find(e=>e.id===id)||{}).name||id;
+  let h='';const T=HB.tab;
+  if(['出勤','打卡','請假','加班','排班'].includes(T)){await h2Range(a,b);
+   const st=act.map(e=>H2.staff.find(s=>s.id===e.id)||e);const D=hcRange(st,a,b,H2.sch,H2.pun,H2.req,H2.sh,H2.cfg);const sched=D.filter(o=>o.shift);const has=s=>D.filter(o=>o.st.includes(s));
+   if(T==='出勤'){const work=D.filter(o=>o.work>0);const avg=work.length?work.reduce((s,o)=>s+o.work,0)/work.length/60:0;
+    h=hbTiles([hbTile('遲到 人日',has('遲到').length),hbTile('早退 人日',has('早退').length),hbTile('曠職 人日',has('曠職').length+has('請假＋曠職').length),hbTile('請假 人日',D.filter(o=>o.leave>0).length),hbTile('超時加班 人日',D.filter(o=>o.ot>0).length),hbTile('平均出勤時數',Math.round(avg*10)/10,'每個出勤日')])
+     +hbTiles([hbTile('出勤率',hbPct(sched.filter(o=>o.punches.length).length,sched.length),'有排班且有打卡'),hbTile('請假率',hbPct(sched.filter(o=>o.leave>0).length,sched.length)),hbTile('缺席率',hbPct(sched.filter(o=>o.st.some(s=>s.includes('曠職'))).length,sched.length)),hbTile('出勤異常率',hbPct(sched.filter(o=>o.st.some(s=>['遲到','早退','缺卡','曠職','請假＋曠職'].includes(s))).length,sched.length))])
+     +hbRow([hbBar('出勤異常類型（人日）',['遲到','早退','缺卡','曠職','未排班'].map(s=>[s,has(s).length])),hbBar('出勤時數排名',act.map(e=>[e.name,D.filter(o=>o.emp.id===e.id).reduce((s,o)=>s+o.work,0)/60]).sort((x,y)=>y[1]-x[1]),' 時')])}
+   if(T==='打卡'){const P=H2.pun.filter(p=>act.some(e=>e.id===p.emp_id));const gps=P.filter(p=>p.dist_m!=null);const {data:F}=await sb.from('hr_punch_fails').select('*').gte('ts',a).lte('ts',b+'T23:59:59');
+    h=hbTiles([hbTile('上班卡',P.filter(p=>p.kind==='上班').length),hbTile('下班卡',P.filter(p=>p.kind==='下班').length),hbTile('補登打卡',P.filter(p=>/補/.test(p.src||'')).length),hbTile('打卡失敗',(F||[]).length),hbTile('平均打卡距離',gps.length?Math.round(gps.reduce((s,p)=>s+ +p.dist_m,0)/gps.length)+' 公尺':'—','GPS 打卡')])
+     +hbRow([hbBar('打卡來源',hbCnt(P,p=>p.src||'未知'),' 筆'),hbBar('打卡地點',hbCnt(P,p=>(H2.sites.find(s=>s.code===p.site)||{}).name||p.site||'無地點'),' 筆'),hbBar('打卡失敗原因',hbCnt(F||[],f=>String(f.reason||'').slice(0,20)),' 筆')])
+     +hbRow([hbBar('每日打卡筆數',hbCnt(P,p=>hcD(p.ts)).sort((x,y)=>x[0]<y[0]?-1:1).map(([d,n])=>[d.slice(5),n]),' 筆')])}
+   const L=H2.req.filter(r=>r.status==='核准'&&act.some(e=>e.id===r.emp_id));
+   if(T==='請假'){const lv=L.filter(r=>r.kind==='請假'&&hcD(r.start_ts)>=a&&hcD(r.start_ts)<=b);const ln=c=>(H2.lt.find(x=>x.code===c)||{}).name||c;const sumH=f=>{const m={};lv.forEach(r=>{const k=f(r);m[k]=(m[k]||0)+(+r.hours||0)});return Object.entries(m).sort((x,y)=>y[1]-x[1])};
+    h=hbTiles([hbTile('請假次數',lv.length),hbTile('請假時數',lv.reduce((s,r)=>s+(+r.hours||0),0)),hbTile('請假人數',new Set(lv.map(r=>r.emp_id)).size)])
+     +hbRow([hbBar('各假別時數',sumH(r=>ln(r.leave_type)),' 時'),hbBar('各假別次數',hbCnt(lv,r=>ln(r.leave_type)),' 次')])+hbRow([hbBar('部門／櫃點請假時數',sumH(r=>lab(E.find(e=>e.id===r.emp_id)||{})),' 時'),hbBar('個人請假時數',sumH(r=>nm(r.emp_id)),' 時')])}
+   if(T==='加班'){const ot=L.filter(r=>r.kind==='加班'&&r.ot_date>=a&&r.ot_date<=b);const tot=ot.reduce((s,r)=>s+(+r.hours||0),0),ppl=new Set(ot.map(r=>r.emp_id)).size;const sumH=f=>{const m={};ot.forEach(r=>{const k=f(r);m[k]=(m[k]||0)+(+r.hours||0)});return Object.entries(m)};
+    const per=sumH(r=>nm(r.emp_id)).sort((x,y)=>y[1]-x[1]);const wk=['日','一','二','三','四','五','六'];
+    h=hbTiles([hbTile('總加班時數',tot),hbTile('加班人數',ppl),hbTile('平均加班時數',ppl?Math.round(tot/ppl*10)/10:0,'每人'),hbTile('超過 46 時',per.filter(x=>x[1]>46).length+' 人','單月上限')])
+     +hbRow([hbBar('加班排名',per,' 時'),hbBar('加班費／補休',sumH(r=>r.ot_comp||'加班費'),' 時')])+hbRow([hbBar('加班時數（星期別）',wk.map((w,i)=>['週'+w,ot.filter(r=>new Date(r.ot_date+'T00:00:00').getDay()===i).reduce((s,r)=>s+(+r.hours||0),0)]),' 時'),hbBar('出勤異常日的加班',[['同日請假',ot.filter(r=>D.some(o=>o.emp.id===r.emp_id&&o.d===r.ot_date&&o.leave>0)).length],['同日遲到',ot.filter(r=>D.some(o=>o.emp.id===r.emp_id&&o.d===r.ot_date&&o.late)).length],['同日早退',ot.filter(r=>D.some(o=>o.emp.id===r.emp_id&&o.d===r.ot_date&&o.early)).length]],' 筆')])}
+   if(T==='排班'){const need=o=>{const s=o.shift;return Math.max(0,(hcAt(o.d,s.end_t)-hcAt(o.d,s.start_t))/6e4-(+s.break_min||0))/60};const tot=sched.reduce((s,o)=>s+need(o),0);
+    h=hbTiles([hbTile('總排班工時',Math.round(tot)),hbTile('排班人次',sched.length),hbTile('休假人次',D.filter(o=>o.off).length),hbTile('平均每日排班人數',Math.round(sched.length/Math.max(1,hcDays(a,b).length)*10)/10)])
+     +hbRow([hbBar('班別分佈',hbCnt(sched,o=>o.shift.name),' 人次'),hbBar('各櫃點排班人次',hbCnt(sched,o=>lab(o.emp.store?o.emp:(E.find(e=>e.id===o.emp.id)||{}))),' 人次')])
+     +hbRow([hbBar('每日排班人數',hcDays(a,b).map(d=>[d.slice(5),sched.filter(o=>o.d===d).length]),' 人'),hbBar('個人排班時數',act.map(e=>[e.name,sched.filter(o=>o.emp.id===e.id).reduce((s,o)=>s+need(o),0)]).sort((x,y)=>y[1]-x[1]),' 時')])}}
+  const age=e=>e.birthday?Math.floor((new Date(b)-new Date(e.birthday))/31557600000):null,yrs=e=>e.hire_date?(new Date(e.leave_date&&e.leave_date<b?e.leave_date:b)-new Date(e.hire_date))/31557600000:null;
+  if(T==='員額'){const on=E.filter(e=>e.status==='在職'),ag=on.map(age).filter(x=>x!=null),ys=on.map(yrs).filter(x=>x!=null);const av=x=>x.length?Math.round(x.reduce((s,v)=>s+v,0)/x.length*10)/10:'—';
+   const bin=(arr,cuts,u)=>cuts.map((c,i)=>[(i?cuts[i-1]:0)+'～'+(c===999?'':c)+u,arr.filter(x=>x>=(i?cuts[i-1]:0)&&x<c).length]);
+   h=hbTiles([hbTile('在職',on.length),hbTile('留職停薪',E.filter(e=>e.status==='留職停薪').length),hbTile('離職',E.filter(e=>e.status==='離職').length),hbTile('未到職',on.filter(e=>e.hire_date&&e.hire_date>hcD(new Date())).length),hbTile('平均年齡',av(ag),ag.length?'最大 '+Math.max(...ag)+'、最小 '+Math.min(...ag):''),hbTile('平均年資',av(ys)+' 年',ys.length?'最長 '+Math.round(Math.max(...ys)*10)/10+' 年':'')])
+    +hbRow([hbBar('各櫃點／部門人數',hbCnt(on,lab),' 人'),hbBar('員工類型',hbCnt(on,e=>e.emp_type),' 人'),hbBar('性別',hbCnt(on,e=>e.gender||'未填'),' 人')])
+    +hbRow([hbBar('年齡分布',bin(ag,[20,30,40,50,999],' 歲'),' 人'),hbBar('年資分布',bin(ys,[1,3,5,10,999],' 年'),' 人'),hbBar('學歷',hbCnt(on,e=>String(e.education||'未填').split(/[\n、,]/)[0].slice(0,10)),' 人'),hbBar('身心障礙',hbCnt(on.filter(e=>e.disability&&e.disability!=='無'),e=>e.disability),' 人')])}
+  if(T==='異動'){const nw=E.filter(e=>e.hire_date>=a&&e.hire_date<=b),lv=E.filter(e=>e.leave_date>=a&&e.leave_date<=b);const st0=E.filter(e=>e.hire_date&&e.hire_date<a&&(!e.leave_date||e.leave_date>=a)).length;
+   const {data:PO}=await sb.from('hr_postings').select('*').gte('eff_date',a).lte('eff_date',b);const mv=(PO||[]).filter(p=>!nw.some(e=>e.id===p.emp_id));
+   const mon={};E.forEach(e=>{[['hire_date','新進'],['leave_date','離職']].forEach(([f,k])=>{if(e[f]&&e[f]>=a&&e[f]<=b){const m=e[f].slice(0,7);mon[m]=mon[m]||{新進:0,離職:0};mon[m][k]++}})});
+   h=hbTiles([hbTile('新進',nw.length+' 人'),hbTile('離職',lv.length+' 人'),hbTile('調動',mv.length+' 筆','職務歷程'),hbTile('期初人數',st0),hbTile('留任率',hbPct(st0-lv.filter(e=>e.hire_date<a).length,st0),'期初在職到期末仍在'),hbTile('離職率',hbPct(lv.length,st0+nw.length))])
+    +hbRow([hbBar('每月新進',Object.keys(mon).sort().map(m=>[m,mon[m].新進]),' 人'),hbBar('每月離職',Object.keys(mon).sort().map(m=>[m,mon[m].離職]),' 人'),hbBar('調入櫃點／部門',hbCnt(mv,p=>p.store||(typeof hrDept==='function'?hrDept(p.dept):p.dept)),' 筆')])
+    +`<div class="card" style="padding:0;overflow:auto"><table style="font-size:13px"><thead><tr><th>日期</th><th>員工</th><th>異動</th><th>說明</th></tr></thead><tbody>${[...nw.map(e=>[e.hire_date,e.name,'新進',lab(e)+' '+(e.title||'')]),...lv.map(e=>[e.leave_date,e.name,'離職',e.leave_reason||'']),...mv.map(p=>[p.eff_date,nm(p.emp_id),'調動',(p.store||p.dept||'')+' '+(p.title||'')])].sort((x,y)=>x[0]<y[0]?1:-1).map(r=>`<tr>${r.map(c=>`<td>${h4E(c)}</td>`).join('')}</tr>`).join('')||'<tr><td colspan="4" class="muted">期間內沒有異動</td></tr>'}</tbody></table></div>`}
+  document.getElementById('hbBody').className='';document.getElementById('hbBody').innerHTML=h}catch(e){document.getElementById('hbBody').innerHTML=`<div style="color:var(--bad)">讀取失敗：${h4E(e.message||e)}</div>`}}
+
 async function fetchAll(t,cols,order){let out=[],from=0;for(;;){const {data,error}=await sb.from(t).select(cols).order(order).range(from,from+999);if(error)throw error;out=out.concat(data);if(data.length<1000)break;from+=1000}return out}
 async function sbLogin(){lgErr.textContent='';lgBtn.disabled=true;lgBtn.textContent='登入中…';
  const {error}=await sb.auth.signInWithPassword({email:lgEmail.value.trim(),password:lgPw.value});
@@ -4174,9 +4232,9 @@ async function boot(){
    STOCK={};stk0.forEach(x=>{(STOCK[x.store_code]=STOCK[x.store_code]||{})[x.barcode]=x.qty})}
   if(!window.__appjs)document.querySelectorAll('script.appjs').forEach(s=>{window.__appjs=1;const n=document.createElement('script');n.textContent=s.textContent;document.body.appendChild(n)});
   meName.textContent=me.name;meRole.textContent=me.role;
-  applyUserOverrides();applyHomeOverrides();applyPoOverrides();applyInvOverrides();applyHrOverrides();applyHr2Overrides();applyHr3Overrides();applyPosOverrides();applySalesOverrides();applyRptOverrides();applyStockQOverrides();applyMobileOverrides();applyDlOverrides();applyLoanOverrides();applyEcpayOverrides();applyArOverrides();applyCtOverrides();applyTblFOverrides();applyImpOverrides();applyPosWindow();
+  applyUserOverrides();applyHomeOverrides();applyPoOverrides();applyInvOverrides();applyHrOverrides();applyHr2Overrides();applyHr3Overrides();applyHr4Overrides();applyPosOverrides();applySalesOverrides();applyRptOverrides();applyStockQOverrides();applyMobileOverrides();applyDlOverrides();applyLoanOverrides();applyEcpayOverrides();applyArOverrides();applyCtOverrides();applyTblFOverrides();applyImpOverrides();applyPosWindow();
   const REAL=['home','products','detail','stores','store','users','acct','shop','sales','reports','stockq','mobile','import','dealer','loan','ecpay','ar','hr','hrsch','hratt','hrreq','hrset','hrpay'];let curPg='home';const tag=()=>{demoTag.style.display=REAL.includes(curPg)||curPg==='inv'?'none':''};
-  const _go=go;go=function(p){_go(p);curPg=p;tag();if(p==='acct'&&!acctFrame.src)acctFrame.src='acct.html?v=12102008'};const _di=drawInv;drawInv=function(){_di();tag()};
+  const _go=go;go=function(p){_go(p);curPg=p;tag();if(p==='acct'&&!acctFrame.src)acctFrame.src='acct.html?v=12102012'};const _di=drawInv;drawInv=function(){_di();tag()};
   login.style.display='none';window.__booted=1;window.__booting=0;
  }catch(e){window.__booting=0;console.error(e);login.style.display='flex';lgErr.textContent='讀取資料失敗：'+(e.message||e)}
 }
