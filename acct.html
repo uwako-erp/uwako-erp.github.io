@@ -206,7 +206,17 @@ nav a .cnt{display:inline-block;min-width:18px;padding:0 5px;margin-left:6px;bor
   @page{size:A4 portrait;margin:0}
 }
 .pv{width:210mm;height:148.5mm;padding:9mm 12mm;box-sizing:border-box;font-size:12.5px;color:#000;position:relative;overflow:hidden;font-family:"Microsoft JhengHei","PingFang TC",sans-serif}
-.pv + .pv{border-top:1px dashed #999}
+.pv.bot{border-top:1px dashed #999}
+/* 明細太多放不下半頁：先縮成緊湊版(cmp)，還放不下就獨佔一整頁(full)（12/10） */
+.pv.cmp{font-size:11px;padding:6mm 10mm}
+.pv.cmp td,.pv.cmp th{padding:2px 5px}
+.pv.cmp .t{font-size:17px}
+.pv.cmp .co{margin-bottom:3px}
+.pv.cmp .amt{font-size:13px}
+.pv.cmp .sign td{height:13mm}
+.pv.cmp .sign .who{margin-top:2mm}
+.pv.cmp .stamp{top:6mm}
+.pv.full{height:auto;min-height:297mm;overflow:visible}
 .pv.pb{page-break-after:always;break-after:page}
 .pv .t{text-align:center;font-size:20px;font-weight:700;letter-spacing:8px;margin:0 0 2px}
 .pv .co{text-align:center;font-size:13px;margin-bottom:6px}
@@ -2041,7 +2051,7 @@ function printPRs(nos){
   const ps = nos.map(no => S.payreqs.find(p=>p.no===no)).filter(Boolean);
   if (!ps.length) return toast('請先在清單左邊勾選要列印的憑單', true);
   const co = esc(S.settings['公司名稱'] || '');
-  $('#printArea').innerHTML = ps.map((p,i) => `<div class="pv ${i%2===1 && i<ps.length-1 ? 'pb':''}">
+  $('#printArea').innerHTML = ps.map((p,i) => `<div class="pv">
     <div class="stamp">${esc(p.status)}</div>
     <div class="t">支付憑單</div><div class="co">${co}</div>
     <div class="meta"><span>單號：${p.no}</span><span>申請日：${p.reqDate}</span><span>預計付款日：${p.dueDate || '—'}</span></div>
@@ -2060,8 +2070,24 @@ function printPRs(nos){
       <tr><td>${p.apBy && ['已核准','已付款'].includes(p.status) ? `<span class="who">${esc(p.apBy)}<br>${esc(p.apAt.slice(0,10))}</span>` : ''}</td><td></td>
       <td>${p.paidBy ? `<span class="who">${esc(p.paidBy)}<br>${p.paidDate}</span>` : ''}</td><td><span class="who">${esc(p.reqName)}</span></td><td></td></tr></table>
   </div>`).join('');
+  prLayout();
   document.body.classList.add('printing');
   setTimeout(() => { window.print(); document.body.classList.remove('printing'); }, 60);
+}
+// 列印前量每張憑單高度：超出半頁先縮成緊湊版，還超出就獨佔一頁；再依此排分頁（一頁兩張）
+function prLayout(){
+  const pa = $('#printArea'), keep = pa.style.cssText;
+  pa.style.cssText = 'display:block;position:absolute;left:-10000px;top:0';
+  const vs = [...pa.querySelectorAll('.pv')], over = v => v.scrollHeight > v.clientHeight + 1;
+  vs.forEach(v => { if (over(v)){ v.classList.add('cmp'); if (over(v)){ v.classList.remove('cmp'); v.classList.add('full'); } } });
+  pa.style.cssText = keep;
+  let top = false;
+  vs.forEach((v,i) => {
+    const last = i === vs.length - 1;
+    if (v.classList.contains('full')){ if (top) vs[i-1].classList.add('pb'); if (!last) v.classList.add('pb'); top = false; }
+    else if (!top) top = true;
+    else { v.classList.add('bot'); if (!last) v.classList.add('pb'); top = false; }
+  });
 }
 
 /* ═════════════ 固定傳票（每月範本） ═════════════ */
