@@ -4155,9 +4155,9 @@ const hbPct=(n,d)=>d?Math.round(n/d*1000)/10+'%':'—';
 async function hbShow(){const el=document.getElementById('p-hrbi');if(!HB.a){const m=h2M(new Date());HB.a=m+'-01';HB.b=hcD(new Date())}
  el.innerHTML=`<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:12px">${['出勤','打卡','員額','異動','請假','加班','排班'].map(t=>`<button class="btn sm ${t===HB.tab?'pri':''}" onclick="HB.tab='${t}';hbShow()">${t}</button>`).join('')}
   <span style="flex:1"></span><input type="date" id="hbA" value="${HB.a}" style="${h4Ip}"> ～ <input type="date" id="hbB" value="${HB.b}" style="${h4Ip}"><button class="btn sm" onclick="HB.a=hbA.value;HB.b=hbB.value;hbShow()">查詢</button></div><div id="hbBody" class="muted">讀取中…</div>`;
- try{await h2Base();const a=HB.a,b=HB.b;const {data:EM}=await sb.from('hr_employees').select('*').order('emp_no');const E=EM||[];
+ try{await h2Base();if(!HRD.length||!HRS.length){const [d,s]=await Promise.all([sb.from('acct_depts').select('code,name,active'),sb.from('stores').select('code,name,active')]);HRD=d.data||[];HRS=s.data||[]}const a=HB.a,b=HB.b;const {data:EM}=await sb.from('hr_employees').select('*').order('emp_no');const E=EM||[];
   const act=E.filter(e=>(!e.hire_date||e.hire_date<=b)&&(!e.leave_date||e.leave_date>=a)&&e.status!=='留職停薪');
-  const lab=e=>e.store||(typeof hrDept==='function'?hrDept(e.dept):e.dept)||'未分';const nm=id=>(E.find(e=>e.id===id)||{}).name||id;
+  const lab=e=>(e.store?hrStore(e.store):hrDept(e.dept))||'未分';const nm=id=>(E.find(e=>e.id===id)||{}).name||id;
   let h='';const T=HB.tab;
   if(['出勤','打卡','請假','加班','排班'].includes(T)){await h2Range(a,b);
    const st=act.map(e=>H2.staff.find(s=>s.id===e.id)||e);const D=hcRange(st,a,b,H2.sch,H2.pun,H2.req,H2.sh,H2.cfg);const sched=D.filter(o=>o.shift);const has=s=>D.filter(o=>o.st.includes(s));
@@ -4191,7 +4191,7 @@ async function hbShow(){const el=document.getElementById('p-hrbi');if(!HB.a){con
    const {data:PO}=await sb.from('hr_postings').select('*').gte('eff_date',a).lte('eff_date',b);const mv=(PO||[]).filter(p=>!nw.some(e=>e.id===p.emp_id));
    const mon={};E.forEach(e=>{[['hire_date','新進'],['leave_date','離職']].forEach(([f,k])=>{if(e[f]&&e[f]>=a&&e[f]<=b){const m=e[f].slice(0,7);mon[m]=mon[m]||{新進:0,離職:0};mon[m][k]++}})});
    h=hbTiles([hbTile('新進',nw.length+' 人'),hbTile('離職',lv.length+' 人'),hbTile('調動',mv.length+' 筆','職務歷程'),hbTile('期初人數',st0),hbTile('留任率',hbPct(st0-lv.filter(e=>e.hire_date<a).length,st0),'期初在職到期末仍在'),hbTile('離職率',hbPct(lv.length,st0+nw.length))])
-    +hbRow([hbBar('每月新進',Object.keys(mon).sort().map(m=>[m,mon[m].新進]),' 人'),hbBar('每月離職',Object.keys(mon).sort().map(m=>[m,mon[m].離職]),' 人'),hbBar('調入櫃點／部門',hbCnt(mv,p=>p.store||(typeof hrDept==='function'?hrDept(p.dept):p.dept)),' 筆')])
+    +hbRow([hbBar('每月新進',Object.keys(mon).sort().map(m=>[m,mon[m].新進]),' 人'),hbBar('每月離職',Object.keys(mon).sort().map(m=>[m,mon[m].離職]),' 人'),hbBar('調入櫃點／部門',hbCnt(mv,p=>p.store?hrStore(p.store):hrDept(p.dept)),' 筆')])
     +`<div class="card" style="padding:0;overflow:auto"><table style="font-size:13px"><thead><tr><th>日期</th><th>員工</th><th>異動</th><th>說明</th></tr></thead><tbody>${[...nw.map(e=>[e.hire_date,e.name,'新進',lab(e)+' '+(e.title||'')]),...lv.map(e=>[e.leave_date,e.name,'離職',e.leave_reason||'']),...mv.map(p=>[p.eff_date,nm(p.emp_id),'調動',(p.store||p.dept||'')+' '+(p.title||'')])].sort((x,y)=>x[0]<y[0]?1:-1).map(r=>`<tr>${r.map(c=>`<td>${h4E(c)}</td>`).join('')}</tr>`).join('')||'<tr><td colspan="4" class="muted">期間內沒有異動</td></tr>'}</tbody></table></div>`}
   document.getElementById('hbBody').className='';document.getElementById('hbBody').innerHTML=h}catch(e){document.getElementById('hbBody').innerHTML=`<div style="color:var(--bad)">讀取失敗：${h4E(e.message||e)}</div>`}}
 
@@ -4234,7 +4234,7 @@ async function boot(){
   meName.textContent=me.name;meRole.textContent=me.role;
   applyUserOverrides();applyHomeOverrides();applyPoOverrides();applyInvOverrides();applyHrOverrides();applyHr2Overrides();applyHr3Overrides();applyHr4Overrides();applyPosOverrides();applySalesOverrides();applyRptOverrides();applyStockQOverrides();applyMobileOverrides();applyDlOverrides();applyLoanOverrides();applyEcpayOverrides();applyArOverrides();applyCtOverrides();applyTblFOverrides();applyImpOverrides();applyPosWindow();
   const REAL=['home','products','detail','stores','store','users','acct','shop','sales','reports','stockq','mobile','import','dealer','loan','ecpay','ar','hr','hrsch','hratt','hrreq','hrset','hrpay'];let curPg='home';const tag=()=>{demoTag.style.display=REAL.includes(curPg)||curPg==='inv'?'none':''};
-  const _go=go;go=function(p){_go(p);curPg=p;tag();if(p==='acct'&&!acctFrame.src)acctFrame.src='acct.html?v=12102012'};const _di=drawInv;drawInv=function(){_di();tag()};
+  const _go=go;go=function(p){_go(p);curPg=p;tag();if(p==='acct'&&!acctFrame.src)acctFrame.src='acct.html?v=12102014'};const _di=drawInv;drawInv=function(){_di();tag()};
   login.style.display='none';window.__booted=1;window.__booting=0;
  }catch(e){window.__booting=0;console.error(e);login.style.display='flex';lgErr.textContent='讀取資料失敗：'+(e.message||e)}
 }
