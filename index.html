@@ -2730,6 +2730,13 @@ function applyTblFOverrides(){
   tblF(tb,'stores',{after:(v,n,f)=>{let el=document.getElementById('tfSInfo');if(!el){el=document.createElement('div');el.id='tfSInfo';el.className='muted';el.style.cssText='font-size:12px;margin-top:6px';tb.parentNode.after(el)}
    el.innerHTML=f?`<b style="color:var(--pri)">已篩選 ${f} 欄，顯示 ${v}／${n} 個店倉</b> <a class="rg" onclick="tfClear('stores')">清除篩選</a>`:''}})};
   if(document.getElementById('storeGrid'))renderStores()}
+ // 帳號與權限：人員列表、角色權限表、角色預設店倉權限
+ const uInfo=(id,tb,key,unit)=>(v,n,f)=>{let el=document.getElementById(id);if(!el){el=document.createElement('div');el.id=id;el.className='muted';el.style.cssText='font-size:12px;margin:6px 0';tb.parentNode.after(el)}
+  el.innerHTML=f?`<b style="color:var(--pri)">已篩選 ${f} 欄，顯示 ${v}／${n} ${unit}</b> <a class="rg" onclick="tfClear('${key}')">清除篩選</a>`:''};
+ const uF=()=>{[['uTbl','users','tfUInfo','人'],['roleTbl','roles','tfRInfo','項'],['roleScopeTbl','roleScope','tfRSInfo','個角色']].forEach(([id,key,inf,unit])=>{const tb=document.getElementById(id);if(tb&&tb.tHead)tblF(tb,key,{after:uInfo(inf,tb,key,unit)})});
+  document.querySelectorAll('#p-users table').forEach((tb,k)=>{if(tb.id||!tb.tHead||!tb.tBodies[0])return;tblF(tb,'uOther'+k+'|'+tb.tHead.rows[0].cells.length,{})})};
+ if(typeof drawUTable==='function'){const _u=drawUTable;drawUTable=function(){const r=_u.apply(this,arguments);uF();return r}}
+ if(typeof drawUV==='function'){const _v=drawUV;drawUV=function(){const r=_v.apply(this,arguments);uF();return r}}
  // 銷售單列表
  if(typeof drawSales==='function'){const _ds=drawSales;drawSales=async function(){const r=await _ds.apply(this,arguments);const b=document.getElementById('salList');if(b)tblF(b.closest('table'),'sales',{after:(v,n,f)=>{const el=document.getElementById('salSum');if(!el)return;el.querySelector('.tfInfo')?.remove();
    if(f){const s=document.createElement('span');s.className='tfInfo';s.innerHTML=`　<b style="color:var(--pri)">已篩選 ${f} 欄，顯示 ${v}／${n} 張（上面合計為篩選前）</b> <a class="rg" onclick="tfClear('sales')">清除篩選</a>`;el.appendChild(s)}}});return r}}
