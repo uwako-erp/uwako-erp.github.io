@@ -1147,7 +1147,7 @@ function feeCard(d,adm){if(!adm)return `<div class="card" style="margin-bottom:1
    <div style="grid-column:span 2">${LB('總金額')}<div style="display:flex;gap:6px"><input value="${fm(P_.amt)}" placeholder="${fm(f.fob)||'0'}" onchange="paySet('amt',this.value.replace(/,/g,''))" style="flex:1;${box};text-align:right"><select onchange="paySet('cur',this.value)" style="${box}">${['USD','JPY','TWD'].map(c=>`<option ${c===P_.cur?'selected':''}>${c}</option>`).join('')}</select></div></div></div>
   <table style="margin-top:10px;font-size:13px"><thead><tr><th>比例</th><th>方式</th><th style="text-align:right">付款金額（${P_.cur||f.cur}）</th><th>銀行手續費</th><th style="text-align:right">台幣（TWD）</th><th></th></tr></thead><tbody>${P_.rows.map((r,i)=>`<tr>
    <td style="white-space:nowrap"><input value="${r.pct}" onchange="payRow(${i},'pct',this.value)" style="${box};width:46px;text-align:right;padding:5px 4px"> %</td>
-   <td><select onchange="payRow(${i},'type',this.value)" style="${box};padding:5px 4px">${['T/T','L/C','O/A'].map(t=>`<option ${t===r.type?'selected':''}>${t}</option>`).join('')}</select></td>
+   <td><select onchange="payRow(${i},'type',this.value)" style="${box};padding:5px 4px">${['T/T','L/C','O/A'].map(t=>`<option ${t===r.type?'selected':''}>${t}</option>`).join('')}</select>${['L/C','O/A'].includes(r.type)?`<div style="font-size:11px;color:var(--muted);margin-top:3px;white-space:nowrap">到期 <input type="date" value="${r.due||''}" title="融資到期日，以銀行為準；空白＝收貨日＋180 天" onchange="payRow(${i},'due',this.value)" style="${box};padding:3px 4px;font-size:12px"></div>`:''}</td>
    <td style="text-align:right;white-space:nowrap">${(Math.round(n(P_.amt||f.fob)*n(r.pct))/100).toLocaleString()} ${P_.cur}</td>
    <td style="white-space:nowrap"><input value="${fm(r.fee)}" placeholder="0" onchange="payRow(${i},'fee',this.value.replace(/,/g,''))" style="${box};width:70px;text-align:right;padding:5px 4px"> ${cs(r.feeCur,`payRow(${i},'feeCur',this.value)`)}</td>
    <td style="text-align:right">${Math.round(cv(r.fee,r.feeCur)).toLocaleString()}</td>
@@ -4908,7 +4908,7 @@ async function boot(){
   meName.textContent=me.name;meRole.textContent=me.role;
   applyUserOverrides();applyHomeOverrides();applyPoOverrides();applyInvOverrides();applyHrOverrides();applyHr2Overrides();applyHr3Overrides();applyHr4Overrides();applyHr5Overrides();applyPosOverrides();applySalesOverrides();applyRptOverrides();applyStockQOverrides();applyMobileOverrides();applyDlOverrides();applyLoanOverrides();applyEcpayOverrides();applyArOverrides();applyCtOverrides();applyTblFOverrides();applyImpOverrides();applyTagOverrides();applyInvRptOverrides();applyHelpOverrides();applyPosWindow();
   const REAL=['home','products','detail','stores','store','users','acct','shop','sales','reports','stockq','mobile','import','dealer','loan','ecpay','ar','hr','hrsch','hratt','hrreq','hrset','hrpay','tag','invrpt','ivpsi','ivavail','ivhist','ivstruct'];let curPg='home';const tag=()=>{demoTag.style.display=REAL.includes(curPg)||curPg==='inv'?'none':''};
-  const _go=go;go=function(p){_go(p);curPg=p;tag();if(p==='acct'&&!acctFrame.src)acctFrame.src='acct.html?v=12102302'};const _di=drawInv;drawInv=function(){_di();tag()};
+  const _go=go;go=function(p){_go(p);curPg=p;tag();if(p==='acct'&&!acctFrame.src)acctFrame.src='acct.html?v=12102305'};const _di=drawInv;drawInv=function(){_di();tag()};
   login.style.display='none';window.__booted=1;window.__booting=0;
  }catch(e){window.__booting=0;console.error(e);login.style.display='flex';lgErr.textContent='讀取資料失敗：'+(e.message||e)}
 }
