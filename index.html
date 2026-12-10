@@ -2855,6 +2855,139 @@ async function mqCam(){if(MQS){mqStop();return}
  mqV.srcObject=MQS;const det=new BarcodeDetector({formats:['ean_13','ean_8','code_128','upc_a','qr_code']});
  const tick=async()=>{if(!MQS)return;try{const r=await det.detect(mqV);if(r.length){mqQ.value=r[0].rawValue;mqStop();mqFind();return}}catch(e){}requestAnimationFrame(tick)};tick()}
 function mqStop(){if(MQS){MQS.getTracks().forEach(t=>t.stop());MQS=null}if(window.mqCamBox)mqCamBox.innerHTML=''}
+// ===== 商品匯入（12/10 轉正式）：丟日曜匯出檔或本系統範本 → 檢查 → 確認寫入 Supabase =====
+// 支援：日曜「商品條碼」匯出（一條碼一列，有色號）、日曜「貨品資料」匯出（一款一列：品名、吊牌價、成本價、系列…）、本系統範本（一條碼一列、全部欄位）
+// 可以一次丟多個檔（例：條碼檔＋貨品資料檔），系統依貨號合併
+let IMP=null;
+const IMP_COLS=['貨號','品名','英文品名','品牌','吊牌價','成本價','1級款式','2級款式','性別','年份季節','系列','備註','色號','顏色','尺碼','條碼'];
+const IMP_AL={code:['貨號','商品貨號','款號'],name:['品名','中文品名','商品名稱','副品名'],en:['英文品名'],brand:['品牌'],price:['吊牌價','售價','零售價'],cost:['成本價'],
+ cat:['1級款式','一級款式'],cat2:['2級款式','二級款式'],g:['性別'],ys:['年份季節'],year:['年份'],season:['季節'],series:['系列'],note:['備註','貨品備註'],
+ cc:['色號','顏色代號'],cn:['顏色','顏色名稱','顏色名'],size:['尺碼','尺寸'],szc:['碼號'],bc:['條碼','國際條碼','商品條碼']};
+function impLoadLib(){return window.XLSX?Promise.resolve():new Promise((ok,no)=>{const s=document.createElement('script');s.src='https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js';s.onload=ok;s.onerror=()=>no(new Error('Excel 讀取元件載入失敗，請檢查網路'));document.head.appendChild(s)})}
+function applyImpOverrides(){const sec=document.getElementById('p-import');if(!sec)return;
+ sec.innerHTML=`<div class="steps"><div class="step on" id="impS1">① 選檔案</div><div class="step" id="impS2">② 檢查內容</div><div class="step" id="impS3">③ 確認寫入</div></div>
+ <div class="row">
+  <div class="card" style="flex:1;min-width:280px;max-width:380px">
+   <h3>上傳檔案</h3>
+   <label class="drop" id="impDrop" style="display:block;cursor:pointer">📄 <b>點這裡選檔，或把檔案拖進來</b><br><span style="font-size:12px">可一次選多個（.xlsx / .xls / .csv）</span>
+    <input type="file" id="impFile" multiple accept=".xlsx,.xls,.csv" style="display:none" onchange="impFiles(this.files)"></label>
+   <div id="impFl" style="font-size:12px;margin-top:8px;line-height:1.8"></div>
+   <div style="margin-top:14px;font-size:13px;line-height:1.9">
+    <div><b>支援格式</b>（看表頭自動辨識）</div>
+    <div class="muted">· 日曜「商品條碼」匯出：建條碼（色號、顏色、尺碼）</div>
+    <div class="muted">· 日曜「貨品資料」匯出：品名、吊牌價、成本價、系列等</div>
+    <div class="muted">· 本系統範本：一個條碼一列，全部欄位都在</div>
+    <div class="muted">新款要同時有條碼和品名／吊牌價：用日曜檔的話兩個一起丟</div>
+    <div class="muted">TAION 貨號沒有「TAION-」開頭的，會自動補上</div>
+    <div style="margin-top:8px"><button class="btn sm" onclick="impTpl()">⬇ 下載本系統範本</button></div>
+   </div>
+  </div>
+  <div class="card" style="flex:2;min-width:420px">
+   <h3>檢查結果</h3><div id="impRes" class="muted" style="font-size:13px">還沒選檔案</div>
+  </div>
+ </div>`;
+ const d=document.getElementById('impDrop');d.ondragover=e=>{e.preventDefault();d.style.background='#eef3ff'};d.ondragleave=()=>d.style.background='';
+ d.ondrop=e=>{e.preventDefault();d.style.background='';impFiles(e.dataTransfer.files)}}
+function impStep(n){[1,2,3].forEach(i=>{const e=document.getElementById('impS'+i);if(e)e.className='step'+(i<n?' done':i===n?' on':'')})}
+async function impTpl(){await impLoadLib();const ws=XLSX.utils.aoa_to_sheet([IMP_COLS,['TAION-001ZML-1','範例品名','EXAMPLE','TAION',2980,'','上身類','JKT','中性','2026 秋冬','INNER DOWN','','C001','BLACK','M','4573693000000']]);
+ const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'商品');XLSX.writeFile(wb,'商品匯入範本.xlsx')}
+const impG=v=>{v=String(v||'').trim().toUpperCase();return {UNISEX:'中性','不限':'中性',MEN:'男',MENS:'男',WOMEN:'女',WOMENS:'女',KIDS:'童',KID:'童'}[v]||(['中性','男','女','童'].includes(v)?v:'')};
+function impCode(c,brand){c=String(c||'').trim().toUpperCase();if(c&&(brand||'TAION').toUpperCase()==='TAION'&&!c.startsWith('TAION-'))c='TAION-'+c;return c}
+async function impFiles(files){if(!canEdit())return alertBox('你的角色不能匯入商品，請找系統管理員或倉管');if(!files||!files.length)return;
+ const res=document.getElementById('impRes');res.innerHTML='讀取中…';
+ try{await impLoadLib();const rows=[],fl=[];
+  for(const f of files){const wb=XLSX.read(await f.arrayBuffer(),{type:'array',raw:false});const ws=wb.Sheets[wb.SheetNames[0]];
+   const A=XLSX.utils.sheet_to_json(ws,{header:1,defval:'',raw:false});let hi=A.findIndex(r=>r.some(c=>IMP_AL.code.includes(String(c).trim())));
+   if(hi<0){fl.push(`<span style="color:var(--bad)">✖ ${esc(f.name)}：找不到「貨號」欄</span>`);continue}
+   const H=A[hi].map(c=>String(c).trim()),ix={};for(const k in IMP_AL){const i=H.findIndex(h=>IMP_AL[k].includes(h));if(i>=0)ix[k]=i}
+   if(ix.name!==undefined&&H.includes('品名')&&H.includes('副品名')){ix.en=H.indexOf('品名');ix.name=H.indexOf('副品名')} // 日曜貨品資料：品名＝英文、副品名＝中文
+   const kind=ix.cc!==undefined||(ix.bc!==undefined&&ix.size!==undefined&&ix.cn!==undefined&&ix.name===undefined)?'條碼':'款式';
+   const kd=ix.cc!==undefined&&ix.name!==undefined?'範本':kind==='條碼'?'日曜商品條碼':'日曜貨品資料';let n=0;
+   A.slice(hi+1).forEach((r,j)=>{const g=k=>ix[k]===undefined?'':String(r[ix[k]]??'').trim();if(!g('code')&&!g('bc'))return;n++;
+    const brand=g('brand')||'TAION';rows.push({f:f.name,row:hi+j+2,kind,code:impCode(g('code'),brand),brand,name:g('name'),en:g('en'),price:g('price'),cost:g('cost'),cat:g('cat'),cat2:g('cat2'),g:impG(g('g')),
+     ys:g('ys')||(g('year')&&g('season')?g('year')+' '+g('season'):''),series:g('series'),note:g('note'),cc:g('cc').toUpperCase(),cn:g('cn').toUpperCase(),size:g('size').toUpperCase(),szc:g('szc'),bc:g('bc').replace(/\s/g,'')})});
+   fl.push(`✔ ${esc(f.name)}：${n.toLocaleString()} 列，辨識為「${kd}」`)}
+  document.getElementById('impFl').innerHTML=fl.join('<br>');await impCheck(rows)}
+ catch(e){console.error(e);res.innerHTML=`<span style="color:var(--bad)">讀檔失敗：${esc(e.message||e)}</span>`}}
+async function impCheck(rows){
+ const have={},hk={};P.forEach(p=>p.colors.forEach((c,ci)=>p.sizes.forEach((s,si)=>{const b=p.b[ci][si];if(b){have[b]={code:p.code,cc:c[0],size:s};hk[p.code+'|'+c[0]+'|'+s]=b}})));
+ const PB=Object.fromEntries(P.map(p=>[p.code,p])),info={},iss=[],skus=[],seen={};
+ // 款式資料：同貨號多列取第一個有值的
+ rows.forEach(r=>{if(!r.code)return;const o=info[r.code]=info[r.code]||{code:r.code,brand:r.brand};['name','en','price','cost','cat','cat2','g','ys','series','note'].forEach(k=>{if(r[k]&&!o[k])o[k]=r[k]})});
+ // 現有條碼的尺碼代號（新尺碼接在後面）
+ const codes=[...new Set(rows.filter(r=>r.kind==='條碼').map(r=>r.code))].filter(c=>PB[c]),SZ={};
+ for(let i=0;i<codes.length;i+=200){const {data,error}=await sb.from('skus').select('code,size,size_code').in('code',codes.slice(i,i+200));if(error)throw error;data.forEach(k=>{(SZ[k.code]=SZ[k.code]||{})[k.size]=k.size_code})}
+ let same=0;
+ rows.filter(r=>r.kind==='條碼').forEach(r=>{const at=`${r.f} 第 ${r.row} 列`;
+  if(!r.code)return iss.push({at,bc:r.bc,code:'',lv:'bad',msg:'沒有貨號'});
+  if(!r.bc)return iss.push({at,bc:'',code:r.code,lv:'bad',msg:'沒有條碼'});
+  if(!/^\d{8,14}$/.test(r.bc))return iss.push({at,bc:r.bc,code:r.code,lv:'bad',msg:'條碼格式不對（要 8～14 位數字）'});
+  if(!r.cc||!r.size)return iss.push({at,bc:r.bc,code:r.code,lv:'bad',msg:'缺色號或尺碼'});
+  if(seen[r.bc]){if(seen[r.bc]!==r.code+'|'+r.cc+'|'+r.size)iss.push({at,bc:r.bc,code:r.code,lv:'bad',msg:'檔案裡同一條碼出現在不同商品'});return}
+  seen[r.bc]=r.code+'|'+r.cc+'|'+r.size;
+  const h=have[r.bc];if(h){if(h.code===r.code&&h.cc===r.cc&&h.size===r.size)same++;else iss.push({at,bc:r.bc,code:r.code,lv:'warn',msg:`條碼已經是 ${h.code} ${h.cc} ${h.size}，略過`});return}
+  const k2=hk[r.code+'|'+r.cc+'|'+r.size];if(k2)return iss.push({at,bc:r.bc,code:r.code,lv:'warn',msg:`${r.cc} ${r.size} 已有條碼 ${k2}，略過`});
+  if(/^2/.test(r.bc))iss.push({at,bc:r.bc,code:r.code,lv:'info',msg:'自編條碼（2 開頭），照常建立'});
+  skus.push(r)});
+ // 尺碼代號：檔案有碼號就用；舊款沿用／接續；新款依檔案出現順序
+ const nxt={};skus.forEach(r=>{const m=SZ[r.code]=SZ[r.code]||{};if(!m[r.size]){const used=Object.values(m).map(Number).filter(n=>!isNaN(n));m[r.size]=r.szc&&/^\d+$/.test(r.szc)?r.szc.padStart(2,'0'):String((used.length?Math.max(...used)+1:3)).padStart(2,'0')}r.size_code=m[r.size]});
+ // 新款／更新款
+ const newCodes=[...new Set(skus.map(r=>r.code))].filter(c=>!PB[c]),NEW=[],UPD=[];
+ newCodes.forEach(c=>{const o=info[c]||{code:c},miss=[!o.name&&'品名',!(+String(o.price||'').replace(/,/g,''))&&'吊牌價'].filter(Boolean);NEW.push({...o,code:c,miss,useCode:false,n:skus.filter(r=>r.code===c).length})});
+ Object.values(info).forEach(o=>{const p=PB[o.code];if(!p)return;const d=[],num=v=>Math.round(+String(v).replace(/,/g,'')||0);
+  if(o.name&&o.name!==p.name)d.push(['name','品名',p.name,o.name]);if(o.en&&o.en!==p.en)d.push(['name_en','英文品名',p.en,o.en]);
+  if(o.price&&num(o.price)!==p.price)d.push(['price','吊牌價',p.price,num(o.price)]);
+  [['cat','cat','1級款式'],['cat2','cat2','2級款式'],['gender','g','性別'],['year_season','ys','年份季節'],['series','series','系列']].forEach(([db,k,l])=>{if(o[k]&&o[k]!==(p[k]||''))d.push([db,l,p[k]||'',o[k]])});
+  // 年份季節不同的多半是春夏／秋冬共用貨號（春夏版是 -SS），預設不勾
+  if(d.length){const ysd=d.some(x=>x[0]==='year_season');UPD.push({code:o.code,d,on:!ysd,ysd})}});
+ const bcCodes=new Set(rows.filter(r=>r.kind==='條碼').map(r=>r.code));
+ const noBase=[...new Set(rows.filter(r=>r.kind==='款式').map(r=>r.code))].filter(c=>c&&!PB[c]&&!bcCodes.has(c));
+ noBase.forEach(c=>iss.push({at:'',bc:'',code:c,lv:'warn',msg:'檔案有這款的款式資料，但沒有條碼；新款要有條碼才會建立（請連條碼檔一起丟）'}));
+ IMP={skus,NEW,UPD,iss,same,info};impStep(2);impDraw()}
+function impDraw(){const {skus,NEW,UPD,iss,same}=IMP,res=document.getElementById('impRes');
+ const ok=NEW.filter(n=>!n.miss.length||n.useCode),skip=new Set(NEW.filter(n=>n.miss.length&&!n.useCode).map(n=>n.code));
+ const sk=skus.filter(r=>!skip.has(r.code)),up=UPD.filter(u=>u.on),bad=iss.filter(x=>x.lv==='bad').length,warn=iss.filter(x=>x.lv==='warn').length+NEW.filter(n=>n.miss.length).length;
+ const pill=(c,t)=>`<span class="pill ${c}" style="padding:6px 12px">${t}</span>`;
+ let h=`<div class="row" style="gap:10px;margin-bottom:14px;flex-wrap:wrap">${pill('p-ok',`✔ 新增款 ${ok.length}`)}${pill('p-ok',`✔ 新增條碼 ${sk.length.toLocaleString()}`)}${pill('p-pri',`↻ 更新款式資料 ${up.length}`)}${pill('p-gray',`＝ 已存在不變 ${same.toLocaleString()}`)}${pill('p-warn',`⚠ 需確認 ${warn}`)}${pill('p-bad',`✖ 錯誤 ${bad}`)}</div>`;
+ if(NEW.length)h+=`<h4 style="margin:10px 0 6px">新增款（${NEW.length}）</h4><div style="max-height:260px;overflow:auto"><table><thead><tr><th>貨號</th><th>品名</th><th style="text-align:right">吊牌價</th><th>款式／性別／季節</th><th style="text-align:right">條碼數</th><th>處理</th></tr></thead><tbody>${NEW.map((n,i)=>`<tr><td class="mono">${esc(n.code)}</td><td>${esc(n.name||'')}${n.en?`<div class="muted" style="font-size:11px">${esc(n.en)}</div>`:''}</td><td style="text-align:right">${n.price?(+String(n.price).replace(/,/g,'')).toLocaleString():''}</td><td style="font-size:12px">${esc([n.cat,n.cat2,n.g,n.ys].filter(Boolean).join('／'))}</td><td style="text-align:right">${n.n}</td>
+  <td>${n.miss.length?`<span class="pill p-warn">缺${n.miss.join('、')}</span><br><select onchange="IMP.NEW[${i}].useCode=this.value==='1';impDraw()"><option value="0" ${n.useCode?'':'selected'}>先不匯入</option><option value="1" ${n.useCode?'selected':''}>照樣建立（${!n.name?'品名先用貨號、':''}之後再補）</option></select>`:'<span class="pill p-ok">新增</span>'}</td></tr>`).join('')}</tbody></table></div>`;
+ if(UPD.length)h+=`<h4 style="margin:14px 0 6px">既有商品資料不同（${UPD.length}）　<a class="rg" onclick="IMP.UPD.forEach(u=>u.on=true);impDraw()">全選</a>　<a class="rg" onclick="IMP.UPD.forEach(u=>u.on=false);impDraw()">全不選</a></h4><div class="muted" style="font-size:12px;margin-bottom:4px">勾選的才更新；成本價不會被覆蓋（由收貨單的移動平均決定）</div><div style="max-height:260px;overflow:auto"><table><thead><tr><th>更新</th><th>貨號</th><th>差異（目前 → 檔案）</th></tr></thead><tbody>${UPD.map((u,i)=>`<tr><td><input type="checkbox" ${u.on?'checked':''} onchange="IMP.UPD[${i}].on=this.checked;impDraw()"></td><td class="mono">${esc(u.code)}${u.ysd?'<br><span class="pill p-warn" style="font-size:11px">季節不同，可能是另一季同貨號</span>':''}</td><td style="font-size:12px">${u.d.map(([,l,a,b])=>`${l}：<span class="muted">${esc(a===''?'—':typeof a==='number'?a.toLocaleString():a)}</span> → <b>${esc(typeof b==='number'?b.toLocaleString():b)}</b>`).join('<br>')}</td></tr>`).join('')}</tbody></table></div>`;
+ if(iss.length){const L=iss.filter(x=>x.lv!=='info'),inf=iss.length-L.length;h+=`<h4 style="margin:14px 0 6px">問題清單（${L.length}${inf?`，另有 ${inf} 筆自編條碼提示`:''}）</h4>${L.length?`<div style="max-height:240px;overflow:auto"><table><thead><tr><th>位置</th><th>條碼</th><th>貨號</th><th>問題</th></tr></thead><tbody>${L.slice(0,500).map(x=>`<tr><td style="font-size:12px">${esc(x.at)}</td><td class="mono">${esc(x.bc)}</td><td class="mono">${esc(x.code)}</td><td><span class="pill ${x.lv==='bad'?'p-bad':'p-warn'}">${esc(x.msg)}</span></td></tr>`).join('')}</tbody></table></div>${L.length>500?`<div class="muted" style="font-size:12px">只列前 500 筆，完整請下載問題清單</div>`:''}`:''}`}
+ const tot=sk.length+up.length;
+ h+=`<div style="display:flex;gap:10px;justify-content:flex-end;margin-top:16px;align-items:center">${iss.length?'<button class="btn" onclick="impIssues()">下載問題清單</button>':''}<button class="btn pri" id="impGo" ${tot?'':'disabled'} onclick="impWrite()">確認寫入：新增 ${ok.length} 款、${sk.length.toLocaleString()} 個條碼${up.length?`，更新 ${up.length} 款`:''}</button></div>`;
+ res.innerHTML=h}
+function impIssues(){const L=[['位置','條碼','貨號','問題'],...IMP.iss.map(x=>[x.at,x.bc,x.code,x.msg])],t='﻿'+L.map(r=>r.map(v=>`"${String(v).replace(/"/g,'""')}"`).join(',')).join('\r\n');
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([t],{type:'text/csv'}));a.download='商品匯入問題清單_'+TODAY()+'.csv';a.click()}
+async function impWrite(){const {skus,NEW,UPD}=IMP,btn=document.getElementById('impGo');
+ const ok=NEW.filter(n=>!n.miss.length||n.useCode),skip=new Set(NEW.filter(n=>n.miss.length&&!n.useCode).map(n=>n.code)),sk=skus.filter(r=>!skip.has(r.code)),up=UPD.filter(u=>u.on);
+ if(!confirmBox(`確定寫入？新增 ${ok.length} 款、${sk.length} 個條碼${up.length?`，更新 ${up.length} 款資料`:''}`))return;
+ btn.disabled=true;impStep(3);const now=new Date().toISOString(),num=v=>Math.round(+String(v||'').replace(/,/g,'')||0);
+ try{
+  const G=v=>['中性','男','女','童'].includes(v)?v:'中性',C=v=>['上身類','下身類','配件類','內衣類'].includes(v)?v:(v||'上身類');
+  const prods=ok.map(n=>({code:n.code,brand:n.brand||'TAION',name:n.name||n.code,name_en:n.en||'',cat:C(n.cat),cat2:n.cat2||'',gender:G(n.g),year_season:n.ys||'',series:n.series||'',price:num(n.price),has_photo:false,note:n.miss.length?'匯入時缺'+n.miss.join('、')+'，待補':(n.note||''),updated_at:now}));
+  for(let i=0;i<prods.length;i+=200){btn.textContent=`寫入商品 ${i}/${prods.length}…`;const {error}=await sb.from('products').insert(prods.slice(i,i+200));if(error)throw error}
+  if(canCost()){const cs=ok.filter(n=>num(n.cost)>0).map(n=>({code:n.code,cost:num(n.cost),updated_at:now}));if(cs.length){const {error}=await sb.from('product_costs').upsert(cs);if(error)throw error}}
+  const L=sk.map(r=>({code:r.code,color_code:r.cc,color_name:r.cn||r.cc,size:r.size,size_code:r.size_code,barcode:r.bc}));
+  for(let i=0;i<L.length;i+=500){btn.textContent=`寫入條碼 ${i.toLocaleString()}/${L.length.toLocaleString()}…`;const {error}=await sb.from('skus').insert(L.slice(i,i+500));if(error)throw error}
+  for(let i=0;i<up.length;i++){btn.textContent=`更新商品 ${i+1}/${up.length}…`;const u=up[i],row={updated_at:now};u.d.forEach(([k,,,b])=>row[k]=b);const {error}=await sb.from('products').update(row).eq('code',u.code);if(error)throw error;
+   await logChange(u.code,u.d.length===1&&u.d[0][0]==='price'?'改售價':'修改商品','商品匯入：'+u.d.map(([,l,a,b])=>`${l} ${a===''?'—':a}→${b}`).join('、'))}
+  const byC={};sk.forEach(r=>byC[r.code]=(byC[r.code]||0)+1);
+  for(const c in byC)await logChange(c,ok.some(n=>n.code===c)?'新增商品':'新增色號／尺碼',`商品匯入：${byC[c]} 個條碼`);
+  btn.textContent='重新讀取商品…';await impReload([...new Set([...Object.keys(byC),...up.map(u=>u.code)])]);
+  document.getElementById('impRes').innerHTML=`<div style="font-size:15px;line-height:2">✅ 匯入完成：新增 <b>${ok.length}</b> 款、<b>${sk.length.toLocaleString()}</b> 個條碼${up.length?`，更新 <b>${up.length}</b> 款資料`:''}<br><button class="btn sm" onclick="go('products')">到商品主檔看</button>　<button class="btn sm" onclick="applyImpOverrides()">再匯入一批</button></div>`;
+  IMP=null;toast('商品匯入完成')}
+ catch(e){console.error(e);btn.disabled=false;btn.textContent='重試寫入';impStep(2);
+  const m=dbMsg(e);document.getElementById('impRes').insertAdjacentHTML('afterbegin',`<div style="color:var(--bad);margin-bottom:10px">寫入失敗：${esc(m)}（已寫入的部分會保留；重新選檔再檢查一次，已存在的會自動略過）</div>`)}}
+function confirmBox(t){return window.confirm(t)}
+async function impReload(codes){for(let i=0;i<codes.length;i+=200){const cc=codes.slice(i,i+200);
+  const [{data:ps,error:e1},{data:ks,error:e2},cr]=await Promise.all([sb.from('products').select('*').in('code',cc),sb.from('skus').select('*').in('code',cc),canCost()?sb.from('product_costs').select('code,cost').in('code',cc):Promise.resolve({data:[]})]);
+  if(e1||e2)throw e1||e2;const cm=Object.fromEntries((cr.data||[]).map(c=>[c.code,+c.cost])),by={};ks.forEach(k=>(by[k.code]=by[k.code]||[]).push(k));
+  ps.forEach(p=>{const np=mapP(p,by[p.code]||[],cm[p.code]||0),j=P.findIndex(x=>x.code===p.code);if(j>=0)P[j]=np;else P.unshift(np);
+   // 單據掃碼用的 SKUS 也同步（不用重新整理就能掃新條碼）
+   if(typeof SKUS!=='undefined'){for(let q=SKUS.length-1;q>=0;q--)if(SKUS[q].code===p.code)SKUS.splice(q,1);
+    np.colors.forEach((c,ci)=>np.sizes.forEach((z,si)=>{const b=np.b[ci][si];if(b)SKUS.push({bc:b,code:np.code,name:np.name,color:c[0]+' '+c[1],size:z,price:np.price||0})}))}})}
+ if(typeof renderList==='function')renderList();if(typeof renderK==='function')renderK()}
+
 async function fetchAll(t,cols,order){let out=[],from=0;for(;;){const {data,error}=await sb.from(t).select(cols).order(order).range(from,from+999);if(error)throw error;out=out.concat(data);if(data.length<1000)break;from+=1000}return out}
 async function sbLogin(){lgErr.textContent='';lgBtn.disabled=true;lgBtn.textContent='登入中…';
  const {error}=await sb.auth.signInWithPassword({email:lgEmail.value.trim(),password:lgPw.value});
@@ -2892,8 +3025,8 @@ async function boot(){
    STOCK={};stk0.forEach(x=>{(STOCK[x.store_code]=STOCK[x.store_code]||{})[x.barcode]=x.qty})}
   if(!window.__appjs)document.querySelectorAll('script.appjs').forEach(s=>{window.__appjs=1;const n=document.createElement('script');n.textContent=s.textContent;document.body.appendChild(n)});
   meName.textContent=me.name;meRole.textContent=me.role;
-  applyUserOverrides();applyHomeOverrides();applyPoOverrides();applyInvOverrides();applyPosOverrides();applySalesOverrides();applyRptOverrides();applyStockQOverrides();applyMobileOverrides();applyTblFOverrides();
-  const REAL=['home','products','detail','stores','store','users','acct','shop','sales','reports','stockq','mobile'];let curPg='home';const tag=()=>{demoTag.style.display=REAL.includes(curPg)||(curPg==='inv'&&invMode!=='count')?'none':''};
+  applyUserOverrides();applyHomeOverrides();applyPoOverrides();applyInvOverrides();applyPosOverrides();applySalesOverrides();applyRptOverrides();applyStockQOverrides();applyMobileOverrides();applyTblFOverrides();applyImpOverrides();
+  const REAL=['home','products','detail','stores','store','users','acct','shop','sales','reports','stockq','mobile','import'];let curPg='home';const tag=()=>{demoTag.style.display=REAL.includes(curPg)||(curPg==='inv'&&invMode!=='count')?'none':''};
   const _go=go;go=function(p){_go(p);curPg=p;tag();if(p==='acct'&&!acctFrame.src)acctFrame.src='acct.html'};const _di=drawInv;drawInv=function(){_di();tag()};
   login.style.display='none';window.__booted=1;window.__booting=0;
  }catch(e){window.__booting=0;console.error(e);login.style.display='flex';lgErr.textContent='讀取資料失敗：'+(e.message||e)}
