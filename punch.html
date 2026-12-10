@@ -262,7 +262,7 @@ function pgMgr(){const P=pending(),O=otTodo(),nm=id=>(STAFF.find(s=>s.id===id)||
   <div class="card"><b>打卡超時（待確認加班）</b><div class="muted">下班卡超過班別結束 ${CFG.after} 分鐘以上，以 ${CFG.unit} 分鐘為單位計。確認後送管理員核准。</div>${O.length?`<table><tbody>${O.map((o,i)=>`<tr><td><b>${E(o.emp.name)}</b> ${o.d.slice(5)}<div class="muted">${o.otOff?'休息日出勤':'班別到 '+String(o.shift.end_t).slice(0,5)}，下班 ${hcHM(o.out)}</div></td><td>${hcMin(o.ot)}</td><td style="white-space:nowrap"><select id="oc${i}" style="padding:4px;font-size:13px;width:auto"><option>加班費</option><option>補休</option></select><br><button class="btn sm pri" style="margin-top:4px" onclick="otOk(${i})">確認</button></td></tr>`).join('')}</tbody></table>`:'<div class="muted" style="margin-top:6px">沒有超時</div>'}</div>`;window._O=O}
 async function rej(id){const n=prompt('退回原因');if(n===null)return;reqAct(id,'reject',n)}
 async function otOk(i){const o=window._O[i],end=o.out,st=o.otOff?o.in:hcAt(o.d,o.shift.end_t);
- const {error}=await sb.rpc('hr_req_new',{p:{emp_id:o.emp.id,kind:'加班',ot_date:o.d,hours:o.ot/60,auto:true,ot_comp:$('oc'+i).value,start_ts:new Date(st).toISOString(),end_ts:new Date(end).toISOString(),reason:o.otOff?'休息日出勤（打卡）':'打卡超時'}}});
+ const {error}=await sb.rpc('hr_req_new',{p:{emp_id:o.emp.id,kind:'加班',ot_date:o.d,hours:o.ot/60,auto:true,ot_comp:$('oc'+i).value,start_ts:new Date(st).toISOString(),end_ts:new Date(end).toISOString(),reason:o.otOff?'休息日出勤（打卡）':'打卡超時'}});
  if(error)return msg(error.message);msg('已確認，送管理員核准');await load();draw()}
 async function logout(){await sb.auth.signOut();location.reload()}
 start();
