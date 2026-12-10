@@ -1297,7 +1297,7 @@ let curCo='all';
 function setCo(v){curCo=v;renderStores();renderK()}
 function go(p){document.querySelectorAll('.page').forEach(e=>e.classList.toggle('on',e.id==='p-'+p));
  document.querySelectorAll('#nav a[data-p]').forEach(a=>a.classList.toggle('on',a.dataset.p===p||(p==='detail'&&a.dataset.p==='products')||(p==='store'&&a.dataset.p==='stores')));
- const T={home:'首頁',products:'商品主檔',detail:'商品明細',import:'商品匯入',stores:'倉庫／櫃點',users:'帳號與權限',mobile:'手機掃碼查詢',login:'登入畫面',reports:'報表中心（草稿）',acct:'會計（草稿）',store:'店倉資料',shop:'Shopify 訂單（第 3 段草稿）',inv:'採購／收貨／入庫／出庫／調撥（第 2 段草稿）'};
+ const T={home:'首頁',products:'商品主檔',detail:'商品明細',import:'商品匯入',stores:'倉庫／櫃點',users:'帳號與權限',mobile:'手機掃碼查詢',login:'登入畫面',reports:'報表中心（草稿）',acct:'會計',store:'店倉資料',shop:'Shopify 訂單（第 3 段草稿）',inv:'採購／收貨／入庫／出庫／調撥（第 2 段草稿）'};
  if(p==='shop'&&typeof drawShop==='function')drawShop();
  document.getElementById('ttl').textContent=T[p];document.getElementById('crumb').textContent=p==='detail'?'商品主檔 › '+cur.code:'';scrollTo(0,0)}
 document.querySelectorAll('#nav a[data-p]').forEach(a=>a.onclick=()=>a.dataset.p==='stores'?openStore2(curStore):INVM[a.dataset.p]?openInv(a.dataset.p):go(a.dataset.p));
