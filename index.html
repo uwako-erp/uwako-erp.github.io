@@ -3491,15 +3491,15 @@ async function hrOpen(id){const x=id?HRE.find(e=>e.id===id):{status:'在職',emp
     <div style="margin-top:14px"><div class="muted" style="font-size:12px;margin-bottom:4px">業績獎金（櫃點抽成）：勾選可以抽哪個櫃點的<b>當月總業績</b>、抽成比率（抽成＝業績 ÷ 1.05 × 抽成 %）；可以加好幾個櫃點。「門檻」＝業績達到才算（不填＝從 0 開始抽），「達標加給」＝達到門檻再加的固定金額。只上部分期間的人填「起日～迄日」，就只加總這段期間的每日業績。同一櫃點可以設好幾級，取達到的最高一級。</div>
     <div style="display:flex;gap:8px;font-size:12px;color:var(--muted);margin-bottom:4px"><span style="flex:2">櫃點</span><span style="flex:1.5">起日（空白＝月初）</span><span style="flex:1.5">迄日（空白＝月底）</span><span style="flex:1;text-align:right">抽成 %</span><span style="flex:1.3;text-align:right">業績門檻</span><span style="flex:1.2;text-align:right">達標加給</span><span style="width:34px"></span></div>
     <div id="hrBn"></div><button class="btn sm" type="button" onclick="hrBnAdd()">＋ 新增櫃點抽成</button></div>`:''}
-   ${s==='任職'&&id?`<div style="margin-top:12px"><div class="muted" style="font-size:12px;margin-bottom:4px">調職紀錄：每次換櫃點、部門或職稱加一列（生效日起算）。存檔時「部門／職稱／所屬店倉」會自動改成最新生效的那一列；業績獎金沒填日期時，也會照這裡判斷在哪個櫃點的期間。</div>
-    <div style="display:flex;gap:8px;font-size:12px;color:var(--muted);margin-bottom:4px"><span style="flex:1.3">生效日</span><span style="flex:1.5">部門</span><span style="flex:1.8">櫃點</span><span style="flex:1.3">職稱</span><span style="flex:2">備註</span><span style="width:34px"></span></div>
+   ${s==='任職'&&id?`<div style="margin-top:12px"><div class="muted" style="font-size:12px;margin-bottom:4px">職務歷程（調職紀錄）：每次換櫃點、部門、職稱或員工類型加一列（開始日期起算，結束日期自動＝下一列開始的前一天）。存檔時「部門／職稱／所屬店倉」會自動改成最新生效的那一列；業績獎金沒填日期時，也會照這裡判斷在哪個櫃點的期間。</div>
+    <div style="display:flex;gap:8px;font-size:12px;color:var(--muted);margin-bottom:4px"><span style="flex:1.3">開始日期</span><span style="flex:1">結束日期</span><span style="flex:1.4">部門</span><span style="flex:1.6">櫃點</span><span style="flex:1.2">職稱</span><span style="flex:1">員工類型</span><span style="flex:1.5">備註</span><span style="flex:1.1">修改人</span><span style="width:34px"></span></div>
     <div id="hrPo"></div><button class="btn sm" type="button" onclick="hrPoAdd()">＋ 新增調職</button></div>`:''}
    ${s==='勞健保'?'<div class="muted" style="font-size:12px;margin-top:6px">投保級距表、自付額與公司負擔會在第 4 段「勞健保」自動帶出；現在先填投保金額。</div>':''}`).join('')}
   ${id?`<h4 style="margin:16px 0 8px;border-bottom:1px solid var(--line);padding-bottom:4px">異動紀錄</h4><div id="hrLog" class="muted" style="font-size:13px">讀取中…</div>`:''}
   <div id="hrErr" style="color:var(--bad);font-size:13px;min-height:18px;margin-top:10px"></div>
   <div style="display:flex;gap:10px;align-items:center">${id?`<label class="muted" style="font-size:13px">薪資／職務異動生效日 <input type="date" id="hrEff" value="${TODAY()}" style="border:1px solid var(--line);border-radius:6px;padding:5px"></label>`:''}<span style="flex:1"></span><button class="btn" onclick="hrWin.classList.remove('on')">取消</button><button class="btn pri" id="hrOk" onclick="hrSave()">儲存</button></div></div>`;
  w.classList.add('on');
- HRPO0=[];if(id){const {data:po}=await sb.from('hr_postings').select('*').eq('emp_id',id).order('eff_date');HRPO0=po||[];const el=document.getElementById('hrPo');if(el)el.innerHTML=HRPO0.map(hrPoRow).join('')}
+ HRPO0=[];if(id){const {data:po}=await sb.from('hr_postings').select('*').eq('emp_id',id).order('eff_date');HRPO0=po||[];const el=document.getElementById('hrPo');if(el){el.innerHTML=HRPO0.map(hrPoRow).join('');hrPoEnd()}}
  HRBN0=[];if(id){const {data:bn}=await sb.from('hr_bonus_rules').select('*').eq('emp_id',id).maybeSingle();if(bn&&bn.active)HRBN0=(bn.tiers||[]).map(t=>({...t,store:t.store||bn.store}))}
  {const el=document.getElementById('hrBn');if(el)el.innerHTML=HRBN0.map(t=>hrBnRow(t)).join('')}
  if(id){const {data,error}=await sb.from('hr_changes').select('*').eq('emp_id',id).order('at',{ascending:false}).limit(100);const el=document.getElementById('hrLog');if(!el)return;
@@ -3508,11 +3508,14 @@ async function hrOpen(id){const x=id?HRE.find(e=>e.id===id):{status:'在職',emp
 function hrShow(k,v){if(v==null||v==='')return '（空白）';if(k==='dept')return hrDept(v);if(k==='store')return hrStore(v);if(k==='labor_ins'||k==='health_ins')return v==='true'?'是':'否';return v}
 const hrAlRow=(a,i,ip)=>`<div style="display:flex;gap:8px;margin-bottom:6px" class="hrAlR"><input class="hrAlN" value="${hrE(a.name||'')}" placeholder="津貼名稱" style="${ip||''};flex:2"><input class="hrAlA" value="${a.amt?hrN(a.amt):''}" placeholder="金額" inputmode="decimal" style="${ip||''};flex:1;text-align:right"><button class="btn sm" type="button" onclick="this.parentNode.remove()">✕</button></div>`;
 let HRBN0=[],HRPO0=[];
-const hrPoRow=p=>`<div class="hrPoR" style="display:flex;gap:8px;margin-bottom:6px"><input class="hrPoE" type="date" value="${p.eff_date||''}" style="${hrBnIp};flex:1.3">
- <select class="hrPoD" style="${hrBnIp};flex:1.5"><option value=""></option>${HRD.filter(d=>d.active||d.code===p.dept).map(d=>`<option value="${d.code}" ${d.code===p.dept?'selected':''}>${hrE(d.name.trim())}</option>`).join('')}</select>
- <select class="hrPoS" style="${hrBnIp};flex:1.8"><option value="">總公司</option>${HRS.filter(s=>s.active||s.code===p.store).map(s=>`<option value="${s.code}" ${s.code===p.store?'selected':''}>${hrE(s.name)}</option>`).join('')}</select>
- <input class="hrPoT" list="hrTl" value="${hrE(p.title||'')}" style="${hrBnIp};flex:1.3"><input class="hrPoN" value="${hrE(p.note||'')}" placeholder="例：A11 結束調回總公司" style="${hrBnIp};flex:2"><button class="btn sm" type="button" onclick="this.parentNode.remove()">✕</button></div>`;
-function hrPoAdd(){const g=k=>(document.querySelector('#hrWin [data-k="'+k+'"]')||{}).value||null;document.getElementById('hrPo').insertAdjacentHTML('beforeend',hrPoRow({eff_date:TODAY(),dept:g('dept'),store:g('store'),title:g('title')}))}
+const hrPoRow=p=>`<div class="hrPoR" data-by="${hrE(p.by_name||'')}" data-at="${hrE(p.at||'')}" style="display:flex;gap:8px;margin-bottom:6px;align-items:center"><input class="hrPoE" type="date" value="${p.eff_date||''}" onchange="hrPoEnd()" style="${hrBnIp};flex:1.3"><span class="hrPoX muted" style="flex:1;font-size:13px"></span>
+ <select class="hrPoD" style="${hrBnIp};flex:1.4"><option value=""></option>${HRD.filter(d=>d.active||d.code===p.dept).map(d=>`<option value="${d.code}" ${d.code===p.dept?'selected':''}>${hrE(d.name.trim())}</option>`).join('')}</select>
+ <select class="hrPoS" style="${hrBnIp};flex:1.6"><option value="">總公司</option>${HRS.filter(s=>s.active||s.code===p.store).map(s=>`<option value="${s.code}" ${s.code===p.store?'selected':''}>${hrE(s.name)}</option>`).join('')}</select>
+ <input class="hrPoT" list="hrTl" value="${hrE(p.title||'')}" style="${hrBnIp};flex:1.2"><select class="hrPoY" style="${hrBnIp};flex:1">${['','正職','兼職','約聘','實習'].map(x=>`<option ${x===(p.emp_type||'')?'selected':''}>${x}</option>`).join('')}</select><input class="hrPoN" value="${hrE(p.note||'')}" placeholder="例：調回總公司" style="${hrBnIp};flex:1.5">
+ <span class="muted" style="flex:1.1;font-size:11px;line-height:1.3">${p.by_name?hrE(p.by_name)+'<br>'+String(p.at||'').slice(0,10):'（新增）'}</span><button class="btn sm" type="button" onclick="this.parentNode.remove();hrPoEnd()">✕</button></div>`;
+function hrPoEnd(){const R=[...document.querySelectorAll('#hrWin .hrPoR')];const L=R.map(r=>({r,d:r.querySelector('.hrPoE').value})).sort((x,y)=>x.d.localeCompare(y.d));
+ L.forEach((x,k)=>{const n=L[k+1];x.r.querySelector('.hrPoX').textContent=n&&n.d?hcD(new Date(new Date(n.d+'T00:00:00')-864e5)):'—'})}
+function hrPoAdd(){const g=k=>(document.querySelector('#hrWin [data-k="'+k+'"]')||{}).value||null;document.getElementById('hrPo').insertAdjacentHTML('beforeend',hrPoRow({eff_date:TODAY(),dept:g('dept'),store:g('store'),title:g('title'),emp_type:g('emp_type')}));hrPoEnd()}
 const hrPoTxt=L=>L.map(p=>`${p.eff_date} ${hrStore(p.store)}${p.title?' '+p.title:''}`).join('、');
 const hrBnIp='border:1px solid var(--line);border-radius:6px;padding:7px;font-size:14px;box-sizing:border-box';
 const hrBnRow=t=>`<div class="hrBnR" style="display:flex;gap:8px;margin-bottom:6px"><select class="hrBnS" style="${hrBnIp};flex:2"><option value="">（選櫃點）</option>${HRS.filter(s=>s.active||s.code===t.store).map(s=>`<option value="${s.code}" ${s.code===t.store?'selected':''}>${hrE(s.name)}</option>`).join('')}</select>
@@ -3531,9 +3534,9 @@ async function hrSave(){const err=document.getElementById('hrErr');err.textConte
  if(o.pension_self<0||o.pension_self>6)return err.textContent='勞退自提要在 0～6% 之間';
  if(o.status==='離職'&&!o.leave_date)return err.textContent='狀態是離職，請填離職日';
  if(o.pay_type==='時薪'&&!o.hourly&&o.status==='在職')return err.textContent='計薪方式是時薪，請填時薪';
- const po=[...document.querySelectorAll('#hrWin .hrPoR')].map(r=>({eff_date:r.querySelector('.hrPoE').value||null,dept:r.querySelector('.hrPoD').value||null,store:r.querySelector('.hrPoS').value||null,title:r.querySelector('.hrPoT').value.trim()||null,note:r.querySelector('.hrPoN').value.trim()||null})).sort((x,y)=>String(x.eff_date).localeCompare(String(y.eff_date)));
+ const po=[...document.querySelectorAll('#hrWin .hrPoR')].map(r=>({eff_date:r.querySelector('.hrPoE').value||null,dept:r.querySelector('.hrPoD').value||null,store:r.querySelector('.hrPoS').value||null,title:r.querySelector('.hrPoT').value.trim()||null,emp_type:r.querySelector('.hrPoY').value||null,note:r.querySelector('.hrPoN').value.trim()||null,_by:r.dataset.by||null,_at:r.dataset.at||null})).sort((x,y)=>String(x.eff_date).localeCompare(String(y.eff_date)));
  if(po.some(p=>!p.eff_date))return err.textContent='調職紀錄每一列都要填生效日';if(new Set(po.map(p=>p.eff_date)).size<po.length)return err.textContent='調職紀錄有兩列生效日一樣';
- const poNow=po.filter(p=>p.eff_date<=TODAY()).pop();if(poNow&&hrPoTxt(po)!==hrPoTxt(HRPO0)){o.dept=poNow.dept;o.store=poNow.store;if(poNow.title)o.title=poNow.title}
+ const poNow=po.filter(p=>p.eff_date<=TODAY()).pop();if(poNow&&hrPoTxt(po)!==hrPoTxt(HRPO0)){o.dept=poNow.dept;o.store=poNow.store;if(poNow.title)o.title=poNow.title;if(poNow.emp_type)o.emp_type=poNow.emp_type}
  const bn=[...document.querySelectorAll('#hrWin .hrBnR')].map(r=>({store:r.querySelector('.hrBnS').value,from:r.querySelector('.hrBnF').value||null,to:r.querySelector('.hrBnT').value||null,pct:+r.querySelector('.hrBnP').value.replace(/[,%]/g,'')||0,over:+r.querySelector('.hrBnO').value.replace(/,/g,'')||0,amt:+r.querySelector('.hrBnA').value.replace(/,/g,'')||0})).filter(t=>t.store||t.pct||t.amt);
  if(bn.some(t=>!t.store))return err.textContent='業績獎金有一列沒選櫃點';if(bn.some(t=>!t.pct&&!t.amt))return err.textContent='業績獎金每一列要填抽成 % 或達標加給';if(bn.some(t=>t.from&&t.to&&t.from>t.to))return err.textContent='業績獎金的起日不能晚於迄日';if(bn.some(t=>t.pct>100))return err.textContent='抽成 % 太大了，請確認';
  o.allowances=[...document.querySelectorAll('#hrWin .hrAlR')].map(r=>({name:r.querySelector('.hrAlN').value.trim(),amt:+r.querySelector('.hrAlA').value.replace(/,/g,'')||0})).filter(a=>a.name&&a.amt);
@@ -3544,8 +3547,9 @@ async function hrSave(){const err=document.getElementById('hrErr');err.textConte
  const eff=(document.getElementById('hrEff')||{}).value||TODAY();
  const ch=old.id?HRLOG.filter(k=>String(old[k]??'')!==String(o[k]??'')).map(k=>({emp_id:old.id,field:k,old_val:old[k]==null?null:String(old[k]),new_val:o[k]==null?null:String(o[k]),eff_date:eff,by_name:ME.name})):[{emp_id:r.data.id,field:'status',old_val:null,new_val:'新增員工（'+o.status+'）',eff_date:o.hire_date||TODAY(),by_name:ME.name}];
  const eid=old.id||r.data.id;
- if(old.id&&JSON.stringify(po)!==JSON.stringify(HRPO0.map(p=>({eff_date:p.eff_date,dept:p.dept,store:p.store,title:p.title,note:p.note})))){await sb.from('hr_postings').delete().eq('emp_id',eid);
-  if(po.length){const {error:pe}=await sb.from('hr_postings').insert(po.map(p=>({...p,emp_id:eid,by_name:ME.name})));if(pe)return err.textContent='員工已存，但調職紀錄儲存失敗：'+pe.message}
+ const poK=p=>[p.eff_date,p.dept,p.store,p.title,p.emp_type,p.note].join('|');
+ if(old.id&&po.map(poK).join('§')!==HRPO0.map(poK).join('§')){await sb.from('hr_postings').delete().eq('emp_id',eid);
+  if(po.length){const {error:pe}=await sb.from('hr_postings').insert(po.map(({_by,_at,...p})=>{const same=HRPO0.find(q=>poK(q)===poK(p));return {...p,emp_id:eid,by_name:same?same.by_name:ME.name,at:same?same.at:new Date().toISOString()}}));if(pe)return err.textContent='員工已存，但調職紀錄儲存失敗：'+pe.message}
   if(hrPoTxt(po)!==hrPoTxt(HRPO0))ch.push({emp_id:eid,field:'posting',old_val:hrPoTxt(HRPO0)||null,new_val:hrPoTxt(po)||null,eff_date:eff,by_name:ME.name})}if(hrBnTxt(bn)!==hrBnTxt(HRBN0)){const {error:be}=await sb.from('hr_bonus_rules').upsert({emp_id:eid,store:bn.length?bn[0].store:null,tiers:bn,active:bn.length>0,upd_by:ME.name,upd_at:new Date().toISOString()});if(be)return err.textContent='員工已存，但業績獎金儲存失敗：'+be.message;
   if(old.id)ch.push({emp_id:eid,field:'bonus',old_val:hrBnTxt(HRBN0)||null,new_val:hrBnTxt(bn)||null,eff_date:eff,by_name:ME.name})}
  if(ch.length)await sb.from('hr_changes').insert(ch);
@@ -4069,7 +4073,7 @@ async function boot(){
   meName.textContent=me.name;meRole.textContent=me.role;
   applyUserOverrides();applyHomeOverrides();applyPoOverrides();applyInvOverrides();applyHrOverrides();applyHr2Overrides();applyHr3Overrides();applyPosOverrides();applySalesOverrides();applyRptOverrides();applyStockQOverrides();applyMobileOverrides();applyDlOverrides();applyLoanOverrides();applyEcpayOverrides();applyArOverrides();applyCtOverrides();applyTblFOverrides();applyImpOverrides();applyPosWindow();
   const REAL=['home','products','detail','stores','store','users','acct','shop','sales','reports','stockq','mobile','import','dealer','loan','ecpay','ar','hr','hrsch','hratt','hrreq','hrset','hrpay'];let curPg='home';const tag=()=>{demoTag.style.display=REAL.includes(curPg)||curPg==='inv'?'none':''};
-  const _go=go;go=function(p){_go(p);curPg=p;tag();if(p==='acct'&&!acctFrame.src)acctFrame.src='acct.html?v=12101944'};const _di=drawInv;drawInv=function(){_di();tag()};
+  const _go=go;go=function(p){_go(p);curPg=p;tag();if(p==='acct'&&!acctFrame.src)acctFrame.src='acct.html?v=12101946'};const _di=drawInv;drawInv=function(){_di();tag()};
   login.style.display='none';window.__booted=1;window.__booting=0;
  }catch(e){window.__booting=0;console.error(e);login.style.display='flex';lgErr.textContent='讀取資料失敗：'+(e.message||e)}
 }
