@@ -4646,6 +4646,115 @@ function tgPrint(L){L=L||tgPick_();if(!L.length){tgSay('沒有勾選要列印的
  const w=window.open('','tgPrint','width=420,height=640');if(!w){tgSay('瀏覽器擋住了列印視窗，請允許這個網站的彈出視窗',1);return false}
  w.document.open();w.document.write(tgDoc1(L,true));w.document.close()}
 
+// ===== 📖 使用說明（12/10）：整合 LINE 打卡、排班簽核、薪資→會計、採購收貨→會計、銷售經銷→會計、權限 =====
+const HELP_PUNCH_URL='https://liff.line.me/2013111420-QRz729IS';
+const HELP_LINE_TEXT=`【宇河子 員工打卡說明】
+打卡連結：${HELP_PUNCH_URL}
+（請用 LINE 點開，不用加好友）
+
+1. 第一次使用：跟主管拿 6 碼綁定碼（3 天內有效），點連結後輸入綁定碼，之後打開就會自動登入。
+2. 打卡：打開連結 → 允許定位 → 按「上班」或「下班」。要在櫃點範圍內才能打卡。
+3. 打不了卡：請確認手機定位有開、人在櫃點內；還是不行請通知主管補登。
+4. 請假／加班：在打卡頁送出申請，等主管核准。
+5. 薪資單：每月在打卡頁就能看到自己的薪資單。`;
+const HELP_SECS=[
+ {k:'staff',t:'👤 員工打卡',h:`
+<h3>LINE 手機打卡</h3>
+<p>打卡連結：<a href="${HELP_PUNCH_URL}" target="_blank">${HELP_PUNCH_URL}</a>（用 LINE 開，建議設成員工群組公告，不用加好友）</p>
+<ol>
+<li><b>第一次使用</b>：向管理員拿 6 碼「綁定碼」（3 天內有效）→ 在 LINE 點打卡連結 → 輸入綁定碼 → 完成綁定，之後打開就自動登入。</li>
+<li><b>打卡</b>：打開連結 → 允許定位 → 按「上班／下班」。用伺服器時間，且要在指定打卡地點範圍內才能打（每人可打卡地點由管理員設定）。</li>
+<li><b>打不了卡</b>：多半是定位沒開或不在範圍內；失敗紀錄會留給管理員看，請找主管補登。</li>
+<li><b>請假／加班</b>：在打卡頁送出申請 → 簽核人核准。加班依打卡超時自動算，再由主管確認。</li>
+<li><b>薪資單</b>：打卡頁可看自己每月的薪資單。</li>
+</ol>
+<p><button class="btn sm pri" onclick="helpCopyLine()">📋 複製「員工打卡說明」貼到 LINE 群組</button> <span id="helpCp" class="muted" style="font-size:12px"></span></p>`},
+ {k:'mgr',t:'🗓 店長／主管',h:`
+<h3>排班與簽核</h3>
+<ol>
+<li>人資管理 › 排班：選「月份＋店倉」排班（班別 A 早／B 晚／F 全／H 總公司）→ 按「💾 儲存」→「送審」。</li>
+<li>送審後該月鎖住；簽核人核准後生效。要改請「退回／解除鎖定」回草稿。</li>
+<li>請假、加班申請：在請假加班簽核頁核准或退回。</li>
+<li>調撥：調出店按「出貨」，調入店收到後「點收」；有差異要店長以上確認。</li>
+</ol>`},
+ {k:'hr',t:'⚙ 人資設定',h:`
+<h3>管理員：人資設定</h3>
+<ul>
+<li><b>員工資料</b>：新增員工（新工號從 UW104 接）、職務歷程（決定在哪個櫃點、領哪櫃業績獎金）、薪資項目、投保金額。</li>
+<li><b>考勤設定</b>：打卡地點（Google 地圖按右鍵複製座標 →「📋 貼上座標」；電腦定位不準，請用貼座標或手機現場定位）、👤 打卡人員勾選每人可打卡的地點（沒勾＝不能打卡）、產生 LINE 綁定碼、設定簽核人。</li>
+<li><b>勞健保／所得稅</b>：投保單位、加退保紀錄、級距表（依生效日換版）、繳費紀錄。</li>
+<li><b>國定假日</b>：每年底要補下一年。</li>
+</ul>`},
+ {k:'pay',t:'💰 薪資→會計',h:`
+<h3>薪資結算 → 自動進會計</h3>
+<table><thead><tr><th>步驟</th><th>在哪裡做</th><th>會計自動產生</th></tr></thead><tbody>
+<tr><td>1. 建立當月薪資（1 日～月底，次月 10 日發）或獎金（25 日發）</td><td>人資管理 › 薪資結算 → 計算</td><td>—</td></tr>
+<tr><td>2. 檢查薪資單、手動加減項（重新計算會保留手動項）</td><td>同上</td><td>—</td></tr>
+<tr><td>3. 按「核准」</td><td>同上</td><td><b>轉帳傳票</b>（月底）：借 薪資／伙食／勞保／健保／勞退費用；貸 2162 應付薪資、2202 代扣款、2161 應付費用（K01 記部門 D03）</td></tr>
+<tr><td>4. 發薪後按「已發放」</td><td>同上</td><td><b>支出傳票</b>：借 2162／貸 薪資付款科目（預設 1113 合庫）</td></tr>
+<tr><td>5. 繳勞健保、所得稅</td><td>勞健保／所得稅 › 繳費紀錄</td><td><b>支出傳票</b>：借 2202＋2161（差額記費用）／貸 銀行</td></tr>
+</tbody></table>
+<ul>
+<li>解鎖回草稿 → 傳票自動刪除，重新核准再產生。</li>
+<li>離職：薪資結算頁「🧾 離職結算」算資遣費、預告工資、特休折現，確認後併入當月薪資。</li>
+<li>業績獎金＝櫃點實際業績 ÷ 1.05 × 抽成%，在 員工資料 › 薪資 › 業績獎金 設定。</li>
+</ul>`},
+ {k:'buy',t:'🚚 採購收貨→會計',h:`
+<h3>採購 → 收貨 → 自動進會計</h3>
+<ol>
+<li><b>採購單</b>（庫存管理 › 採購）：填廠商、幣別、預估匯率、外幣單價 → 審核。</li>
+<li><b>收貨單</b>（庫存管理 › 收貨）：按「📥 匯入單據」帶入未交數量 → 填<b>收貨日期</b>（必填）、實際匯率、付款方式（T/T、L/C、O/A，比例合計 100%）、關稅／運費／報關費等 → 審核。</li>
+<li>審核後：
+ <ul><li>庫存增加，成本用<b>移動加權平均</b>更新；採購單自動變「部分到貨／已全部到貨」。</li>
+ <li><b>會計自動傳票</b>（日期＝收貨日）：借 1231 存貨（貨款＋到岸費用）、1268 進口營業稅；貸 L/C、O/A → 2111 短期借款（到期＝收貨日＋180 天）、T/T 有付款日 → 1113 合庫／沒填 → 2141 應付帳款、到岸費用 → 1111 現金。</li></ul></li>
+<li><b>費用事後補登</b>：直接在收貨單補 → 成本與傳票自動重算（已賣出的部分記成本調整）。</li>
+<li><b>融資還款</b>（日常作業 › 🏦 融資還款）：登記還款 → 自動支出傳票（借 2111＋利息／手續費，貸 銀行）。首頁會提醒 30 天內到期。</li>
+<li>收貨下方「列印條碼」可直接印 4×6cm 吊牌。</li>
+</ol>`},
+ {k:'sale',t:'🧾 銷售經銷→會計',h:`
+<h3>銷售／經銷 → 自動進會計</h3>
+<ul>
+<li><b>門市與官網銷售</b>：每通路每月底自動 2 張傳票（營收、成本）。A11 記應收-百貨，官網記 1142 綠界。</li>
+<li><b>Shopify 訂單</b>：匯入 orders_export.csv → 自動從全虹 W01 調到 Shopify 倉 E01 再扣庫存。</li>
+<li><b>經銷出貨</b>（零售管理 › 🚚 經銷出貨）：買斷客戶開出貨單 → 扣庫存＋記應收／營收／成本；生云寄賣先調撥到 D05，賣出後再開結算單。</li>
+<li><b>應收收款</b>（日常作業 › 💰 應收收款）：勾同客戶多筆 → 產生收款傳票（含專櫃抽成、手續費）。</li>
+<li><b>綠界對帳</b>（日常作業 › 💳 綠界對帳）：登記手續費發票、提領 → 自動傳票＋進項發票。</li>
+<li><b>盤點</b>：盤盈虧審核後自動記 5131 存貨盤損／5132 存貨盤盈。</li>
+</ul>`},
+ {k:'acct',t:'📒 會計注意',h:`
+<h3>會計注意事項</h3>
+<ul>
+<li>自動傳票（來源標「自動:…」）<b>不要手改</b>，重算時會被蓋掉；要改請回原單據改。</li>
+<li>已關帳月份不會再變動，補登會記到補登當月。</li>
+<li>支付憑單：申請人用 <a href="acct.html" target="_blank">acct.html</a> 送單 → 管理員核准 → 付款，各步驟會寄 Email 通知。</li>
+</ul>`},
+ {k:'role',t:'🔑 權限速查',h:`
+<h3>權限速查</h3>
+<table><thead><tr><th>角色</th><th>可以做</th></tr></thead><tbody>
+<tr><td>系統管理員</td><td>全部，含成本、會計、人資</td></tr>
+<tr><td>會計</td><td>會計帳、成本、人資、應收／融資／綠界</td></tr>
+<tr><td>倉管／採購</td><td>商品、採購收貨、出入庫、盤點</td></tr>
+<tr><td>主管／督導</td><td>收貨、審核入出庫、反審核</td></tr>
+<tr><td>店長</td><td>本櫃庫存、調撥、排班送審</td></tr>
+<tr><td>店員</td><td>POS、看庫存、調撥點收、LINE 打卡</td></tr>
+<tr><td>支付申請</td><td>只填自己的支付憑單</td></tr>
+</tbody></table>
+<p class="muted">一般員工看不到進價／成本。</p>`}];
+function helpCopyLine(){const done=()=>{const s=document.getElementById('helpCp');if(s)s.textContent='已複製，可直接貼到 LINE'};
+ if(navigator.clipboard)navigator.clipboard.writeText(HELP_LINE_TEXT).then(done,()=>prompt('請複製：',HELP_LINE_TEXT));else{prompt('請複製：',HELP_LINE_TEXT)}}
+function helpShow(k){document.querySelectorAll('#helpTabs .btn').forEach(b=>b.classList.toggle('pri',b.dataset.k===k));
+ const s=HELP_SECS.find(x=>x.k===k)||HELP_SECS[0];document.getElementById('helpBody').innerHTML=s.h}
+function applyHelpOverrides(){if(document.getElementById('p-help')||!ME)return;
+ const nav=document.getElementById('nav');if(!nav)return;
+ const a=document.createElement('a');a.dataset.p='help';a.textContent='📖 使用說明';a.onclick=()=>go('help');nav.appendChild(a);
+ const sec=document.createElement('section');sec.className='page';sec.id='p-help';
+ sec.innerHTML=`<style>#helpBody h3{margin:4px 0 10px}#helpBody li{margin:6px 0;line-height:1.6}#helpBody table{margin:8px 0;width:100%}#helpBody td,#helpBody th{vertical-align:top;line-height:1.5}</style>
+ <div id="helpTabs" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px">${HELP_SECS.map(s=>`<button class="btn sm" data-k="${s.k}" onclick="helpShow('${s.k}')">${s.t}</button>`).join('')}</div>
+ <div class="card" id="helpBody" style="max-width:980px"></div>`;
+ const ref=document.getElementById('p-home');(ref?ref.parentNode:document.body).appendChild(sec);
+ const _g=go;go=function(p){_g(p);if(p==='help'){ttl.textContent='使用說明';document.querySelectorAll('#nav a[data-p]').forEach(x=>x.classList.toggle('on',x.dataset.p==='help'));if(typeof demoTag!=='undefined')demoTag.style.display='none';
+  const r=ME&&ME.role;helpShow(['店員','店長'].includes(r)?'staff':r==='會計'?'pay':r==='倉管'||r==='倉管／採購'?'buy':'staff')}}}
+
 async function fetchAll(t,cols,order){let out=[],from=0;for(;;){const {data,error}=await sb.from(t).select(cols).order(order).range(from,from+999);if(error)throw error;out=out.concat(data);if(data.length<1000)break;from+=1000}return out}
 async function sbLogin(){lgErr.textContent='';lgBtn.disabled=true;lgBtn.textContent='登入中…';
  const {error}=await sb.auth.signInWithPassword({email:lgEmail.value.trim(),password:lgPw.value});
@@ -4683,9 +4792,9 @@ async function boot(){
    STOCK={};stk0.forEach(x=>{(STOCK[x.store_code]=STOCK[x.store_code]||{})[x.barcode]=x.qty})}
   if(!window.__appjs)document.querySelectorAll('script.appjs').forEach(s=>{window.__appjs=1;const n=document.createElement('script');n.textContent=s.textContent;document.body.appendChild(n)});
   meName.textContent=me.name;meRole.textContent=me.role;
-  applyUserOverrides();applyHomeOverrides();applyPoOverrides();applyInvOverrides();applyHrOverrides();applyHr2Overrides();applyHr3Overrides();applyHr4Overrides();applyHr5Overrides();applyPosOverrides();applySalesOverrides();applyRptOverrides();applyStockQOverrides();applyMobileOverrides();applyDlOverrides();applyLoanOverrides();applyEcpayOverrides();applyArOverrides();applyCtOverrides();applyTblFOverrides();applyImpOverrides();applyTagOverrides();applyPosWindow();
+  applyUserOverrides();applyHomeOverrides();applyPoOverrides();applyInvOverrides();applyHrOverrides();applyHr2Overrides();applyHr3Overrides();applyHr4Overrides();applyHr5Overrides();applyPosOverrides();applySalesOverrides();applyRptOverrides();applyStockQOverrides();applyMobileOverrides();applyDlOverrides();applyLoanOverrides();applyEcpayOverrides();applyArOverrides();applyCtOverrides();applyTblFOverrides();applyImpOverrides();applyTagOverrides();applyHelpOverrides();applyPosWindow();
   const REAL=['home','products','detail','stores','store','users','acct','shop','sales','reports','stockq','mobile','import','dealer','loan','ecpay','ar','hr','hrsch','hratt','hrreq','hrset','hrpay','tag'];let curPg='home';const tag=()=>{demoTag.style.display=REAL.includes(curPg)||curPg==='inv'?'none':''};
-  const _go=go;go=function(p){_go(p);curPg=p;tag();if(p==='acct'&&!acctFrame.src)acctFrame.src='acct.html?v=12102212'};const _di=drawInv;drawInv=function(){_di();tag()};
+  const _go=go;go=function(p){_go(p);curPg=p;tag();if(p==='acct'&&!acctFrame.src)acctFrame.src='acct.html?v=12102243'};const _di=drawInv;drawInv=function(){_di();tag()};
   login.style.display='none';window.__booted=1;window.__booting=0;
  }catch(e){window.__booting=0;console.error(e);login.style.display='flex';lgErr.textContent='讀取資料失敗：'+(e.message||e)}
 }
