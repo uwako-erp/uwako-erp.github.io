@@ -2742,6 +2742,73 @@ function applyTblFOverrides(){
    if(f){const s=document.createElement('span');s.className='tfInfo';s.innerHTML=`　<b style="color:var(--pri)">已篩選 ${f} 欄，顯示 ${v}／${n} 張（上面合計為篩選前）</b> <a class="rg" onclick="tfClear('sales')">清除篩選</a>`;el.appendChild(s)}}});return r}}
 }
 
+// ===== 庫存查詢（12/10，仿日曜「按貨號查庫存」）：條碼／貨號／品名 → 各店倉 × 顏色 × 尺碼 =====
+let SQCUR=null,SQHL=null,SQMV=null;
+const sqE=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function applyStockQOverrides(){
+ if(document.getElementById('p-stockq'))return;
+ const mob=document.querySelector('#nav a[data-p="mobile"]');
+ const a=document.createElement('a');a.dataset.p='stockq';a.textContent='🔎 庫存查詢';a.onclick=()=>go('stockq');
+ if(mob)mob.parentNode.insertBefore(a,mob);
+ const ip='border:1px solid var(--line);border-radius:6px;padding:6px 8px;font-family:inherit;font-size:14px';
+ const sec=document.createElement('section');sec.className='page';sec.id='p-stockq';
+ sec.innerHTML=`<div class="card" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+  <b>🔎</b><input id="sqQ" list="sqDL" placeholder="掃條碼，或輸入貨號／品名後按 Enter" style="${ip};width:340px" onkeydown="if(event.key==='Enter')sqFind()"><datalist id="sqDL"></datalist>
+  <button class="btn pri" onclick="sqFind()">查詢</button>
+  <select id="sqScope" onchange="sqDraw()" style="${ip}"><option value="has">只顯示有庫存的店倉</option><option value="all">顯示全部店倉</option></select>
+  <label style="font-size:13px"><input type="checkbox" id="sqTot" onchange="sqDraw()" checked> 顯示各色合計</label>
+  <span style="flex:1"></span><button class="btn sm" onclick="sqReload()">↻ 重新讀取庫存</button><button class="btn sm" onclick="sqClear()">清除</button></div>
+ <div id="sqPick" style="margin-top:10px"></div>
+ <div id="sqHead" style="margin-top:12px"></div>
+ <div id="sqBody" style="margin-top:12px"></div>
+ <div id="sqMv" style="margin-top:12px"></div>`;
+ const ref=document.getElementById('p-mobile');ref.parentNode.insertBefore(sec,ref);
+ const _g=go;go=function(p){_g(p);if(p==='stockq'){ttl.textContent='庫存查詢';document.querySelectorAll('#nav a[data-p]').forEach(x=>x.classList.toggle('on',x.dataset.p==='stockq'));sqInit()}};
+}
+function sqInit(){const P=window.__P||[];if(!sqDL.options.length)sqDL.innerHTML=P.map(p=>`<option value="${sqE(p.code)}">${sqE(p.name)}</option>`).join('');setTimeout(()=>sqQ.focus(),50);if(SQCUR)sqDraw()}
+function sqClear(){SQCUR=null;SQHL=null;sqQ.value='';sqPick.innerHTML=sqHead.innerHTML=sqBody.innerHTML=sqMv.innerHTML='';sqQ.focus()}
+async function sqReload(){sqBody.innerHTML='<div class="muted">讀取庫存中…</div>';try{await refreshStock()}catch(e){}sqDraw()}
+// 找商品：條碼 → 貨號完全相同 → 貨號／品名包含
+function sqFind(){const q=sqQ.value.trim();if(!q)return;const P=window.__P||[],u=q.toUpperCase();sqPick.innerHTML='';
+ for(const p of P){for(let ci=0;ci<p.b.length;ci++)if(p.b[ci].includes(q)){SQHL=p.colors[ci][0];return sqOpen(p.code)}}
+ const ex=P.find(p=>p.code.toUpperCase()===u||p.code.toUpperCase()==='TAION-'+u);if(ex){SQHL=null;return sqOpen(ex.code)}
+ const L=P.filter(p=>p.code.toUpperCase().includes(u)||(p.name||'').includes(q));
+ if(L.length===1){SQHL=null;return sqOpen(L[0].code)}
+ if(!L.length){sqPick.innerHTML='<div class="card muted">找不到這個條碼／貨號／品名</div>';sqHead.innerHTML=sqBody.innerHTML=sqMv.innerHTML='';return}
+ sqPick.innerHTML=`<div class="card"><div class="muted" style="font-size:13px;margin-bottom:8px">符合 ${L.length} 款，點一款查看：</div><div style="display:flex;gap:6px;flex-wrap:wrap">${L.slice(0,60).map(p=>`<a class="btn sm" onclick="SQHL=null;sqOpen('${sqE(p.code)}')">${sqE(p.code)}　${sqE(p.name)}</a>`).join('')}</div></div>`}
+function sqOpen(code){SQCUR=code;SQMV=null;sqMv.innerHTML='';sqQ.value=code;sqPick.innerHTML='';sqDraw()}
+// 看得到哪些店倉：管理層全部；店長／店員依「看庫存」權限
+function sqCanSee(){const r=(window.ME||ME||{}).role;if(!r||['系統管理員','主管／督導','會計','倉管／採購','電商'].includes(r))return null;
+ try{const u=(window.__USERS||[]).find(x=>x.uid===ME.id||x.id===ME.emp_no);if(!u)return null;const sc=eff(u);return c=>!!(sc[c]&&sc[c].v)}catch(e){return null}}
+function sqDraw(){const P=window.__P||[],p=P.find(x=>x.code===SQCUR);if(!p){sqHead.innerHTML=sqBody.innerHTML='';return}
+ const S=(window.__STORES||[]),see=sqCanSee(),all=sqScope.value==='all';
+ // 在途：已出貨、還沒點收的調撥單（算給調入店）
+ const TR={};(window.__INV||[]).filter(d=>d.type==='調撥'&&d.st===1).forEach(d=>d.lines.forEach(l=>{const k=d.to+'|'+l.bc;TR[k]=(TR[k]||0)+(+l.q||0)}));
+ const q=(st,bc)=>bc?((STOCK[st]||{})[bc]||0):0,tr=(st,bc)=>bc?(TR[st+'|'+bc]||0):0;
+ const rows=[];
+ S.filter(s=>!see||see(s.code)).forEach(s=>p.colors.forEach(([cc,cn],ci)=>{const B=p.b[ci],Q=B.map(bc=>q(s.code,bc)),T=B.reduce((a,bc)=>a+tr(s.code,bc),0),act=Q.reduce((a,x)=>a+x,0);
+  if(all||Q.some(x=>x!==0)||T)rows.push({s,cc,cn,ci,B,Q,act,T})}));
+ rows.sort((a,b)=>a.s.code.localeCompare(b.s.code)||a.cc.localeCompare(b.cc));
+ const tot=p.sizes.map((z,i)=>rows.reduce((a,r)=>a+r.Q[i],0)),tA=rows.reduce((a,r)=>a+r.act,0),tT=rows.reduce((a,r)=>a+r.T,0);
+ sqHead.innerHTML=`<div class="card" style="display:flex;gap:22px;flex-wrap:wrap;align-items:center;font-size:14px"><span>貨號 <b class="mono">${sqE(p.code)}</b></span><span>品名 <b>${sqE(p.name)}</b></span><span>品牌 ${sqE(p.brand||'')}</span><span>類別 ${sqE([p.cat,p.cat2].filter(Boolean).join('／'))}</span><span>${sqE(p.ys||'')}</span><span>吊牌價 <b>$${(+p.price||0).toLocaleString()}</b></span>${SQHL?`<span class="pill p-pri">掃到的顏色：${sqE(SQHL)}</span>`:''}<span class="muted" style="font-size:12px">點數字可看那個店倉、那個尺碼的進出明細</span></div>`;
+ const cell=(r,i)=>{const v=r.Q[i],bc=r.B[i];if(!bc)return '<td style="text-align:center;color:#c7ccd4">·</td>';
+  return `<td style="text-align:center;${v<0?'color:var(--bad);font-weight:700;':v===0?'color:#b8bec8;':'font-weight:700;'}"><a style="cursor:pointer;text-decoration:underline dotted" onclick="sqMoves('${r.s.code}','${bc}','${sqE(r.cn)} ${sqE(p.sizes[i])}')">${v}</a></td>`};
+ const byC=p.colors.map(([cc,cn],ci)=>{const R=rows.filter(r=>r.ci===ci);return {cc,cn,Q:p.sizes.map((z,i)=>R.reduce((a,r)=>a+r.Q[i],0)),act:R.reduce((a,r)=>a+r.act,0),T:R.reduce((a,r)=>a+r.T,0),n:R.length}}).filter(x=>x.n);
+ sqBody.innerHTML=`<div class="card" style="padding:0;overflow:auto"><table id="sqT"><thead><tr><th>店倉編碼</th><th>店倉名稱</th><th>色號</th><th>顏色</th>${p.sizes.map(z=>`<th style="text-align:center">${sqE(z)}</th>`).join('')}<th style="text-align:right">實際庫存</th><th style="text-align:right">在途</th><th style="text-align:right">預期庫存</th></tr></thead>
+  <tbody>${rows.map(r=>`<tr style="${r.cc===SQHL?'background:#fff3d6;':r.act>0?'background:#fdf2f4;':''}"><td class="mono">${sqE(r.s.code)}</td><td>${sqE(r.s.n)}</td><td class="mono">${sqE(r.cc)}</td><td>${sqE(r.cn)}</td>${p.sizes.map((z,i)=>cell(r,i)).join('')}<td style="text-align:right;font-weight:700;${r.act<0?'color:var(--bad)':''}">${r.act}</td><td style="text-align:right;${r.T?'color:var(--pri);font-weight:700':'color:#b8bec8'}">${r.T}</td><td style="text-align:right;font-weight:700">${r.act+r.T}</td></tr>`).join('')||`<tr><td colspan="${7+p.sizes.length}" class="muted" style="text-align:center;padding:20px">${all?'沒有店倉':'目前沒有任何店倉有這款的庫存（可切換「顯示全部店倉」）'}</td></tr>`}</tbody>
+  ${rows.length?`<tfoot>${sqTot.checked&&byC.length>1?byC.map(c=>`<tr style="background:#f6f8fb"><td></td><td class="muted">${sqE(c.cn)} 合計</td><td class="mono">${sqE(c.cc)}</td><td>${sqE(c.cn)}</td>${c.Q.map(v=>`<td style="text-align:center;${v<0?'color:var(--bad)':''}">${v}</td>`).join('')}<td style="text-align:right">${c.act}</td><td style="text-align:right">${c.T}</td><td style="text-align:right">${c.act+c.T}</td></tr>`).join(''):''}
+   <tr style="font-weight:700;background:#eef2f8"><td></td><td>合計</td><td></td><td></td>${tot.map(v=>`<td style="text-align:center;${v<0?'color:var(--bad)':''}">${v}</td>`).join('')}<td style="text-align:right">${tA}</td><td style="text-align:right">${tT}</td><td style="text-align:right">${tA+tT}</td></tr></tfoot>`:''}</table></div>
+  <div class="muted" style="font-size:12px;margin-top:6px">實際庫存＝目前帳上數量；在途＝已出貨、調入店還沒點收的調撥；預期庫存＝實際＋在途。負數表示先賣（要調撥沖帳）。${see?'只顯示你有「看庫存」權限的店倉。':''}</div>`;
+ if(typeof tblF==='function')tblF(document.getElementById('sqT'),'stockq|'+p.code,{})}
+async function sqMoves(st,bc,lab){sqMv.innerHTML='<div class="card muted">讀取進出明細中…</div>';
+ const {data,error}=await sb.from('stock_moves').select('qty,doc_type,doc_no,created_at').eq('store_code',st).eq('barcode',bc).order('created_at',{ascending:false}).limit(300);
+ if(error){sqMv.innerHTML=`<div class="card" style="color:var(--bad)">讀取失敗：${sqE(error.message)}</div>`;return}
+ // 由目前庫存往回推每一筆後的結存（只抓最近 300 筆也正確）
+ const L=(data||[]).slice().sort((a,b)=>String(b.created_at).localeCompare(String(a.created_at)));let bal=(STOCK[st]||{})[bc]||0;L.forEach(m=>{m.bal=bal;bal-=+m.qty});
+ sqMv.innerHTML=`<div class="card"><div style="display:flex;gap:12px;align-items:center;margin-bottom:8px"><b>📜 進出明細</b><span>${sqE(SN(st))}</span><span>${sqE(lab)}</span><span class="mono muted">${sqE(bc)}</span><span style="flex:1"></span><a class="rg" onclick="sqMv.innerHTML=''">✕ 關閉</a></div>
+  <div style="overflow:auto;max-height:360px"><table><thead><tr><th>時間</th><th>類型</th><th>單號</th><th style="text-align:right">數量</th><th style="text-align:right">結存</th></tr></thead><tbody>${L.map(m=>`<tr><td>${new Date(m.created_at).toLocaleString('zh-TW',{timeZone:'Asia/Taipei',hour12:false})}</td><td>${sqE(m.doc_type||'')}</td><td class="mono">${sqE(m.doc_no||'')}</td><td style="text-align:right;${m.qty<0?'color:var(--bad)':'color:var(--ok)'}">${m.qty>0?'+':''}${m.qty}</td><td style="text-align:right;font-weight:700">${m.bal}</td></tr>`).join('')||'<tr><td colspan="5" class="muted">沒有進出紀錄</td></tr>'}</tbody></table></div></div>`;
+ sqMv.scrollIntoView({behavior:'smooth',block:'nearest'})}
+
 async function fetchAll(t,cols,order){let out=[],from=0;for(;;){const {data,error}=await sb.from(t).select(cols).order(order).range(from,from+999);if(error)throw error;out=out.concat(data);if(data.length<1000)break;from+=1000}return out}
 async function sbLogin(){lgErr.textContent='';lgBtn.disabled=true;lgBtn.textContent='登入中…';
  const {error}=await sb.auth.signInWithPassword({email:lgEmail.value.trim(),password:lgPw.value});
@@ -2779,8 +2846,8 @@ async function boot(){
    STOCK={};stk0.forEach(x=>{(STOCK[x.store_code]=STOCK[x.store_code]||{})[x.barcode]=x.qty})}
   if(!window.__appjs)document.querySelectorAll('script.appjs').forEach(s=>{window.__appjs=1;const n=document.createElement('script');n.textContent=s.textContent;document.body.appendChild(n)});
   meName.textContent=me.name;meRole.textContent=me.role;
-  applyUserOverrides();applyHomeOverrides();applyPoOverrides();applyInvOverrides();applyPosOverrides();applySalesOverrides();applyRptOverrides();applyTblFOverrides();
-  const REAL=['home','products','detail','stores','store','users','acct','shop','sales','reports'];let curPg='home';const tag=()=>{demoTag.style.display=REAL.includes(curPg)||(curPg==='inv'&&invMode!=='count')?'none':''};
+  applyUserOverrides();applyHomeOverrides();applyPoOverrides();applyInvOverrides();applyPosOverrides();applySalesOverrides();applyRptOverrides();applyStockQOverrides();applyTblFOverrides();
+  const REAL=['home','products','detail','stores','store','users','acct','shop','sales','reports','stockq'];let curPg='home';const tag=()=>{demoTag.style.display=REAL.includes(curPg)||(curPg==='inv'&&invMode!=='count')?'none':''};
   const _go=go;go=function(p){_go(p);curPg=p;tag();if(p==='acct'&&!acctFrame.src)acctFrame.src='acct.html'};const _di=drawInv;drawInv=function(){_di();tag()};
   login.style.display='none';window.__booted=1;window.__booting=0;
  }catch(e){window.__booting=0;console.error(e);login.style.display='flex';lgErr.textContent='讀取資料失敗：'+(e.message||e)}
