@@ -4884,6 +4884,32 @@ function applyHelpOverrides(){if(document.getElementById('p-help')||!ME)return;
  const _g=go;go=function(p){_g(p);if(p==='help'){ttl.textContent='使用說明';document.querySelectorAll('#nav a[data-p]').forEach(x=>x.classList.toggle('on',x.dataset.p==='help'));if(typeof demoTag!=='undefined')demoTag.style.display='none';
   const r=ME&&ME.role;helpShow(['店員','店長'].includes(r)?'staff':r==='會計'?'pay':r==='倉管'||r==='倉管／採購'?'buy':'staff')}}}
 
+// 左側選單分組可收合（Henry 12/11：像日曜那樣，按組名才展開底下功能）
+// 每組的開合狀態記在瀏覽器；切到某頁時，該頁所在的組自動展開。首頁（不在任何組）永遠顯示。
+function applyNavCollapse(){
+ const nav=document.getElementById('nav');if(!nav||nav.__nc)return;nav.__nc=1;
+ const st=document.createElement('style');
+ st.textContent='#nav .grp{cursor:pointer;user-select:none;display:flex;align-items:center;justify-content:space-between}#nav .grp:hover{color:#fff}'
+  +'#nav .grp::after{content:"▸";font-size:11px;opacity:.7;margin-right:6px}#nav .grp.nc-open::after{content:"▾"}#nav a.nc-hide{display:none!important}';
+ document.head.appendChild(st);
+ const KEY='erpNavOpen';let open;try{open=new Set(JSON.parse(localStorage.getItem(KEY)||'[]'))}catch(e){open=new Set()}
+ const save=()=>{try{localStorage.setItem(KEY,JSON.stringify([...open]))}catch(e){}};
+ const nm=g=>g.dataset.nc||(g.dataset.nc=g.textContent.trim());
+ const grpOf=a=>{let n=a.previousElementSibling;while(n&&!n.classList.contains('grp'))n=n.previousElementSibling;return n};
+ let busy=false;
+ function paint(){busy=true;let cur=null;
+  [...nav.children].forEach(c=>{if(c.classList.contains('grp')){cur=c;c.classList.toggle('nc-open',open.has(nm(c)))}
+   else if(c.tagName==='A'&&cur)c.classList.toggle('nc-hide',!open.has(nm(cur)))});
+  busy=false}
+ function openActive(){const a=nav.querySelector('a.on'),g=a&&grpOf(a);if(g&&!open.has(nm(g))){open.add(nm(g));save()}paint()}
+ nav.addEventListener('click',e=>{const g=e.target.closest('.grp');if(!g||g.parentElement!==nav)return;
+  const n=nm(g);open.has(n)?open.delete(n):open.add(n);save();paint()});
+ // 其他模組之後還會搬動／新增選單項目 → 有變動就重畫
+ let t=0;new MutationObserver(()=>{if(busy)return;clearTimeout(t);t=setTimeout(paint,30)}).observe(nav,{childList:true});
+ if(typeof go==='function'){const _go=go;go=function(){const r=_go.apply(this,arguments);openActive();return r}}
+ openActive();
+}
+
 async function fetchAll(t,cols,order){let out=[],from=0;for(;;){const {data,error}=await sb.from(t).select(cols).order(order).range(from,from+999);if(error)throw error;out=out.concat(data);if(data.length<1000)break;from+=1000}return out}
 async function sbLogin(){lgErr.textContent='';lgBtn.disabled=true;lgBtn.textContent='登入中…';
  const {error}=await sb.auth.signInWithPassword({email:lgEmail.value.trim(),password:lgPw.value});
@@ -4921,9 +4947,9 @@ async function boot(){
    STOCK={};stk0.forEach(x=>{(STOCK[x.store_code]=STOCK[x.store_code]||{})[x.barcode]=x.qty})}
   if(!window.__appjs)document.querySelectorAll('script.appjs').forEach(s=>{window.__appjs=1;const n=document.createElement('script');n.textContent=s.textContent;document.body.appendChild(n)});
   meName.textContent=me.name;meRole.textContent=me.role;
-  applyUserOverrides();applyHomeOverrides();applyPoOverrides();applyInvOverrides();applyHrOverrides();applyHr2Overrides();applyHr3Overrides();applyHr4Overrides();applyHr5Overrides();applyPosOverrides();applySalesOverrides();applyRptOverrides();applyStockQOverrides();applyMobileOverrides();applyDlOverrides();applyLoanOverrides();applyEcpayOverrides();applyArOverrides();applyCtOverrides();applyTblFOverrides();applyImpOverrides();applyTagOverrides();applyInvRptOverrides();applyHelpOverrides();applyPosWindow();
+  applyUserOverrides();applyHomeOverrides();applyPoOverrides();applyInvOverrides();applyHrOverrides();applyHr2Overrides();applyHr3Overrides();applyHr4Overrides();applyHr5Overrides();applyPosOverrides();applySalesOverrides();applyRptOverrides();applyStockQOverrides();applyMobileOverrides();applyDlOverrides();applyLoanOverrides();applyEcpayOverrides();applyArOverrides();applyCtOverrides();applyTblFOverrides();applyImpOverrides();applyTagOverrides();applyInvRptOverrides();applyHelpOverrides();applyPosWindow();applyNavCollapse();
   const REAL=['home','products','detail','stores','store','users','acct','shop','sales','reports','stockq','mobile','import','dealer','loan','ecpay','ar','hr','hrsch','hratt','hrreq','hrset','hrpay','tag','invrpt','ivpsi','ivavail','ivhist','ivstruct'];let curPg='home';const tag=()=>{demoTag.style.display=REAL.includes(curPg)||curPg==='inv'?'none':''};
-  const _go=go;go=function(p){_go(p);curPg=p;tag();if(p==='acct'&&!acctFrame.src)acctFrame.src='acct.html?v=12102319'};const _di=drawInv;drawInv=function(){_di();tag()};
+  const _go=go;go=function(p){_go(p);curPg=p;tag();if(p==='acct'&&!acctFrame.src)acctFrame.src='acct.html?v=12110112'};const _di=drawInv;drawInv=function(){_di();tag()};
   login.style.display='none';window.__booted=1;window.__booting=0;
  }catch(e){window.__booting=0;console.error(e);login.style.display='flex';lgErr.textContent='讀取資料失敗：'+(e.message||e)}
 }
