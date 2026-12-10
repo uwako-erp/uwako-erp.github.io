@@ -3470,12 +3470,12 @@ const HRF=[ // [欄位, 標題, 類型, 選項/說明, 分頁]（12/10 照 NUEIP
  ['pay_type','計薪方式','sel',['月薪','時薪'],'薪資'],['base_pay','月薪（本薪）','num','','薪資'],['hourly','時薪','num','','薪資'],['pay_method','發放方式','sel',['轉帳','現金'],'薪資'],
  ['bank_code','銀行代號','text','例 812','薪資'],['bank_name','銀行名稱','text','例 台新銀行','薪資'],['bank_branch','分行','text','','薪資'],['bank_acc','帳號','text','','薪資'],['bank_holder','戶名','text','空白＝本人','薪資'],
  ['labor_ins','加勞保','bool','','勞健保'],['health_ins','加健保','bool','','勞健保'],['ins_labor','勞保投保薪資','num','','勞健保'],['ins_health','健保投保金額','num','','勞健保'],
- ['ins_pension','勞退月提繳工資','num','','勞健保'],['pension_co','勞退單位提繳 %','num','預設 6','勞健保'],['pension_self','勞退自提 %','num','0～6','勞健保'],['occ_rate','職災保險費率 %','num','預設 0.19','勞健保'],
+ ['ins_pension','勞退月提繳工資','num','','勞健保'],['pension_co','勞退單位提繳 %','num','預設 6','勞健保'],['pension_self','勞退自提 %','num','0～6','勞健保'],['occ_rate','職災保險費率 %','num','預設 0.19','勞健保'],['ins_occ','職保投保薪資','num','空白＝同勞保','勞健保'],['emp_ins','加就業保險','bool','','勞健保'],['tax_method','所得稅扣繳方式','sel',['查表','5%','固定','免扣'],'勞健保'],['tax_deps','扣繳扶養人數','num','配偶＋受扶養親屬','勞健保'],['tax_fixed','固定扣繳金額','num','方式選「固定」才用','勞健保'],['tax_resident','居住者（境內居住滿 183 天）','bool','','勞健保'],
  ['education','學歷','area','例：2010–2014 輔仁大學 企管系 畢業','學歷技能'],['experience','工作經歷','area','例：2018–2022 某公司 店長','學歷技能'],
  ['skill_lang','語言能力','text','','學歷技能'],['skill_tool','擅長工具','text','','學歷技能'],['certs','證照','text','','學歷技能'],
  ['note','人資備註','area','','備註'],['mgr_note','主管備註','area','','備註']];
 const HRLOG=['dept','title','store','emp_type','pay_type','base_pay','hourly','pay_method','bank_acc','status','hire_date','leave_date','leave_reason','ins_labor','ins_health','ins_pension','pension_self','labor_ins','health_ins'];
-async function hrOpen(id){if(!HRPI){const {data}=await sb.from('hr_pay_items').select('*').order('sort');HRPI=data||[]}const x=id?HRE.find(e=>e.id===id):{status:'在職',emp_type:'正職',pay_type:'月薪',nationality:'本國',labor_ins:true,health_ins:true,allowances:[],emp_no:hrNextNo()};if(!x)return;HRCUR=JSON.parse(JSON.stringify(x));
+async function hrOpen(id){if(!HRPI){const {data}=await sb.from('hr_pay_items').select('*').order('sort');HRPI=data||[]}const x=id?HRE.find(e=>e.id===id):{status:'在職',emp_type:'正職',pay_type:'月薪',nationality:'本國',labor_ins:true,health_ins:true,emp_ins:true,tax_resident:true,tax_method:'查表',allowances:[],emp_no:hrNextNo()};if(!x)return;HRCUR=JSON.parse(JSON.stringify(x));
  let w=document.getElementById('hrWin');if(!w){w=document.createElement('div');w.id='hrWin';w.className='modal-bg';document.body.appendChild(w);document.addEventListener('keydown',e=>{if(e.key==='Escape')w.classList.remove('on')})}
  const ip='border:1px solid var(--line);border-radius:6px;padding:7px;font-family:inherit;font-size:14px;width:100%;box-sizing:border-box';
  const used=new Set(HRE.filter(e=>e.id!==x.id&&e.profile_id).map(e=>e.profile_id));
@@ -3501,7 +3501,7 @@ async function hrOpen(id){if(!HRPI){const {data}=await sb.from('hr_pay_items').s
    ${s==='職務年資'&&id?`<div style="margin-top:12px"><div class="muted" style="font-size:12px;margin-bottom:4px">職務歷程（調職紀錄）：每次換櫃點、部門、職稱或員工類型加一列（開始日期起算，結束日期自動＝下一列開始的前一天）。存檔時「部門／職稱／所屬店倉」會自動改成最新生效的那一列；業績獎金沒填日期時，也會照這裡判斷在哪個櫃點的期間。</div>
     <div style="display:flex;gap:8px;font-size:12px;color:var(--muted);margin-bottom:4px"><span style="flex:1.3">開始日期</span><span style="flex:1">結束日期</span><span style="flex:1.4">部門</span><span style="flex:1.6">櫃點</span><span style="flex:1.2">職稱</span><span style="flex:1">員工類型</span><span style="flex:1.5">備註</span><span style="flex:1.1">修改人</span><span style="width:34px"></span></div>
     <div id="hrPo"></div><button class="btn sm" type="button" onclick="hrPoAdd()">＋ 新增調職</button></div>`:''}
-   ${s==='勞健保'?`<div class="muted" style="font-size:12px;margin-top:6px">投保級距表、自付額與公司負擔會在第 4 段「勞健保」自動帶出；現在先填投保金額。</div>
+   ${s==='勞健保'?`<div class="muted" style="font-size:12px;margin-top:6px">投保金額建議到左側「🛡 勞健保／所得稅 → 投保名單」用加保／調整，會依級距表自動帶出並留下加退保紀錄。</div>
     <div style="margin-top:14px"><div class="muted" style="font-size:12px;margin-bottom:4px">眷屬資料（勾「加健保」的人數會自動算成健保眷屬人數）</div>
     <div style="display:flex;gap:8px;font-size:12px;color:var(--muted);margin-bottom:4px"><span style="flex:1.3">姓名</span><span style="flex:1">關係</span><span style="flex:.8">性別</span><span style="flex:1.4">身分證</span><span style="flex:1.3">生日</span><span style="flex:.8">加健保</span><span style="flex:1.5">備註</span><span style="width:34px"></span></div>
     <div id="hrDp"></div><button class="btn sm" type="button" onclick="hrDpAdd()">＋ 新增眷屬</button></div>`:''}</div>`).join('')}
@@ -3956,14 +3956,12 @@ async function hpCompute(run){const ym=run.ym,a=ym+'-01',b=h2MEnd(ym);
    if(!hourlyType){Object.entries(lv).filter(([,v])=>v.pay<1).forEach(([n,v])=>items.push({t:'減',name:n+'扣薪',amt:hpR(v.h*R*(1-v.pay)),auto:true,note:`${v.h} 小時 × ${hpN(R)}${v.pay>0?' × '+(1-v.pay):''}`}));
     if(info.absentH)items.push({t:'減',name:'曠職扣薪',amt:hpR(info.absentH*R),auto:true,note:`${info.absentH} 小時 × ${hpN(R)}`});
     if(lateDed&&info.lateMin+info.earlyMin)items.push({t:'減',name:'遲到早退扣薪',amt:hpR((info.lateMin+info.earlyMin)/60*R),auto:true,note:`遲到 ${info.lateMin} 分、早退 ${info.earlyMin} 分`})}
-   if(e.labor_ins&&+e.ins_labor)items.push({t:'減',name:'勞保費',amt:hpR(+e.ins_labor*rL/100*rLs/100*(full?1:empDays/30)),auto:true,note:`投保 ${hpN(e.ins_labor)} × ${rL}% × ${rLs}%`+(full?'':`，${empDays} 天`)});
-   if(e.health_ins&&+e.ins_health&&s1===b)items.push({t:'減',name:'健保費',amt:hpR(+e.ins_health*rH/100*rHs/100)*(1+Math.min(+e.health_deps||0,3)),auto:true,note:`投保 ${hpN(e.ins_health)} × ${rH}% × ${rHs}%`+(+e.health_deps?`，含眷屬 ${Math.min(+e.health_deps,3)} 人`:'')});
-   if(+e.pension_self&&+e.ins_pension)items.push({t:'減',name:'勞退自提',amt:hpR(+e.ins_pension*+e.pension_self/100),auto:true,note:`${hpN(e.ins_pension)} × ${e.pension_self}%`});
+   items.push(...hpInsItems(e,info,full?1:empDays/30,s1===b));
    rows.push(hpRow(run,e,info,items,oldOf(e.id)))}}
  // 重新計算時保留手動項目（同名的自動項目不再重複加）
  if(old&&old.length){const keep=old.filter(s=>!rows.some(r=>r.emp_id===s.emp_id)&&(s.items||[]).some(i=>!i.auto));
   for(const s of keep)rows.push({...s,items:(s.items||[]).filter(i=>!i.auto)})}
- rows=rows.map(hpTot);
+ rows=await hpInsTax(run,rows);rows=rows.map(hpTot);
  const drop=(old||[]).filter(s=>!rows.some(r=>r.emp_id===s.emp_id)).map(s=>s.id);
  if(drop.length){const {error}=await sb.from('hr_payslips').delete().in('id',drop);if(error)return error.message}
  if(rows.length){const {error}=await sb.from('hr_payslips').upsert(rows.map(({id,...r})=>r),{onConflict:'run_id,emp_id'});if(error)return error.message}
@@ -4195,6 +4193,143 @@ async function hbShow(){const el=document.getElementById('p-hrbi');if(!HB.a){con
     +`<div class="card" style="padding:0;overflow:auto"><table style="font-size:13px"><thead><tr><th>日期</th><th>員工</th><th>異動</th><th>說明</th></tr></thead><tbody>${[...nw.map(e=>[e.hire_date,e.name,'新進',lab(e)+' '+(e.title||'')]),...lv.map(e=>[e.leave_date,e.name,'離職',e.leave_reason||'']),...mv.map(p=>[p.eff_date,nm(p.emp_id),'調動',(p.store||p.dept||'')+' '+(p.title||'')])].sort((x,y)=>x[0]<y[0]?1:-1).map(r=>`<tr>${r.map(c=>`<td>${h4E(c)}</td>`).join('')}</tr>`).join('')||'<tr><td colspan="4" class="muted">期間內沒有異動</td></tr>'}</tbody></table></div>`}
   document.getElementById('hbBody').className='';document.getElementById('hbBody').innerHTML=h}catch(e){document.getElementById('hbBody').innerHTML=`<div style="color:var(--bad)">讀取失敗：${h4E(e.message||e)}</div>`}}
 
+// ===== 第 4 段：勞健保、勞退、職災、二代健保、所得稅（12/10）=====
+const H5={tab:'投保名單',G:[],U:null};
+const h5S=(k,d)=>{const x=(H2.set||[]).find(s=>s.k===k);return x&&x.v!==''&&x.v!=null&&!isNaN(+x.v)?+x.v:d};
+const h5R=Math.round,h5N=n=>(+n||0).toLocaleString('zh-TW');
+// 級距：取 eff<=日期的最新版本；pt＝部分工時才用的低級距
+function h5Grades(kind,d){const L=H5.G.filter(g=>g.kind===kind&&g.eff<=(d||hcD(new Date())));const eff=L.reduce((m,g)=>g.eff>m?g.eff:m,'');return L.filter(g=>g.eff===eff).sort((x,y)=>x.amt-y.amt)}
+function h5Grade(kind,wage,pt,d){const L=h5Grades(kind,d).filter(g=>pt||!g.pt);if(!L.length||!(wage>0))return 0;const g=L.find(g=>+g.amt>=wage);return +(g||L[L.length-1]).amt}
+async function h5LoadG(){if(!H5.G.length){const {data}=await sb.from('hr_ins_grades').select('*');H5.G=data||[]}}
+// 經常性薪資（算投保級距用）：月薪＋固定津貼（含職稱加給）；時薪制以每月 176 小時估
+function h5Wage(e,TT){const al=(e.allowances||[]).filter(x=>x&&+x.amt).reduce((s,x)=>s+ +x.amt,0);const tt=(TT||[]).find(t=>t.name===e.title&&+t.allow_amt&&!(e.allowances||[]).some(x=>x&&x.name===t.allow_item));
+ return e.pay_type==='時薪'?h5R((+e.hourly||0)*176):(+e.base_pay||0)+al+(tt?+tt.allow_amt:0)}
+function h5Sug(e,TT){const w=h5Wage(e,TT),pt=e.emp_type==='兼職'||e.pay_type==='時薪';return {wage:w,labor:h5Grade('勞保',w,pt),occ:h5Grade('職保',w,pt),health:h5Grade('健保',Math.max(w,h5S('min_wage',29500))),pension:h5Grade('勞退',w,true)}}
+
+// ── 薪資結算用：員工自付項目＋公司負擔（info.co）──
+function hpInsItems(e,info,ratio,monthEnd){const items=[],co={};const ord=h5S('rate_labor_ord',11.5),ei=e.emp_ins===false?0:h5S('rate_emp_ins',1),self=h5S('rate_labor_self',20)/100,cop=h5S('rate_labor_co',70)/100;
+ const rH=h5S('rate_health',5.17),hs=h5S('rate_health_self',30)/100,hc=h5S('rate_health_co',60)/100,avg=h5S('health_avg_deps',0.56);const dn=ratio<1?`，${h5R(ratio*30)} 天`:'';
+ if(e.labor_ins&&+e.ins_labor){const L=+e.ins_labor;const a=h5R(L*ord/100*self*ratio),b=h5R(L*ei/100*self*ratio);
+  items.push({t:'減',name:'勞保費',amt:a+b,auto:true,note:`投保 ${h5N(L)} × ${ord}%${ei?`＋就保 ${ei}%`:''} × ${self*100}%`+dn});
+  co['勞保']=h5R(L*ord/100*cop*ratio);if(ei)co['就保']=h5R(L*ei/100*cop*ratio);co['工資墊償']=h5R(L*h5S('rate_wage_fund',0.025)/100*ratio)}
+ const O=+e.ins_occ||+e.ins_labor;if(O&&e.status!=='留職停薪')co['職災保險']=h5R(O*(+e.occ_rate||0.19)/100*ratio);
+ if(e.health_ins&&+e.ins_health&&monthEnd){const H=+e.ins_health,d=Math.min(+e.health_deps||0,3);const one=h5R(H*rH/100*hs);
+  items.push({t:'減',name:'健保費',amt:one*(1+d),auto:true,note:`投保 ${h5N(H)} × ${rH}% × ${hs*100}%`+(d?`，含眷屬 ${d} 人`:'')});co['健保']=h5R(H*rH/100*hc*(1+avg))}
+ if(+e.ins_pension){const P=+e.ins_pension;co['勞退提繳']=h5R(P*(+e.pension_co||6)/100*ratio);
+  if(+e.pension_self)items.push({t:'減',name:'勞退自提',amt:h5R(P*+e.pension_self/100*ratio),auto:true,note:`${h5N(P)} × ${e.pension_self}%`+dn})}
+ info.co=co;return items}
+
+// ── 二代健保補充保費＋所得稅扣繳（薪資、獎金兩種結算都會跑）──
+const H5_AUTO=['二代健保補充保費','所得稅'];
+function h5Cls(i,PI,kind){const p=PI.find(x=>x.name===i.name);if(p)return {tax:p.tax,nhi2:p.nhi2};
+ if(/加班費$|^國定假日出勤$/.test(i.name))return {tax:'免稅',nhi2:false};if(/扣薪$/.test(i.name))return {tax:'固定',nhi2:false};
+ if(/^(勞保費|健保費|勞退自提)$/.test(i.name)||H5_AUTO.includes(i.name))return {tax:'不計',nhi2:false};
+ return kind==='獎金'?{tax:'非固定',nhi2:true}:{tax:'固定',nhi2:false}}
+function h5TaxTable(monthly,deps){if(monthly<=0)return 0;const br=String((H2.set||[]).find(s=>s.k==='tax_brackets')?.v||'610000:5,1380000:12,2770000:20,5190000:30,999999999:40').split(',').map(x=>x.split(':').map(Number));
+ const net=monthly*12-(1+deps)*h5S('tax_exempt',101000)-h5S('tax_std_table',272000)-h5S('tax_salary_ded',227000);if(net<=0)return 0;
+ let t=0,lo=0;for(const [hi,r] of br){if(net>lo)t+=(Math.min(net,hi)-lo)*r/100;lo=hi}const m=Math.floor(t/12/10)*10;return m>=h5S('tax_min_withhold',2000)?m:0}
+async function hpInsTax(run,rows){const {data:PI}=await sb.from('hr_pay_items').select('name,tax,nhi2');const P=PI||[];const y=run.ym.slice(0,4);
+ const {data:R}=await sb.from('hr_payruns').select('id').like('ym',y+'-%').neq('id',run.id);const ids=(R||[]).map(r=>r.id);
+ const {data:prev}=ids.length?await sb.from('hr_payslips').select('emp_id,items').in('run_id',ids):{data:[]};const nhiR=h5S('rate_nhi2',2.11)/100,mw=h5S('min_wage',29500);
+ return rows.map(s=>{const e=hpEmp(s.emp_id);if(!e)return s;const items=(s.items||[]).filter(i=>!(i.auto&&H5_AUTO.includes(i.name)));const man=(s.items||[]).filter(i=>!i.auto&&H5_AUTO.includes(i.name)).map(i=>i.name);
+  let fx=0,nf=0,nb=0,gross=0;for(const i of items){const c=h5Cls(i,P,run.kind),v=(+i.amt||0)*(i.t==='加'?1:-1);if(c.tax==='固定')fx+=v;if(c.tax==='非固定')nf+=v;if(i.t==='加'&&c.nhi2)nb+=+i.amt||0;if(c.tax!=='不計'&&c.tax!=='免稅')gross+=v}
+  const add=[];
+  // 二代健保：在本公司投保者，全年獎金累計超過投保金額 4 倍的部分 × 2.11%；沒在本公司投保（兼職）單次薪資達基本工資 × 2.11%
+  if(!man.includes('二代健保補充保費')){if(e.health_ins&&+e.ins_health){if(nb>0){const cap=4*+e.ins_health;const before=(prev||[]).filter(x=>x.emp_id===e.id).reduce((a,x)=>a+(x.items||[]).filter(i=>i.t==='加'&&h5Cls(i,P,'獎金').nhi2).reduce((b,i)=>b+(+i.amt||0),0),0);
+    const over=Math.min(nb,Math.max(0,before+nb-cap));if(over>0)add.push({t:'減',name:'二代健保補充保費',amt:h5R(over*nhiR),auto:true,note:`今年獎金累計 ${h5N(before+nb)}，超過 4 倍投保 ${h5N(cap)} 的 ${h5N(over)} × ${nhiR*100}%`})}}
+   else if(gross>=mw)add.push({t:'減',name:'二代健保補充保費',amt:h5R(gross*nhiR),auto:true,note:`未在本公司投保健保，單次薪資 ${h5N(gross)} 達基本工資 × ${nhiR*100}%`})}
+  // 所得稅：固定薪資照扣繳稅額表（公式換算）、非固定單次達起扣點扣 5%；非居住者 6%／18%
+  if(!man.includes('所得稅')){let tax=0,note='';const m=e.tax_method||'查表';
+   if(e.tax_resident===false){const base=fx+nf;const r=base<=mw*1.5?6:18;tax=h5R(base*r/100);note=`非居住者 ${r}%`}
+   else if(m==='免扣'){tax=0}else if(m==='固定'){tax=+e.tax_fixed||0;note='固定扣繳'}
+   else if(m==='5%'){const t=Math.floor((fx+nf)*0.05);tax=t>=h5S('tax_min_withhold',2000)?t:0;note='自願按 5% 扣繳'}
+   else{const t1=h5TaxTable(fx,+e.tax_deps||0);const t2=nf>=h5S('tax_nonfixed_min',90501)?Math.floor(nf*0.05):0;tax=t1+t2;note=[t1?`固定薪資 ${h5N(fx)} 查表（扶養 ${+e.tax_deps||0} 人）`:'',t2?`非固定 ${h5N(nf)} × 5%`:''].filter(Boolean).join('；')}
+   if(tax>0)add.push({t:'減',name:'所得稅',amt:tax,auto:true,note})}
+  return {...s,items:items.concat(add),info:{...(s.info||{}),taxable:{fixed:fx,nonfixed:nf,gross}}}})}
+
+// ════════ 🛡 勞健保頁 ════════
+function applyHr5Overrides(){if(document.getElementById('p-hrins')||!h2Adm())return;const nav=document.getElementById('nav');if(!nav)return;
+ const a=document.createElement('a');a.dataset.p='hrins';a.textContent='🛡 勞健保／所得稅';a.onclick=()=>go('hrins');nav.appendChild(a);
+ setTimeout(()=>{const r=nav.querySelector('a[data-p="hrpay"]');if(r)r.after(a)},50);
+ const pg=document.getElementById('p-acct'),s=document.createElement('section');s.className='page';s.id='p-hrins';s.innerHTML='<div class="muted">讀取中…</div>';pg.parentNode.insertBefore(s,pg.nextSibling);
+ const _g=go;go=function(p){_g(p);if(p==='hrins'){ttl.textContent='勞健保／所得稅';document.querySelectorAll('#nav a[data-p]').forEach(x=>x.classList.toggle('on',x.dataset.p===p));if(typeof demoTag!=='undefined')demoTag.style.display='none';h5Show()}}}
+async function h5Show(){const el=document.getElementById('p-hrins');el.innerHTML=`<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px">${['投保名單','加退保紀錄','保費明細','所得稅','級距表','投保單位與費率'].map(t=>`<button class="btn sm ${t===H5.tab?'pri':''}" onclick="H5.tab='${t}';h5Show()">${t}</button>`).join('')}</div><div id="h5B" class="muted">讀取中…</div>`;
+ try{await h2Base();H5.G=[];await h5LoadG();const B=document.getElementById('h5B');B.className='';B.innerHTML=await ({'投保名單':h5Roster,'加退保紀錄':h5Changes,'保費明細':h5Prem,'所得稅':h5Tax,'級距表':h5GradeView,'投保單位與費率':h5Unit})[H5.tab]()}catch(e){document.getElementById('h5B').innerHTML=`<div style="color:var(--bad)">讀取失敗：${h4E(e.message||e)}</div>`}}
+const h5Td=(v,st)=>`<td style="text-align:right;${st||''}">${v}</td>`;
+async function h5Roster(){const [{data:E},{data:TT}]=await Promise.all([sb.from('hr_employees').select('*').neq('status','離職').order('emp_no'),sb.from('hr_titles').select('*')]);H5.E=E||[];H5.TT=TT||[];
+ const rows=H5.E.map(e=>{const s=h5Sug(e,H5.TT);const none=!+e.ins_labor&&!+e.ins_health&&!+e.ins_pension;const bad=[];
+  if(e.labor_ins&&+e.ins_labor!==s.labor)bad.push('勞保');if(e.health_ins&&+e.ins_health!==s.health)bad.push('健保');if(+e.ins_pension!==s.pension)bad.push('勞退');if((+e.ins_occ||+e.ins_labor)!==s.occ)bad.push('職保');
+  const st=!s.wage?'<span class="muted">未設薪資</span>':none?'<span style="color:var(--bad)">未投保</span>':bad.length?`<span style="color:#b45309">級距不符：${bad.join('、')}</span>`:'<span style="color:var(--ok,#15803d)">✓ 正確</span>';
+  const cur=(v,sg,on)=>on===false?'<span class="muted">不保</span>':+v?h5N(v)+(+v!==sg&&sg?`<div style="font-size:11px;color:#b45309">建議 ${h5N(sg)}</div>`:''):(sg?`<span class="muted">—</span><div style="font-size:11px;color:#b45309">建議 ${h5N(sg)}</div>`:'—');
+  return `<tr><td>${h4E(e.emp_no+' '+e.name)}<div class="muted" style="font-size:11px">${h4E(e.emp_type||'')}${e.hire_date?'．到職 '+e.hire_date:''}</div></td>${h5Td(h5N(s.wage))}${h5Td(cur(e.ins_labor,s.labor,e.labor_ins))}${h5Td(cur(+e.ins_occ||e.ins_labor,s.occ))}${h5Td(cur(e.ins_health,s.health,e.health_ins))}${h5Td(+e.health_deps||'')}${h5Td(cur(e.ins_pension,s.pension))}${h5Td((+e.pension_self||'')+(+e.pension_self?'%':''))}<td>${st}</td>
+   <td style="white-space:nowrap">${none?`<button class="btn sm pri" onclick="h5Act(${e.id},'加保')">加保</button>`:`<button class="btn sm" onclick="h5Act(${e.id},'調整')">調整</button> <button class="btn sm" onclick="h5Act(${e.id},'退保')">退保</button>`}</td></tr>`}).join('');
+ const n=H5.E.filter(e=>{const s=h5Sug(e,H5.TT);return s.wage&&(+e.ins_labor!==s.labor||+e.ins_health!==s.health||+e.ins_pension!==s.pension)}).length;
+ return `<div style="display:flex;gap:8px;align-items:center;margin-bottom:10px;flex-wrap:wrap"><span class="muted" style="font-size:13px">建議級距＝月薪＋固定津貼（含職稱加給）對照 ${h4E(h5Grades('勞保')[0]?.eff||'')} 起的級距表；時薪制以 176 小時估。</span><span style="flex:1"></span>${n?`<button class="btn sm pri" onclick="h5ApplyAll()">⚡ ${n} 人套用建議級距</button>`:''}<button class="btn sm" onclick="h5Export()">⬇ 匯出名單</button></div>
+ <div class="card" style="padding:0;overflow:auto"><table style="font-size:13px"><thead><tr><th>員工</th><th style="text-align:right">經常性薪資</th><th style="text-align:right">勞保</th><th style="text-align:right">職保</th><th style="text-align:right">健保</th><th style="text-align:right">眷屬</th><th style="text-align:right">勞退</th><th style="text-align:right">自提</th><th>狀態</th><th></th></tr></thead><tbody>${rows||'<tr><td colspan="10" class="muted">沒有員工</td></tr>'}</tbody></table></div>`}
+function h5Act(id,kind){const e=H5.E.find(x=>x.id===id),s=h5Sug(e,H5.TT);const today=hcD(new Date());const I=(k,l,v)=>`<label style="font-size:13px">${l}<br><input id="h5${k}" type="number" value="${v}" style="${h4Ip};width:100%"></label>`;
+ const def=kind==='退保'?{labor:0,occ:0,health:0,pension:0}:kind==='加保'?s:{labor:+e.ins_labor||s.labor,occ:+e.ins_occ||s.occ,health:+e.ins_health||s.health,pension:+e.ins_pension||s.pension};if(kind==='調整')Object.assign(def,s);
+ h2Modal(`${kind}：${e.emp_no} ${e.name}`,`<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px">
+  <label style="font-size:13px">${kind}日期<br><input id="h5d" type="date" value="${kind==='加保'?(e.hire_date||today):kind==='退保'?(e.leave_date||today):today}" style="${h4Ip};width:100%"></label>
+  ${kind==='退保'?'':I('l','勞保投保薪資',def.labor)+I('o','職保投保薪資',def.occ)+I('h','健保投保金額',def.health)+I('p','勞退月提繳工資',def.pension)+I('dp','健保眷屬人數',+e.health_deps||0)}
+  <label style="font-size:13px;grid-column:1/-1">備註<br><input id="h5n" style="${h4Ip};width:100%" placeholder="${kind==='調整'?'例：調薪':''}"></label></div>
+  <div class="muted" style="font-size:12px;margin-top:8px">${kind==='退保'?'退保後勞保、健保、勞退都會停止計算；記得到勞保局／健保署網站申報退保。':`經常性薪資 ${h5N(s.wage)}，已帶入建議級距，可自行修改。存檔後記得到勞保局 e 化服務、健保署多憑證網路承保作業申報${kind}。`}</div>`,async()=>{
+  const d=document.getElementById('h5d').value;if(!d)return '請填日期';const v=k=>+(document.getElementById('h5'+k)||{}).value||0;
+  const row=kind==='退保'?{labor:0,occ:0,health:0,pension:0,deps:0}:{labor:v('l'),occ:v('o'),health:v('h'),pension:v('p'),deps:v('dp')};
+  const {error}=await sb.from('hr_ins_changes').insert({emp_id:id,kind,d,...row,note:document.getElementById('h5n').value.trim()||null,by_name:ME.name});if(error)return error.message;
+  const up=kind==='退保'?{labor_ins:false,health_ins:false,ins_labor:0,ins_occ:0,ins_health:0,ins_pension:0}:{labor_ins:row.labor>0,health_ins:row.health>0,ins_labor:row.labor,ins_occ:row.occ,ins_health:row.health,ins_pension:row.pension,health_deps:row.deps};
+  const {error:e2}=await sb.from('hr_employees').update(up).eq('id',id);if(e2)return e2.message;
+  await sb.from('hr_changes').insert({emp_id:id,field:'ins',old_val:`勞${h5N(e.ins_labor)}／健${h5N(e.ins_health)}／退${h5N(e.ins_pension)}`,new_val:`${kind}：勞${h5N(row.labor)}／健${h5N(row.health)}／退${h5N(row.pension)}`,eff_date:d,by_name:ME.name}).then(()=>{},()=>{});
+  toast(kind+'已存，記得到勞保局／健保署申報');h5Show()})}
+async function h5ApplyAll(){const L=H5.E.map(e=>({e,s:h5Sug(e,H5.TT)})).filter(({e,s})=>s.wage&&(+e.ins_labor!==s.labor||+e.ins_health!==s.health||+e.ins_pension!==s.pension));
+ if(!confirm(`把 ${L.length} 人的投保級距改成建議值？（${L.map(x=>x.e.name).join('、')}）\n會留下加保／調整紀錄。`))return;const today=hcD(new Date());
+ for(const {e,s} of L){const none=!+e.ins_labor&&!+e.ins_health&&!+e.ins_pension;const kind=none?'加保':'調整';
+  await sb.from('hr_ins_changes').insert({emp_id:e.id,kind,d:none?(e.hire_date||today):today,labor:e.labor_ins?s.labor:0,occ:s.occ,health:e.health_ins?s.health:0,pension:s.pension,deps:+e.health_deps||0,note:'套用建議級距',by_name:ME.name});
+  await sb.from('hr_employees').update({ins_labor:e.labor_ins?s.labor:0,ins_occ:s.occ,ins_health:e.health_ins?s.health:0,ins_pension:s.pension}).eq('id',e.id)}
+ if(typeof logChange==='function')logChange(null,'人資：套用投保級距',L.length+' 人');toast('已套用，記得到勞保局／健保署申報');h5Show()}
+function h5Export(){h2Csv([['工號','姓名','身分證字號','出生日期','到職日','經常性薪資','加勞保','勞保投保薪資','職保投保薪資','加健保','健保投保金額','健保眷屬','勞退月提繳工資','勞退自提%']].concat(H5.E.map(e=>[e.emp_no,e.name,e.id_no||'',e.birthday||'',e.hire_date||'',h5Wage(e,H5.TT),e.labor_ins?'是':'否',e.ins_labor,+e.ins_occ||e.ins_labor,e.health_ins?'是':'否',e.ins_health,e.health_deps||0,e.ins_pension,e.pension_self||0])),'宇河子_投保名單_'+hcD(new Date())+'.csv')}
+async function h5Changes(){const {data,error}=await sb.from('hr_ins_changes').select('*').order('d',{ascending:false}).order('id',{ascending:false}).limit(300);if(error)throw error;H5.C=data||[];
+ return `<div style="display:flex;margin-bottom:8px"><span class="muted" style="font-size:13px">勾「已申報」表示已到勞保局／健保署網站送出。</span><span style="flex:1"></span><button class="btn sm" onclick="h2Csv([['日期','工號','姓名','異動','勞保','職保','健保','勞退','眷屬','已申報','備註','經手']].concat(H5.C.map(c=>[c.d,(H2.staff.find(s=>s.id===c.emp_id)||{}).emp_no||'',h2Name(c.emp_id),c.kind,c.labor,c.occ,c.health,c.pension,c.deps,c.reported?'是':'否',c.note||'',c.by_name||''])),'宇河子_加退保紀錄.csv')">⬇ 匯出</button></div>
+ <div class="card" style="padding:0;overflow:auto"><table style="font-size:13px"><thead><tr><th>日期</th><th>員工</th><th>異動</th><th style="text-align:right">勞保</th><th style="text-align:right">職保</th><th style="text-align:right">健保</th><th style="text-align:right">勞退</th><th style="text-align:right">眷屬</th><th>已申報</th><th>備註</th><th>經手</th></tr></thead><tbody>${H5.C.map(c=>`<tr><td>${c.d}</td><td>${h4E(h2Name(c.emp_id))}</td><td>${h4E(c.kind)}</td>${h5Td(h5N(c.labor))}${h5Td(h5N(c.occ))}${h5Td(h5N(c.health))}${h5Td(h5N(c.pension))}${h5Td(c.deps||'')}<td style="text-align:center"><input type="checkbox" ${c.reported?'checked':''} onchange="sb.from('hr_ins_changes').update({reported:this.checked}).eq('id',${c.id}).then(r=>toast(r.error?r.error.message:'已更新'))"></td><td>${h4E(c.note||'')}</td><td class="muted">${h4E(c.by_name||'')}</td></tr>`).join('')||'<tr><td colspan="11" class="muted">還沒有加退保紀錄</td></tr>'}</tbody></table></div>`}
+async function h5Prem(){if(!H5.ym)H5.ym=h2Shift(h2M(new Date()),-1);const {data:runs}=await sb.from('hr_payruns').select('*').eq('ym',H5.ym);const ids=(runs||[]).map(r=>r.id);
+ const {data:sl}=ids.length?await sb.from('hr_payslips').select('*').in('run_id',ids):{data:[]};const {data:E}=await sb.from('hr_employees').select('id,emp_no,name,ins_health,health_ins');
+ const by={};(sl||[]).forEach(s=>{const o=by[s.emp_id]=by[s.emp_id]||{self:{},co:{},gross:0,sal:0};(s.items||[]).filter(i=>i.t==='減'&&/^(勞保費|健保費|勞退自提|二代健保補充保費|所得稅)$/.test(i.name)).forEach(i=>o.self[i.name]=(o.self[i.name]||0)+ +i.amt);
+  Object.entries((s.info||{}).co||{}).forEach(([k,v])=>o.co[k]=(o.co[k]||0)+v);const run=runs.find(r=>r.id===s.run_id);if(run.kind==='薪資')o.sal+=((s.info||{}).taxable||{}).fixed||0});
+ const SC=['勞保費','健保費','勞退自提','二代健保補充保費','所得稅'],CC=['勞保','就保','職災保險','健保','勞退提繳','工資墊償'];const ks=Object.keys(by).map(Number);const tot=(f,k)=>ks.reduce((a,id)=>a+(by[id][f][k]||0),0);
+ const salAll=ks.reduce((a,id)=>a+by[id].sal,0),insAll=(E||[]).filter(e=>e.health_ins&&ks.includes(e.id)).reduce((a,e)=>a+ +e.ins_health,0);const coNhi=Math.max(0,h5R((salAll-insAll)*h5S('rate_nhi2',2.11)/100));
+ H5.premRows=[['工號','姓名'].concat(SC.map(x=>'自付'+x),CC.map(x=>'公司'+x))].concat(ks.map(id=>{const e=(E||[]).find(x=>x.id===id)||{};return [e.emp_no,e.name].concat(SC.map(k=>by[id].self[k]||0),CC.map(k=>by[id].co[k]||0))}));
+ return `<div style="display:flex;gap:8px;align-items:center;margin-bottom:10px"><input type="month" value="${H5.ym}" style="${h4Ip}" onchange="H5.ym=this.value;h5Show()"><span class="muted" style="font-size:13px">從 ${H5.ym} 的薪資／獎金結算帶出</span><span style="flex:1"></span><button class="btn sm" onclick="h2Csv(H5.premRows,'宇河子_保費扣繳明細_'+H5.ym+'.csv')">⬇ 匯出</button></div>
+ ${ks.length?hbTiles([hbTile('員工自付合計',h5N(SC.slice(0,4).reduce((a,k)=>a+tot('self',k),0)),'勞保＋健保＋自提＋二代'),hbTile('公司負擔合計',h5N(CC.reduce((a,k)=>a+tot('co',k),0)+coNhi),'含公司補充保費'),hbTile('公司二代補充保費',h5N(coNhi),`(薪資 ${h5N(salAll)} − 投保 ${h5N(insAll)}) × ${h5S('rate_nhi2',2.11)}%`),hbTile('代扣所得稅',h5N(tot('self','所得稅')),'次月 10 日前繳')]):''}
+ <div class="card" style="padding:0;overflow:auto"><table style="font-size:13px"><thead><tr><th rowspan="2">員工</th><th colspan="${SC.length}" style="text-align:center">員工自付／代扣</th><th colspan="${CC.length}" style="text-align:center">公司負擔</th></tr><tr>${SC.concat(CC).map(x=>`<th style="text-align:right">${x.replace('二代健保補充保費','二代健保')}</th>`).join('')}</tr></thead>
+ <tbody>${ks.map(id=>{const e=(E||[]).find(x=>x.id===id)||{};return `<tr><td>${h4E(e.emp_no+' '+e.name)}</td>${SC.map(k=>h5Td(h5N(by[id].self[k]||''))).join('')}${CC.map(k=>h5Td(h5N(by[id].co[k]||''))).join('')}</tr>`}).join('')||`<tr><td colspan="12" class="muted">${H5.ym} 還沒有結算薪資</td></tr>`}
+ ${ks.length?`<tr style="font-weight:700"><td>合計</td>${SC.map(k=>h5Td(h5N(tot('self',k)))).join('')}${CC.map(k=>h5Td(h5N(tot('co',k)))).join('')}</tr>`:''}</tbody></table></div>`}
+async function h5Tax(){if(!H5.y)H5.y=String(new Date().getFullYear());const {data:runs}=await sb.from('hr_payruns').select('*').gte('pay_date',H5.y+'-01-01').lte('pay_date',H5.y+'-12-31');const ids=(runs||[]).map(r=>r.id);
+ const {data:sl}=ids.length?await sb.from('hr_payslips').select('*').in('run_id',ids):{data:[]};const {data:E}=await sb.from('hr_employees').select('id,emp_no,name,id_no,address,tax_resident');const {data:PI}=await sb.from('hr_pay_items').select('name,tax,nhi2');
+ const by={};(sl||[]).forEach(s=>{const run=runs.find(r=>r.id===s.run_id);const o=by[s.emp_id]=by[s.emp_id]||{pay:0,tax:0,pen:0,free:0,n:0};o.n++;
+  (s.items||[]).forEach(i=>{const c=h5Cls(i,PI||[],run.kind),v=(+i.amt||0)*(i.t==='加'?1:-1);if(c.tax==='固定'||c.tax==='非固定')o.pay+=v;if(c.tax==='免稅'&&i.t==='加')o.free+=+i.amt||0;if(i.name==='所得稅')o.tax+=+i.amt||0;if(i.name==='勞退自提')o.pen+=+i.amt||0})});
+ const ks=Object.keys(by).map(Number);H5.taxRows=[['所得年度','格式代號','工號','姓名','身分證字號','地址','給付總額','扣繳稅額','自提退休金','免稅所得(參考)','居住者']].concat(ks.map(id=>{const e=(E||[]).find(x=>x.id===id)||{},o=by[id];return [H5.y,'50',e.emp_no,e.name,e.id_no||'',e.address||'',o.pay,o.tax,o.pen,o.free,e.tax_resident===false?'否':'是']}));
+ return `<div style="display:flex;gap:8px;align-items:center;margin-bottom:10px"><select style="${h4Ip}" onchange="H5.y=this.value;h5Show()">${[0,1,2].map(k=>String(new Date().getFullYear()-k)).map(y=>`<option ${y===H5.y?'selected':''}>${y}</option>`).join('')}</select><span class="muted" style="font-size:13px">依「發放日」歸屬年度（所得稅以實際給付日認定）；隔年 1 月申報扣繳憑單用。</span><span style="flex:1"></span><button class="btn sm" onclick="h2Csv(H5.taxRows,'宇河子_'+H5.y+'_薪資扣繳憑單資料.csv')">⬇ 扣繳憑單資料</button></div>
+ <div class="card" style="padding:0;overflow:auto"><table style="font-size:13px"><thead><tr><th>員工</th><th style="text-align:right">發放次數</th><th style="text-align:right">給付總額（應稅）</th><th style="text-align:right">已扣所得稅</th><th style="text-align:right">勞退自提（免稅）</th><th style="text-align:right">免稅所得</th></tr></thead><tbody>${ks.map(id=>{const e=(E||[]).find(x=>x.id===id)||{},o=by[id];return `<tr><td>${h4E(e.emp_no+' '+e.name)}</td>${h5Td(o.n)}${h5Td(h5N(o.pay))}${h5Td(h5N(o.tax))}${h5Td(h5N(o.pen))}${h5Td(h5N(o.free))}</tr>`}).join('')||`<tr><td colspan="6" class="muted">${H5.y} 年還沒有發放紀錄</td></tr>`}</tbody></table></div>
+ <div class="muted" style="font-size:12px;margin-top:8px">扣繳規則（${H5.y} 年度）：固定薪資照扣繳稅額表（免稅額 ${h5N(h5S('tax_exempt',101000))}、標準扣除 ${h5N(h5S('tax_std_table',272000))}、薪資特別扣除 ${h5N(h5S('tax_salary_ded',227000))}，每月未達 ${h5N(h5S('tax_min_withhold',2000))} 免扣）；獎金等非固定薪資單次達 ${h5N(h5S('tax_nonfixed_min',90501))} 扣 5%；非居住者 6%（未達基本工資 1.5 倍）或 18%。員工可在員工資料「勞健保」改成 5%、固定金額或免扣。</div>`}
+async function h5GradeView(){const kinds=['勞保','職保','健保','勞退'];const effs=[...new Set(H5.G.map(g=>g.eff))].sort().reverse();
+ return `<div class="muted" style="font-size:13px;margin-bottom:8px">每年基本工資調整時，按「＋ 新增版本」貼上新級距（逗號分隔），系統依生效日自動換用。灰字＝部分工時才適用的低級距。</div>
+ ${kinds.map(k=>{const L=h5Grades(k);return `<div class="card" style="padding:10px 14px;margin-bottom:10px"><b>${k}</b> <span class="muted" style="font-size:12px">${L[0]?L[0].eff+' 起，'+L.length+' 級':'沒有資料'}</span> <a style="cursor:pointer;color:var(--pri);font-size:12px;margin-left:8px" onclick="h5GradeAdd('${k}')">＋ 新增版本</a><div style="font-size:12px;line-height:1.9;margin-top:4px">${L.map(g=>`<span style="display:inline-block;min-width:62px;${g.pt?'color:#999':''}">${h5N(g.amt)}</span>`).join('')}</div></div>`}).join('')}
+ <div class="muted" style="font-size:12px">版本：${effs.join('、')}</div>`}
+function h5GradeAdd(k){h2Modal('新增 '+k+' 級距版本',`<label>生效日 <input type="date" id="gE" style="${h4Ip}"></label><br><br><label>一般級距（逗號分隔，由小到大）<textarea id="gA" rows="4" style="${h4Ip};width:100%"></textarea></label><label>部分工時低級距（選填）<textarea id="gP" rows="2" style="${h4Ip};width:100%"></textarea></label>`,async()=>{
+ const eff=gE.value;if(!eff)return '請填生效日';const p=s=>s.split(/[,，\s]+/).map(x=>+x.replace(/[^\d.]/g,'')).filter(x=>x>0);const A=p(gA.value),P=p(gP.value);if(!A.length)return '請貼上級距';
+ const {error}=await sb.from('hr_ins_grades').upsert(A.map(a=>({kind:k,eff,amt:a,pt:false})).concat(P.map(a=>({kind:k,eff,amt:a,pt:true}))));if(error)return error.message;H5.G=[];toast('已新增');h5Show()})}
+async function h5Unit(){const {data}=await sb.from('hr_ins_units').select('*').order('id').limit(1);const u=H5.U=(data||[])[0]||{};
+ const F=[['name','投保單位名稱'],['tax_id','統一編號'],['labor_no','勞保證號'],['health_no','健保投保單位代號'],['health_office','健保署業務組'],['occ_rate','職災保險費率 %（行業別＋上下班 0.07%）'],['pension_rate','勞退單位提繳率 %'],['tax_office','稽徵機關'],['tax_no','稅籍編號'],['withholder','扣繳義務人']];
+ const R=[['rate_labor_ord','勞保普通事故費率 %'],['rate_emp_ins','就業保險費率 %'],['rate_labor_self','勞保員工負擔 %'],['rate_labor_co','勞保公司負擔 %'],['rate_health','健保費率 %'],['rate_health_self','健保員工負擔 %'],['rate_health_co','健保公司負擔 %'],['health_avg_deps','健保平均眷口數'],['rate_wage_fund','工資墊償基金 %'],['rate_nhi2','二代健保補充保費率 %'],['min_wage','基本工資（月）'],['tax_exempt','所得稅免稅額（每人）'],['tax_std_table','扣繳表標準扣除額'],['tax_salary_ded','薪資特別扣除額'],['tax_nonfixed_min','非固定薪資起扣點'],['tax_min_withhold','每次扣繳未達免扣'],['tax_brackets','課稅級距（上限:稅率）']];
+ const cell=(id,l,v)=>`<label style="font-size:13px">${l}<br><input data-k="${id}" value="${h4E(v??'')}" style="${h4Ip};width:100%"></label>`;
+ return `<div class="card" style="padding:14px;margin-bottom:12px"><b>投保單位</b><div id="h5U" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px;margin-top:8px">${F.map(([k,l])=>cell(k,l,u[k])).join('')}</div></div>
+ <div class="card" style="padding:14px"><b>費率與扣繳參數</b> <span class="muted" style="font-size:12px">（已填 2026 年／115 年度的值，政府公告調整時改這裡）</span><div id="h5R" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px;margin-top:8px">${R.map(([k,l])=>cell(k,l,((H2.set||[]).find(s=>s.k===k)||{}).v)).join('')}</div></div>
+ <div style="margin-top:12px;text-align:right"><button class="btn pri" onclick="h5UnitSave()">💾 儲存</button></div>`}
+async function h5UnitSave(){const u={};document.querySelectorAll('#h5U [data-k]').forEach(i=>u[i.dataset.k]=i.value.trim()||null);u.occ_rate=+u.occ_rate||0.19;u.pension_rate=+u.pension_rate||6;
+ const q=H5.U&&H5.U.id?sb.from('hr_ins_units').update(u).eq('id',H5.U.id):sb.from('hr_ins_units').insert(u);const {error}=await q;if(error)return toast(error.message);
+ const S=[...document.querySelectorAll('#h5R [data-k]')].map(i=>({k:i.dataset.k,v:i.value.trim()}));const {error:e2}=await sb.from('hr_settings').upsert(S);if(e2)return toast(e2.message);
+ const {data:all}=await sb.from('hr_employees').select('id,occ_rate');const diff=(all||[]).filter(e=>+e.occ_rate!==u.occ_rate);if(diff.length&&confirm(`把所有員工的職災費率改成 ${u.occ_rate}%？`))await sb.from('hr_employees').update({occ_rate:u.occ_rate}).neq('id',0);
+ if(typeof logChange==='function')logChange(null,'人資：投保單位與費率','更新');toast('已儲存');h5Show()}
+
 async function fetchAll(t,cols,order){let out=[],from=0;for(;;){const {data,error}=await sb.from(t).select(cols).order(order).range(from,from+999);if(error)throw error;out=out.concat(data);if(data.length<1000)break;from+=1000}return out}
 async function sbLogin(){lgErr.textContent='';lgBtn.disabled=true;lgBtn.textContent='登入中…';
  const {error}=await sb.auth.signInWithPassword({email:lgEmail.value.trim(),password:lgPw.value});
@@ -4232,9 +4367,9 @@ async function boot(){
    STOCK={};stk0.forEach(x=>{(STOCK[x.store_code]=STOCK[x.store_code]||{})[x.barcode]=x.qty})}
   if(!window.__appjs)document.querySelectorAll('script.appjs').forEach(s=>{window.__appjs=1;const n=document.createElement('script');n.textContent=s.textContent;document.body.appendChild(n)});
   meName.textContent=me.name;meRole.textContent=me.role;
-  applyUserOverrides();applyHomeOverrides();applyPoOverrides();applyInvOverrides();applyHrOverrides();applyHr2Overrides();applyHr3Overrides();applyHr4Overrides();applyPosOverrides();applySalesOverrides();applyRptOverrides();applyStockQOverrides();applyMobileOverrides();applyDlOverrides();applyLoanOverrides();applyEcpayOverrides();applyArOverrides();applyCtOverrides();applyTblFOverrides();applyImpOverrides();applyPosWindow();
+  applyUserOverrides();applyHomeOverrides();applyPoOverrides();applyInvOverrides();applyHrOverrides();applyHr2Overrides();applyHr3Overrides();applyHr4Overrides();applyHr5Overrides();applyPosOverrides();applySalesOverrides();applyRptOverrides();applyStockQOverrides();applyMobileOverrides();applyDlOverrides();applyLoanOverrides();applyEcpayOverrides();applyArOverrides();applyCtOverrides();applyTblFOverrides();applyImpOverrides();applyPosWindow();
   const REAL=['home','products','detail','stores','store','users','acct','shop','sales','reports','stockq','mobile','import','dealer','loan','ecpay','ar','hr','hrsch','hratt','hrreq','hrset','hrpay'];let curPg='home';const tag=()=>{demoTag.style.display=REAL.includes(curPg)||curPg==='inv'?'none':''};
-  const _go=go;go=function(p){_go(p);curPg=p;tag();if(p==='acct'&&!acctFrame.src)acctFrame.src='acct.html?v=12102014'};const _di=drawInv;drawInv=function(){_di();tag()};
+  const _go=go;go=function(p){_go(p);curPg=p;tag();if(p==='acct'&&!acctFrame.src)acctFrame.src='acct.html?v=12102027'};const _di=drawInv;drawInv=function(){_di();tag()};
   login.style.display='none';window.__booted=1;window.__booting=0;
  }catch(e){window.__booting=0;console.error(e);login.style.display='flex';lgErr.textContent='讀取資料失敗：'+(e.message||e)}
 }
