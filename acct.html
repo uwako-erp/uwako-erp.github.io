@@ -533,7 +533,9 @@ const SBAPI = (() => {
     if (tax < 0 || (tax >= amount && !items.length)) E('稅額不正確');
     if (PAY_METHODS.indexOf(p.method) < 0) E('請選擇付款方式');
     if (p.dueDate && !isDate(p.dueDate)) E('預計付款日格式錯誤');
-    if (p.partner && !pars.some(x => x.code === p.partner)) E('找不到往來對象 ' + p.partner);
+    // 往來對象主檔剛改過代號、畫面還是舊資料時，送來的可能是舊代號或名稱 → 用名稱對回現在的代號（12/10）
+    if (p.partner && !pars.some(x => x.code === p.partner)) { const byName = pars.find(x => x.name === String(p.partner).trim() || x.name === payee); if (byName) p = { ...p, partner: byName.code }; }
+    if (p.partner && !pars.some(x => x.code === p.partner)) E('找不到往來對象「' + p.partner + '」：往來對象主檔可能剛改過，請按「重新整理」後重選');
     if (a.aux === '往來對象' && !p.partner) E('科目「' + a.name + '」要選往來對象');
     if (p.dept && !deps.some(x => x.code === p.dept)) E('找不到部門 ' + p.dept);
     const invNo = String(p.invNo || '').trim().toUpperCase();
@@ -1572,7 +1574,7 @@ const MASTER = {
     {k:'aux',l:'輔助',opts:()=>['','往來對象']},{k:'active',l:'啟用',opts:()=>['是','否']}],
     hint:'「輔助＝往來對象」的科目，輸入傳票時一定要選客戶或廠商，才能算應收應付帳齡。已用過的科目不能刪，可以改成停用。'},
   '往來對象': {title:'客戶／廠商', key:'code', edit:()=>canInput(), fields:[
-    {k:'code',l:'代號',w:80},{k:'name',l:'名稱',w:200},{k:'kind',l:'類型',opts:()=>['客戶','廠商','客戶及廠商','其他']},
+    {k:'code',l:'代號',w:80},{k:'name',l:'名稱',w:200},{k:'kind',l:'類型',opts:()=>['客戶','廠商','客戶及廠商','員工','其他']},
     {k:'taxId',l:'統編',w:100},{k:'days',l:'付款天數',w:80},{k:'tel',l:'電話',w:120},{k:'bank',l:'銀行代號＋名稱',w:200,dl:'dl-bank'},{k:'branch',l:'分行',w:110},{k:'bankAcc',l:'帳號',w:150},{k:'holder',l:'戶名',w:160},{k:'note',l:'備註',w:200},{k:'active',l:'啟用',opts:()=>['是','否']}],
     hint:'付款天數會用來推算應收／應付的到期日（例如月結 30 天填 30）。代號建議客戶用 C 開頭、廠商用 V 開頭。銀行欄打代碼（例 812）或名稱（例 台新）就會跳出選單；分行、帳號、戶名照存摺填，付款時對照用。'},
   '部門': {title:'部門', key:'code', edit:()=>isAdmin(), fields:[{k:'code',l:'代號',w:80},{k:'name',l:'名稱',w:220},{k:'active',l:'啟用',opts:()=>['是','否']}],
