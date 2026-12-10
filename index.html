@@ -4487,6 +4487,11 @@ function applyTagOverrides(){
  const rv=document.querySelector('#nav a[data-p="recv"]');
  const a=document.createElement('a');a.textContent='列印條碼';a.style.cssText=rv?rv.style.cssText:'padding-left:46px;font-size:13px;opacity:.9';a.onclick=e=>{e.preventDefault();e.stopPropagation();tgOpen()};
  if(rv)rv.parentNode.insertBefore(a,rv.nextSibling);
+ // 跟著「收貨」一起收合／展開（navTree 控制子項顯示）；收起時滑過「採購／收貨」的小選單也放一個
+ if(rv&&typeof navTree==='function'){const _nt=navTree;navTree=function(){_nt.apply(this,arguments);a.style.display=rv.style.display};a.style.display=rv.style.display}
+ if(typeof navFlyShow==='function'){const _fs=navFlyShow;navFlyShow=function(p,el){_fs.apply(this,arguments);if(p!=='pr')return;const f=document.getElementById('navFly');if(!f||f.querySelector('[data-tg]'))return;
+  const x=document.createElement('a');x.dataset.tg=1;x.textContent='列印條碼';x.style.cssText='display:flex;align-items:center;gap:8px;padding:8px 12px;border-radius:7px;color:#fff;cursor:pointer;font-size:14px';
+  x.onmouseover=()=>x.style.background='rgba(255,255,255,.1)';x.onmouseout=()=>x.style.background='';x.onclick=()=>{f.style.display='none';tgOpen()};f.appendChild(x)}}
  const st=document.createElement('style');st.textContent=`
 #tgDlg{position:fixed;inset:0;background:rgba(20,25,35,.45);display:none;align-items:center;justify-content:center;z-index:60}
 #tgDlg .w{background:#fff;border-radius:10px;width:1180px;max-width:96vw;height:86vh;display:flex;flex-direction:column;box-shadow:0 10px 40px rgba(0,0,0,.3)}
@@ -4794,7 +4799,7 @@ async function boot(){
   meName.textContent=me.name;meRole.textContent=me.role;
   applyUserOverrides();applyHomeOverrides();applyPoOverrides();applyInvOverrides();applyHrOverrides();applyHr2Overrides();applyHr3Overrides();applyHr4Overrides();applyHr5Overrides();applyPosOverrides();applySalesOverrides();applyRptOverrides();applyStockQOverrides();applyMobileOverrides();applyDlOverrides();applyLoanOverrides();applyEcpayOverrides();applyArOverrides();applyCtOverrides();applyTblFOverrides();applyImpOverrides();applyTagOverrides();applyHelpOverrides();applyPosWindow();
   const REAL=['home','products','detail','stores','store','users','acct','shop','sales','reports','stockq','mobile','import','dealer','loan','ecpay','ar','hr','hrsch','hratt','hrreq','hrset','hrpay','tag'];let curPg='home';const tag=()=>{demoTag.style.display=REAL.includes(curPg)||curPg==='inv'?'none':''};
-  const _go=go;go=function(p){_go(p);curPg=p;tag();if(p==='acct'&&!acctFrame.src)acctFrame.src='acct.html?v=12102243'};const _di=drawInv;drawInv=function(){_di();tag()};
+  const _go=go;go=function(p){_go(p);curPg=p;tag();if(p==='acct'&&!acctFrame.src)acctFrame.src='acct.html?v=12102245'};const _di=drawInv;drawInv=function(){_di();tag()};
   login.style.display='none';window.__booted=1;window.__booting=0;
  }catch(e){window.__booting=0;console.error(e);login.style.display='flex';lgErr.textContent='讀取資料失敗：'+(e.message||e)}
 }
