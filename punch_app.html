@@ -182,9 +182,9 @@ function pending(){const M=mgrStaff().map(s=>s.id);return REQ.filter(r=>M.includ
 function otTodo(){const M=mgrStaff();if(!M.length)return [];const a=new Date();a.setDate(a.getDate()-31);const yd=new Date();yd.setDate(yd.getDate()-1);
  return hcRange(M,hcD(a),hcD(yd),SCH,PUN,REQ,SH,CFG).filter(o=>o.ot>0&&!REQ.some(r=>r.emp_id===o.emp.id&&r.kind==='加班'&&r.ot_date===o.d&&!['退回','取消'].includes(r.status)))}
 function draw(){const np=pending().length+otTodo().length;
- const T=[['punch','打卡'],['sched','班表'],['req','申請'],['leave','假期']].concat(mgrStaff().length?[['mgr','簽核'+(np?`<span class="badge">${np}</span>`:'')]]:[]);
+ const T=[['punch','打卡'],['sched','班表'],['req','申請'],['leave','假期'],['pay','薪資']].concat(mgrStaff().length?[['mgr','簽核'+(np?`<span class="badge">${np}</span>`:'')]]:[]);
  app.innerHTML=`<div class="tabs">${T.map(([k,n])=>`<a href="#" class="${TAB===k?'on':''}" onclick="TAB='${k}';draw();return false">${n}</a>`).join('')}</div><div id="pg"></div>`;
- ({punch:pgPunch,sched:pgSched,req:pgReq,leave:pgLeave,mgr:pgMgr})[TAB]()}
+ ({punch:pgPunch,sched:pgSched,req:pgReq,leave:pgLeave,mgr:pgMgr,pay:pgPay})[TAB]()}
 const myDay=d=>hcRange([ME],d,d,SCH,PUN,REQ,SH,CFG)[0];
 const shiftTag=c=>{if(!c)return '<span class="muted">未排班</span>';if(HC_OFF[c])return `<span class="pill">${HC_OFF[c]}</span>`;const s=SH.find(x=>x.code===c);return s?`<span class="shift" style="background:${s.color}">${E(s.name)} ${String(s.start_t).slice(0,5)}–${String(s.end_t).slice(0,5)}</span>`:E(c)};
 const stPill=st=>st.map(s=>`<span class="pill ${/正常/.test(s)?'p-ok':/曠職|缺卡|遲到|早退/.test(s)?'p-bad':/請假|未排班/.test(s)?'p-warn':''}">${s}</span>`).join(' ');
@@ -255,6 +255,21 @@ function pgLeave(){const a=hcAnnual(ME.hire_date),y=new Date().getFullYear()+'';
   <div class="muted">${a.from?`本期 ${a.days} 天：${a.from} ～ ${a.to}`:'未滿 6 個月'}．下次 ${a.next} 起 ${a.nextDays} 天</div>`:'<div class="muted">到職日還沒填，請找管理員</div>'}</div>
   <div class="card"><b>補休</b><div style="font-size:22px;font-weight:700;margin-top:4px">${co} 小時</div><div class="muted">加班選「補休」核准後累積</div></div>
   <div class="card"><b>${y} 年已請</b><table><tbody>${LT.map(t=>({t,u:used(t.code)})).filter(x=>x.u).map(x=>`<tr><td>${E(x.t.name)}</td><td style="text-align:right">${x.u} 小時</td></tr>`).join('')||'<tr><td class="muted">還沒請過假</td></tr>'}</tbody></table></div>`}
+
+// ── 薪資單（12/10：只看得到簽核人核准後的）──
+const N=n=>Math.round(+n||0).toLocaleString('en-US');let PAY=null,PAYO=null;
+async function pgPay(){$('pg').innerHTML='<div class="card muted">讀取中…</div>';
+ const {data,error}=await sb.from('hr_payslips').select('*,hr_payruns(ym,kind,pay_date,status)').eq('emp_id',ME.id);
+ if(error){$('pg').innerHTML=`<div class="card bad">讀取失敗：${E(error.message)}</div>`;return}
+ PAY=(data||[]).filter(s=>s.hr_payruns).sort((a,b)=>(b.hr_payruns.ym+b.hr_payruns.kind).localeCompare(a.hr_payruns.ym+a.hr_payruns.kind));
+ if(!PAY.length){$('pg').innerHTML='<div class="card muted">還沒有薪資單。每月薪資核准後會出現在這裡（薪資次月 10 日發、業績獎金次月 25 日發）。</div>';return}
+ if(PAYO==null)PAYO=PAY[0].id;
+ $('pg').innerHTML=PAY.map(s=>{const r=s.hr_payruns,op=PAYO===s.id,L=k=>(s.items||[]).filter(i=>i.t===k);
+  return `<div class="card" onclick="PAYO=${s.id};pgPay()" style="cursor:pointer"><div style="display:flex;align-items:center"><b>${r.ym.replace('-',' 年 ')} 月${r.kind==='獎金'?'業績獎金':'薪資'}</b><span style="flex:1"></span><b style="font-size:18px">$ ${N(s.net)}</b></div>
+   <div class="muted" style="font-size:12px">發放日 ${r.pay_date||''}．${r.status==='已發放'?'已發放':'待發放'}</div>
+   ${op?`<table style="margin-top:8px"><tbody><tr><th colspan="2" style="text-align:left">應發</th></tr>${L('加').map(i=>`<tr><td>${E(i.name)}<div class="muted" style="font-size:11px">${E(i.note||'')}</div></td><td style="text-align:right">${N(i.amt)}</td></tr>`).join('')}
+    ${L('減').length?`<tr><th colspan="2" style="text-align:left">應扣</th></tr>${L('減').map(i=>`<tr><td>${E(i.name)}<div class="muted" style="font-size:11px">${E(i.note||'')}</div></td><td style="text-align:right" class="bad">-${N(i.amt)}</td></tr>`).join('')}`:''}
+    <tr><td><b>應發 ${N(s.gross)}　應扣 ${N(s.deduct)}</b></td><td style="text-align:right"><b>實發 ${N(s.net)}</b></td></tr></tbody></table>${s.note?`<div class="muted" style="margin-top:6px">備註：${E(s.note)}</div>`:''}`:''}</div>`}).join('')+'<div class="muted" style="font-size:12px;text-align:center">有疑問請找管理員</div>'}
 
 // ── 店長簽核 ──
 function pgMgr(){const P=pending(),O=otTodo(),nm=id=>(STAFF.find(s=>s.id===id)||{}).name||'';
