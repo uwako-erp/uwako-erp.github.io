@@ -2715,7 +2715,7 @@ function applyTblFOverrides(){
   // 「零售管理」組（POS 收銀、門市銷售單、Shopify 訂單、電商銷售單）放在首頁下面、「工具」上面（Henry 12/10）
   const gt=[...nav.querySelectorAll('.grp')].find(x=>x.textContent.trim()==='工具')||g;
   const gr=document.createElement('div');gr.className='grp grp-retail';gr.textContent='零售管理';nav.insertBefore(gr,gt);
-  [nav.querySelector('a[onclick*="openPOS"]'),...['sales','shop','salesEC'].map(p=>nav.querySelector(`a[data-p="${p}"]`))].forEach(a=>{if(a)nav.insertBefore(a,gt)})})();
+  [nav.querySelector('a[onclick*="openPOS"]'),...['sales','shop','salesEC','dealer'].map(p=>nav.querySelector(`a[data-p="${p}"]`))].forEach(a=>{if(a)nav.insertBefore(a,gt)})})();
  // 單據列表（採購／收貨／調撥／補貨／入庫／出庫／盤點）
  const _di=drawInv;drawInv=function(){_di.apply(this,arguments);const tb=document.getElementById('invList');if(!tb||!tb.tHead)return;
   const key='inv|'+invType;
@@ -2988,6 +2988,132 @@ async function impReload(codes){for(let i=0;i<codes.length;i+=200){const cc=code
     np.colors.forEach((c,ci)=>np.sizes.forEach((z,si)=>{const b=np.b[ci][si];if(b)SKUS.push({bc:b,code:np.code,name:np.name,color:c[0]+' '+c[1],size:z,price:np.price||0})}))}})}
  if(typeof renderList==='function')renderList();if(typeof renderK==='function')renderK()}
 
+// ===== 經銷出貨（12/10）：出貨 SL（買斷）、退貨 SR、結算 SS（寄賣，生云 D05 依實際銷售） =====
+// 審核走 RPC dl_advance（扣／加庫存），反審核 dl_revert；會計傳票由資料庫觸發器 acct_sync_dl 自動產生
+let DL=null,DLL={},DLK='',DLED=null;
+const dlCan=()=>!!ME&&['系統管理員','主管／督導','倉管／採購','會計'].includes(ME.role);
+const dlCanRev=()=>!!ME&&['系統管理員','主管／督導','會計'].includes(ME.role);
+const dlE=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const dlN=v=>(+v||0).toLocaleString('en-US');
+const dlCust=()=>STORES.filter(s=>s.code[0]==='D'&&s.st!=='停用中');
+const dlWh=()=>STORES.filter(s=>s.code[0]==='W'&&s.st!=='停用中');
+const dlSN=c=>(STORES.find(s=>s.code===c)||{}).n||c||'';
+const DLKIND={出貨:'出貨（買斷）',退貨:'退貨',結算:'結算（寄賣依銷售）'};
+function applyDlOverrides(){if(document.getElementById('p-dealer'))return;
+ const ec=document.querySelector('#nav a[data-p="salesEC"]')||document.querySelector('#nav a[data-p="shop"]');
+ const a=document.createElement('a');a.dataset.p='dealer';a.textContent='🚚 經銷出貨';a.onclick=()=>go('dealer');if(ec)ec.after(a);
+ const sec=document.createElement('section');sec.className='page';sec.id='p-dealer';
+ const ip='border:1px solid var(--line);border-radius:6px;padding:5px 6px;font-family:inherit;font-size:13px';
+ sec.innerHTML=`<div style="display:flex;align-items:center;gap:8px;margin-bottom:12px;flex-wrap:wrap">
+  <span id="dlTabs"></span>
+  <select id="dlC" onchange="dlDraw()" style="${ip}"><option value="">全部客戶</option></select>
+  <span style="display:inline-flex;align-items:center;gap:6px;background:#fff;border:1px solid var(--line);border-radius:8px;padding:5px 10px;font-size:13px">📅 單據日期
+   <input type="date" id="dlF" onchange="dlDraw()" style="${ip}"> ～ <input type="date" id="dlT" onchange="dlDraw()" style="${ip}"></span>
+  <input id="dlQ" placeholder="單號／備註／條碼／貨號" oninput="dlDraw()" style="${ip};width:170px">
+  <span style="flex:1"></span>
+  <button class="btn sm" onclick="dlLoad(true)">↻ 重新讀取</button>
+  <button class="btn sm" onclick="dlExport()">⬇ 匯出明細</button>
+  <button class="btn pri sm" onclick="dlNew()">＋ 新增單據</button></div>
+ <div class="muted" style="font-size:12px;margin-bottom:8px">出貨＝買斷，審核就扣倉庫庫存並記應收／營收／成本；退貨＝退回倉庫並沖回；結算＝寄賣（生云 D05 先開調撥單把貨調過去），依對方回報的銷售開結算單，從經銷櫃點扣庫存並記營收。會計傳票自動產生。</div>
+ <div id="dlSum" class="muted" style="font-size:13px;margin-bottom:8px"></div>
+ <div class="card" style="padding:0;overflow:auto;max-height:60vh"><table id="dlTbl"><thead><tr><th>單號</th><th>日期</th><th>單別</th><th>客戶</th><th>倉庫</th><th style="text-align:right">件數</th><th style="text-align:right">吊牌金額</th><th style="text-align:right">結算金額（含稅）</th><th>狀態</th><th>來源</th><th>備註</th></tr></thead><tbody id="dlList"></tbody></table></div>`;
+ const ref=document.getElementById('p-shop')||document.querySelector('.page:last-of-type');ref.parentNode.insertBefore(sec,ref.nextSibling);
+ const _g=go;go=function(p){_g(p);if(p==='dealer'){ttl.textContent='經銷出貨';document.querySelectorAll('#nav a[data-p]').forEach(x=>x.classList.toggle('on',x.dataset.p==='dealer'));if(typeof demoTag!=='undefined')demoTag.style.display='none';dlLoad()}}}
+async function dlLoad(force){if(DL&&!force)return dlDraw();
+ dlList.innerHTML='<tr><td colspan="11" class="muted">讀取中…</td></tr>';
+ try{const [d,l]=await Promise.all([fetchAll('dl_docs','*','no'),fetchAll('dl_lines','*','id')]);
+  DL=d.sort((a,b)=>String(b.date).localeCompare(String(a.date))||b.no.localeCompare(a.no));DLL={};l.sort((a,b)=>a.line-b.line).forEach(x=>(DLL[x.doc_no]=DLL[x.doc_no]||[]).push(x));
+  if(dlC.options.length<2)dlCust().forEach(s=>dlC.add(new Option(s.n,s.code)));dlDraw()}
+ catch(e){dlList.innerHTML=`<tr><td colspan="11" style="color:var(--bad)">讀取失敗：${dlE(e.message||e)}</td></tr>`}}
+function dlRows(){const q=dlQ.value.trim().toUpperCase();return (DL||[]).filter(d=>(!DLK||d.kind===DLK)&&(!dlC.value||d.cust===dlC.value)&&(!dlF.value||d.date>=dlF.value)&&(!dlT.value||d.date<=dlT.value)
+  &&(!q||d.no.toUpperCase().includes(q)||(d.memo||'').toUpperCase().includes(q)||(DLL[d.no]||[]).some(x=>(x.barcode||'')===q||(x.code||'').toUpperCase().includes(q))))}
+function dlDraw(){dlTabs.innerHTML=['','出貨','退貨','結算'].map(k=>`<button class="btn sm${DLK===k?' pri':''}" onclick="DLK='${k}';dlDraw()">${k||'全部'}</button>`).join(' ');
+ const R=dlRows();let q=0,lp=0,am=0;
+ dlList.innerHTML=R.length?R.map(d=>{const L=DLL[d.no]||[],sg=d.kind==='退貨'?-1:1,n=L.reduce((a,x)=>a+x.qty,0),l=L.reduce((a,x)=>a+x.qty*(+x.list_price||0),0),m=L.reduce((a,x)=>a+x.qty*(+x.price||0),0);q+=sg*n;lp+=sg*l;am+=sg*m;
+  return `<tr class="click" ondblclick="dlOpen('${d.no}')" onclick="dlOpen('${d.no}')"><td class="mono">${d.no}</td><td>${d.date}</td><td>${d.kind}</td><td>${dlE(dlSN(d.cust))}</td><td>${dlE(dlSN(d.wh))}</td><td style="text-align:right">${dlN(n)}</td><td style="text-align:right">${dlN(l)}</td><td style="text-align:right">${dlN(m)}</td><td>${d.st?'<span class="pill p-ok">已審核</span>':'<span class="pill p-gray">草稿</span>'}</td><td class="muted" style="font-size:12px">${dlE(d.src||'')}</td><td class="muted" style="font-size:12px">${dlE(d.memo||'')}</td></tr>`}).join(''):'<tr><td colspan="11" class="muted">沒有單據，按右上「＋ 新增單據」</td></tr>';
+ dlSum.textContent=`${R.length} 張・淨件數 ${dlN(q)}・吊牌 ${dlN(lp)}・結算金額（含稅，退貨扣除）$${dlN(am)}`;
+ if(typeof tblF==='function')tblF(document.getElementById('dlTbl'),'dealer',{})}
+function dlNew(){if(!dlCan())return toast('你的角色不能開經銷單');const c=dlCust()[0]||{};
+ DLED={no:'',kind:DLK||'出貨',date:TODAY(),cust:c.code||'',wh:(dlWh()[0]||{}).code||'',disc:dlDisc(c.code),memo:'',st:0,lines:[]};dlEdit()}
+function dlDisc(c){const d=(window.__DETAIL||{})[c]||{};return d.disc!=null?String(d.disc):''}
+function dlOpen(no){const d=DL.find(x=>x.no===no);if(!d)return;DLED={...d,disc:d.disc==null?'':String(+d.disc),lines:(DLL[no]||[]).map(x=>{const k=SKUS.find(s=>s.bc===x.barcode)||{};return {bc:x.barcode,code:x.code,name:k.name||x.code,color:x.color,size:x.size,q:x.qty,lp:+x.list_price||0,p:x.price==null?'':+x.price}})};dlEdit()}
+function dlShell(){let w=document.getElementById('dlWin');if(!w){w=document.createElement('div');w.id='dlWin';w.className='modal-bg';w.style.alignItems='flex-start';w.style.overflow='auto';document.body.appendChild(w);
+  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&w.classList.contains('on'))dlClose()})}return w}
+function dlClose(){const w=document.getElementById('dlWin');if(w)w.classList.remove('on')}
+function dlEdit(){const d=DLED,lock=d.st>0||!dlCan(),w=dlShell(),ip='border:1px solid var(--line);border-radius:6px;padding:6px;font-family:inherit;font-size:13px;width:100%;box-sizing:border-box';
+ const isS=d.kind==='結算';if(isS)d.wh=d.cust;
+ const opt=(L,v)=>L.map(s=>`<option value="${s.code}" ${s.code===v?'selected':''}>${dlE(s.n)}</option>`).join('');
+ const F=(lab,html)=>`<div><div class="muted" style="font-size:12px;margin-bottom:3px">${lab}</div>${html}</div>`,dis=lock?'disabled':'';
+ const L=d.lines,tq=L.reduce((a,x)=>a+(+x.q||0),0),tl=L.reduce((a,x)=>a+(+x.q||0)*(+x.lp||0),0),ta=L.reduce((a,x)=>a+(+x.q||0)*(+x.p||0),0),net=Math.round(ta/1.05);
+ const stk=bc=>((typeof STOCK!=='undefined'&&STOCK[d.wh])||{})[bc]||0;
+ w.innerHTML=`<div class="modal" style="width:1100px;max-width:96vw;margin:20px auto;padding:20px">
+  <div style="display:flex;align-items:center;gap:10px"><h3 style="margin:0">${d.no?dlE(d.no):'新增經銷單'}</h3>${d.st?'<span class="pill p-ok">已審核</span>':'<span class="pill p-gray">草稿</span>'}<span style="flex:1"></span><button class="btn sm" onclick="dlClose()">✕</button></div>
+  <div style="display:grid;grid-template-columns:repeat(6,1fr);gap:10px;margin:14px 0">
+   ${F('單別',`<select style="${ip}" ${dis||(d.no?'disabled':'')} onchange="DLED.kind=this.value;dlEdit()">${Object.entries(DLKIND).map(([k,t])=>`<option value="${k}" ${k===d.kind?'selected':''}>${t}</option>`).join('')}</select>`)}
+   ${F('單據日期',`<input type="date" style="${ip}" ${dis} value="${d.date}" onchange="DLED.date=this.value">`)}
+   ${F('經銷客戶',`<select style="${ip}" ${dis} onchange="DLED.cust=this.value;if(!DLED.no)DLED.disc=dlDisc(this.value);dlEdit()">${opt(dlCust(),d.cust)}</select>`)}
+   ${F(isS?'扣庫存的櫃點':d.kind==='退貨'?'退回倉庫':'出貨倉庫',isS?`<input style="${ip}" disabled value="${dlE(dlSN(d.cust))}">`:`<select style="${ip}" ${dis} onchange="DLED.wh=this.value;dlEdit()">${opt(dlWh(),d.wh)}</select>`)}
+   ${F('折數（含稅，例 0.55）',`<input style="${ip}" ${dis} value="${dlE(d.disc)}" placeholder="例 0.55" onchange="dlSetDisc(this.value)">`)}
+   ${F('經辦',`<input style="${ip}" disabled value="${dlE(d.by_name||ME.name)}">`)}
+   <div style="grid-column:span 6">${F('備註',`<input style="${ip}" ${dis} value="${dlE(d.memo||'')}" onchange="DLED.memo=this.value">`)}</div></div>
+  ${lock?'':`<div style="display:flex;gap:8px;align-items:center;margin-bottom:8px;flex-wrap:wrap"><input id="dlScan" placeholder="掃條碼後按 Enter（同條碼會累加）" style="${ip};width:280px" onkeydown="if(event.key==='Enter'){dlAdd(this.value);this.value=''}">
+   <button class="btn sm" onclick="dlTxtOpen()">📥 匯入 TXT／貼上</button><span class="muted" style="font-size:12px">格式：條碼,數量（可加第三欄含稅單價）</span><span id="dlMsg" style="font-size:12px;color:var(--bad)"></span></div>
+   <div id="dlTxtBox" style="display:none;margin-bottom:8px"><textarea id="dlTxt" style="width:100%;height:110px;font-family:monospace;border:1px solid var(--line);border-radius:6px;padding:6px" placeholder="4573693238068,2&#10;4573693167009,1,1650"></textarea>
+   <div style="margin-top:4px"><input type="file" accept=".txt,.csv" onchange="this.files[0]&&this.files[0].text().then(t=>dlTxt.value=t)"> <button class="btn sm pri" onclick="dlTxtApply()">加入明細</button></div></div>`}
+  <div style="overflow:auto;max-height:46vh;border:1px solid var(--line);border-radius:8px"><table><thead><tr><th>#</th><th>貨號</th><th>品名</th><th>顏色</th><th>尺碼</th><th style="text-align:right">數量</th>${lock||isS||d.kind==='退貨'?'':'<th style="text-align:right">倉庫存</th>'}<th style="text-align:right">吊牌價</th><th style="text-align:right">含稅單價</th><th style="text-align:right">金額</th><th>條碼</th>${lock?'':'<th></th>'}</tr></thead><tbody>
+  ${L.length?L.map((x,i)=>{const s=stk(x.bc),over=!lock&&d.kind!=='退貨'&&(+x.q||0)>s;return `<tr><td class="muted">${i+1}</td><td class="mono">${dlE(x.code)}</td><td>${dlE(x.name||'')}</td><td>${dlE(x.color||'')}</td><td>${dlE(x.size||'')}</td>
+   <td style="text-align:right">${lock?dlN(x.q):`<input value="${x.q}" style="width:56px;text-align:right" onchange="DLED.lines[${i}].q=+this.value||0;dlEdit()">`}</td>
+   ${lock||isS||d.kind==='退貨'?'':`<td style="text-align:right;${over?'color:var(--bad);font-weight:700':''}">${dlN(s)}</td>`}
+   <td style="text-align:right">${dlN(x.lp)}</td>
+   <td style="text-align:right">${lock?dlN(x.p):`<input value="${x.p}" style="width:76px;text-align:right" onchange="DLED.lines[${i}].p=this.value===''?'':+this.value.replace(/,/g,'');dlEdit()">`}</td>
+   <td style="text-align:right">${dlN((+x.q||0)*(+x.p||0))}</td><td class="mono" style="font-size:12px">${dlE(x.bc||'')}</td>${lock?'':`<td><a style="cursor:pointer;color:var(--bad)" onclick="DLED.lines.splice(${i},1);dlEdit()">✕</a></td>`}</tr>`}).join(''):`<tr><td colspan="12" class="muted">還沒有商品：掃條碼或匯入 TXT</td></tr>`}
+  </tbody></table></div>
+  <div style="display:flex;gap:18px;justify-content:flex-end;margin-top:10px;font-size:14px;flex-wrap:wrap"><span>件數 <b>${dlN(tq)}</b></span><span>吊牌金額 <b>${dlN(tl)}</b></span><span>含稅金額 <b>${dlN(ta)}</b></span><span class="muted">未稅 ${dlN(net)}・稅 ${dlN(ta-net)}</span>${tl?`<span class="muted">平均 ${(ta/tl*100).toFixed(1)} 折</span>`:''}</div>
+  <div id="dlErr" style="color:var(--bad);font-size:13px;min-height:18px;margin-top:6px"></div>
+  <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:6px">
+   ${d.no&&!d.st&&dlCan()?`<button class="btn" style="color:var(--bad)" onclick="dlDel()">刪除草稿</button>`:''}
+   <span style="flex:1"></span>
+   ${d.st&&dlCanRev()?`<button class="btn" onclick="dlRev()">↩ 反審核（退回草稿、沖回庫存與傳票）</button>`:''}
+   ${!lock?`<button class="btn" onclick="dlSave()">💾 儲存草稿</button><button class="btn pri" onclick="dlApprove()">審核 →</button>`:''}
+   <button class="btn" onclick="dlClose()">關閉</button></div></div>`;
+ w.classList.add('on');setTimeout(()=>document.getElementById('dlScan')?.focus(),50)}
+function dlSetDisc(v){const d=DLED;v=String(v).trim();const n=+v;d.disc=v;if(v&&n>0&&n<=1){if(!d.lines.length||window.confirm(`把所有明細的單價改成「吊牌價 × ${n}」？`))d.lines.forEach(x=>x.p=Math.round(x.lp*n))}dlEdit()}
+function dlAdd(bc,q,p){bc=String(bc||'').trim();if(!bc)return false;const k=SKUS.find(s=>s.bc===bc),m=document.getElementById('dlMsg');
+ if(!k){if(m)m.textContent='找不到條碼 '+bc;return false}if(m)m.textContent='';
+ const d=DLED,disc=+d.disc,ln=d.lines.find(x=>x.bc===bc);q=q==null?1:+q;
+ if(ln){ln.q+=q;if(p!=null&&p!=='')ln.p=+p}else{const cc=String(k.color||'');d.lines.push({bc,code:k.code,name:k.name,color:cc,size:k.size,q,lp:+k.price||0,p:p!=null&&p!==''?+p:(disc>0?Math.round((+k.price||0)*disc):'')})}
+ if(arguments.length<2)dlEdit();return true}
+function dlTxtOpen(){const b=document.getElementById('dlTxtBox');b.style.display=b.style.display==='none'?'':'none'}
+function dlTxtApply(){let ok=0;const bad=[];dlTxt.value.split(/\r?\n/).forEach(l=>{const [b,q,p]=l.split(/[,\t]/).map(x=>(x||'').trim());if(!b)return;if(dlAdd(b,+q||1,p===undefined?null:p.replace(/,/g,'')))ok++;else bad.push(b)});
+ dlEdit();const m=document.getElementById('dlMsg');if(m)m.textContent=`加入 ${ok} 行`+(bad.length?`；找不到條碼 ${bad.length} 個：${bad.slice(0,5).join('、')}${bad.length>5?'…':''}`:'')}
+function dlPayload(){const d=DLED;return {no:d.no||'',kind:d.kind,date:d.date,cust:d.cust,wh:d.kind==='結算'?d.cust:d.wh,disc:d.disc===''?'':+d.disc,memo:d.memo||'',by:ME.name,
+ lines:d.lines.filter(x=>+x.q).map(x=>({bc:x.bc,code:x.code,color:x.color,size:x.size,q:+x.q,lp:x.lp,p:x.p===''?'':+x.p}))}}
+async function dlSave(quiet){const e=document.getElementById('dlErr');e.textContent='';const d=DLED;
+ if(!d.cust)return e.textContent='請選經銷客戶',false;if(d.kind!=='結算'&&!d.wh)return e.textContent='請選倉庫',false;
+ const {data,error}=await sb.rpc('dl_save',{p:dlPayload()});if(error){e.textContent='存檔失敗：'+error.message;return false}
+ if(!d.no&&typeof logChange==='function')await logChange(null,'經銷：新增'+d.kind+'單',data);
+ d.no=data;if((window.__DETAIL||{})[d.cust]&&d.disc!=='')window.__DETAIL[d.cust].disc=+d.disc;
+ await dlLoad(true);if(!quiet){toast('已存檔 '+data);dlOpen(data)}return true}
+async function dlApprove(){const e=document.getElementById('dlErr');const d=DLED,L=d.lines.filter(x=>+x.q);
+ if(!L.length)return e.textContent='沒有商品明細';if(L.some(x=>x.p===''||x.p==null))return e.textContent='有商品沒有含稅單價（先填折數或逐行填單價）';
+ const tq=L.reduce((a,x)=>a+(+x.q),0),ta=L.reduce((a,x)=>a+x.q*x.p,0);
+ if(!window.confirm(`審核${d.kind}單？${dlSN(d.cust)}・${tq} 件・含稅 $${dlN(ta)}\n審核後會${d.kind==='退貨'?'加回':'扣'}「${dlSN(d.kind==='結算'?d.cust:d.wh)}」庫存，並自動產生會計傳票`))return;
+ if(!await dlSave(true))return;
+ const {error}=await sb.rpc('dl_advance',{p_no:d.no});if(error)return e.textContent='審核失敗：'+error.message;
+ L.forEach(x=>{const w=d.kind==='結算'?d.cust:d.wh;if(typeof STOCK!=='undefined'){STOCK[w]=STOCK[w]||{};STOCK[w][x.bc]=(STOCK[w][x.bc]||0)+(d.kind==='退貨'?1:-1)*x.q}});
+ if(typeof logChange==='function')await logChange(null,'經銷：審核'+d.kind+'單',`${d.no} ${dlSN(d.cust)} ${tq} 件 $${dlN(ta)}`);
+ await dlLoad(true);toast('已審核 '+d.no+'，會計傳票已自動產生');dlOpen(d.no)}
+async function dlRev(){const d=DLED;if(!window.confirm(`反審核 ${d.no}？庫存與會計傳票都會沖回，單據回到草稿`))return;
+ const {error}=await sb.rpc('dl_revert',{p_no:d.no});if(error)return document.getElementById('dlErr').textContent='反審核失敗：'+error.message;
+ d.lines.forEach(x=>{const w=d.kind==='結算'?d.cust:d.wh;if(typeof STOCK!=='undefined'){STOCK[w]=STOCK[w]||{};STOCK[w][x.bc]=(STOCK[w][x.bc]||0)-(d.kind==='退貨'?1:-1)*x.q}});
+ if(typeof logChange==='function')await logChange(null,'經銷：反審核',d.no);await dlLoad(true);toast('已退回草稿');dlOpen(d.no)}
+async function dlDel(){const d=DLED;if(!window.confirm(`刪除草稿 ${d.no}？`))return;const {error}=await sb.rpc('dl_delete',{p_no:d.no});
+ if(error)return document.getElementById('dlErr').textContent='刪除失敗：'+error.message;if(typeof logChange==='function')await logChange(null,'經銷：刪除草稿',d.no);dlClose();await dlLoad(true);toast('已刪除')}
+function dlExport(){const R=dlRows(),rows=[['單號','日期','單別','客戶','倉庫','狀態','貨號','顏色','尺碼','數量','吊牌價','含稅單價','金額','條碼','備註']];
+ R.forEach(d=>(DLL[d.no]||[]).forEach(x=>rows.push([d.no,d.date,d.kind,dlSN(d.cust),dlSN(d.wh),d.st?'已審核':'草稿',x.code,x.color,x.size,x.qty,+x.list_price||0,+x.price||0,x.qty*(+x.price||0),x.barcode||'',d.memo||''])));
+ const t='﻿'+rows.map(r=>r.map(v=>`"${String(v??'').replace(/"/g,'""')}"`).join(',')).join('\r\n'),a=document.createElement('a');
+ a.href=URL.createObjectURL(new Blob([t],{type:'text/csv'}));a.download='經銷出貨明細_'+TODAY()+'.csv';a.click()}
+
 async function fetchAll(t,cols,order){let out=[],from=0;for(;;){const {data,error}=await sb.from(t).select(cols).order(order).range(from,from+999);if(error)throw error;out=out.concat(data);if(data.length<1000)break;from+=1000}return out}
 async function sbLogin(){lgErr.textContent='';lgBtn.disabled=true;lgBtn.textContent='登入中…';
  const {error}=await sb.auth.signInWithPassword({email:lgEmail.value.trim(),password:lgPw.value});
@@ -3025,8 +3151,8 @@ async function boot(){
    STOCK={};stk0.forEach(x=>{(STOCK[x.store_code]=STOCK[x.store_code]||{})[x.barcode]=x.qty})}
   if(!window.__appjs)document.querySelectorAll('script.appjs').forEach(s=>{window.__appjs=1;const n=document.createElement('script');n.textContent=s.textContent;document.body.appendChild(n)});
   meName.textContent=me.name;meRole.textContent=me.role;
-  applyUserOverrides();applyHomeOverrides();applyPoOverrides();applyInvOverrides();applyPosOverrides();applySalesOverrides();applyRptOverrides();applyStockQOverrides();applyMobileOverrides();applyTblFOverrides();applyImpOverrides();
-  const REAL=['home','products','detail','stores','store','users','acct','shop','sales','reports','stockq','mobile','import'];let curPg='home';const tag=()=>{demoTag.style.display=REAL.includes(curPg)||(curPg==='inv'&&invMode!=='count')?'none':''};
+  applyUserOverrides();applyHomeOverrides();applyPoOverrides();applyInvOverrides();applyPosOverrides();applySalesOverrides();applyRptOverrides();applyStockQOverrides();applyMobileOverrides();applyDlOverrides();applyTblFOverrides();applyImpOverrides();
+  const REAL=['home','products','detail','stores','store','users','acct','shop','sales','reports','stockq','mobile','import','dealer'];let curPg='home';const tag=()=>{demoTag.style.display=REAL.includes(curPg)||(curPg==='inv'&&invMode!=='count')?'none':''};
   const _go=go;go=function(p){_go(p);curPg=p;tag();if(p==='acct'&&!acctFrame.src)acctFrame.src='acct.html'};const _di=drawInv;drawInv=function(){_di();tag()};
   login.style.display='none';window.__booted=1;window.__booting=0;
  }catch(e){window.__booting=0;console.error(e);login.style.display='flex';lgErr.textContent='讀取資料失敗：'+(e.message||e)}
