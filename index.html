@@ -4566,14 +4566,15 @@ function tgFind(){const q=tgQ.value.trim();if(!q)return;tgPick.innerHTML='';tgSa
  if(!L.length){tgPick.innerHTML='<span class="muted">找不到這個貨號／品名</span>';return}
  if(L.length>1){tgPick.innerHTML=`<div class="muted" style="font-size:13px;margin-bottom:6px">符合 ${L.length} 款，點一款：</div><div style="display:flex;gap:6px;flex-wrap:wrap">${L.slice(0,60).map(p=>`<a class="btn sm" onclick="tgGrid('${tgE(p.code)}')">${tgE(p.code)}　${tgE(p.name)}</a>`).join('')}</div>`;return}
  tgGrid(L[0].code)}
-// 選款：顏色 × 尺碼 填張數
-function tgGrid(code){const p=(window.__P||[]).find(x=>x.code===code);if(!p)return;
- tgPick.innerHTML=`<b>${tgE(p.code)}</b>　${tgE(p.name)}　<span class="muted">吊牌價 $${(+p.price||0).toLocaleString()}</span>
- <table style="width:auto;margin-top:6px"><tr><th>顏色</th>${p.sizes.map(z=>`<th style="text-align:center">${tgE(z)}</th>`).join('')}</tr>
- ${p.colors.map((c,ci)=>`<tr><td>${tgE(c[1])}</td>${p.sizes.map((z,si)=>{const bc=p.b[ci][si];return `<td style="text-align:center">${bc?`<input class="q tgG" data-bc="${bc}" type="number" min="0" placeholder="0" onkeydown="if(event.key==='Enter')tgGridAdd()">`:'—'}</td>`}).join('')}</tr>`).join('')}</table>
- <div style="margin-top:8px;display:flex;gap:8px"><button class="btn pri" onclick="tgGridAdd()">加入清單</button><button class="btn" onclick="tgPick.innerHTML=''">取消</button></div>`;
- const f=tgPick.querySelector('.tgG');if(f)f.focus()}
-function tgGridAdd(){tgPick.querySelectorAll('.tgG').forEach(i=>{if(+i.value>0)tgAdd(i.dataset.bc,+i.value)});tgPick.innerHTML='';tgQ.value='';tgDraw();tgQ.focus()}
+// 選款：整款每個顏色 × 尺碼一列一列加進表格（尺碼直向），預設 1 張（照日曜）；已在表內的不重複加
+function tgGrid(code){const p=(window.__P||[]).find(x=>x.code===code);if(!p)return;const st=TGL.length;let n=0;
+ p.colors.forEach((c,ci)=>p.sizes.forEach((z,si)=>{const bc=p.b[ci][si];if(bc&&!TGL.some(l=>l.bc===bc)){tgAdd(bc,1);n++}}));
+ tgPick.innerHTML='';tgQ.value='';tgSay(n?`已加入 ${p.code} 共 ${n} 個顏色尺碼，每個預設 1 張，請在「列印數量」改張數（↓ 或 Enter 跳下一列）`:`${p.code} 已經都在表格裡了`);
+ tgDraw();const f=document.querySelector(`#tgBody input.q[data-i="${n?st:0}"]`);if(f){f.focus();f.select()}}
+// 列印數量：↓／Enter 下一列、↑ 上一列（不用滑鼠）
+function tgQKey(e,i){const k=e.key;if(k!=='ArrowDown'&&k!=='ArrowUp'&&k!=='Enter')return;e.preventDefault();tgQSet(i,e.target.value);
+ const f=document.querySelector(`#tgBody input.q[data-i="${k==='ArrowUp'?i-1:i+1}"]`);if(f){f.focus();f.select()}else e.target.select()}
+function tgQSet(i,v){if(!TGL[i])return;TGL[i].q=Math.max(0,+v||0);tgSumUpd()}
 function tgFromDoc(){const d=tgDocs().find(x=>x.no===tgDoc.value);if(!d)return tgSay('請先選一張單據',1);const bad=[];
  const src={batch:d.no,vendor:d.type==='調撥'?((typeof stName==='function'&&stName(d.from))||d.from||''):(d.vendor||''),date:d.rdate||d.date||''};
  d.lines.forEach(l=>{const q=d.type==='收貨'&&l.r!=null&&+l.r>0?+l.r:+l.q;if(!tgAdd(String(l.bc||''),q,src))bad.push(l.code+' '+(l.color||'')+' '+(l.size||''))});
@@ -4589,9 +4590,10 @@ function tgDraw(){if(!document.getElementById('tgBody'))return;
  tgBody.innerHTML=TGL.length?TGL.map((l,i)=>`<tr class="${TGSEL.has(i)?'sel':''}" onclick="tgRow(event,${i})"><td style="text-align:center"><input type="checkbox" ${l.on?'checked':''} onchange="TGL[${i}].on=this.checked;tgDraw()"></td>
   <td>${tgE(l.code)}</td><td>${tgE(l.code)}</td><td>${tgE(l.name)}</td><td style="text-align:right">${l.price?l.price.toLocaleString():'<span style="color:#c0392b">未設</span>'}</td><td>${tgE(l.color)}</td><td>${tgE(l.size)}</td>
   <td>${tgE(l.batch)}</td><td>${tgE(l.vendor)}</td><td>${tgE(l.date)}</td>
-  <td style="text-align:center"><input class="q" type="number" min="0" value="${l.q}" ${tgSame.checked?'disabled':''} onchange="TGL[${i}].q=Math.max(0,+this.value||0);tgDraw()"></td><td class="muted">${tgE(l.bc)}</td></tr>`).join('')
+  <td style="text-align:center"><input class="q" data-i="${i}" type="number" min="0" value="${l.q}" ${tgSame.checked?'disabled':''} onfocus="this.select()" oninput="tgQSet(${i},this.value)" onkeydown="tgQKey(event,${i})"></td><td class="muted">${tgE(l.bc)}</td></tr>`).join('')
   :'<tr><td colspan="12" class="muted" style="padding:30px;text-align:center">按「添加」掃條碼／輸入貨號，或按「匯入」從單據、TXT 帶入</td></tr>';
- tgAll.checked=TGL.length>0&&TGL.every(l=>l.on);
+ tgSumUpd()}
+function tgSumUpd(){tgAll.checked=TGL.length>0&&TGL.every(l=>l.on);
  const P=TGL.filter(l=>l.on&&l.q>0);tgSum.textContent=`共 ${TGL.length} 個條碼，勾選列印 ${P.length} 個、${P.reduce((s,l)=>s+l.q,0)} 張`}
 function tgPick_(){return TGL.filter(l=>l.on&&l.q>0)}
 function tgDl(name,text,mime){const b=new Blob(['﻿'+text],{type:mime||'text/plain'});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)}
@@ -4677,7 +4679,7 @@ async function boot(){
   meName.textContent=me.name;meRole.textContent=me.role;
   applyUserOverrides();applyHomeOverrides();applyPoOverrides();applyInvOverrides();applyHrOverrides();applyHr2Overrides();applyHr3Overrides();applyHr4Overrides();applyHr5Overrides();applyPosOverrides();applySalesOverrides();applyRptOverrides();applyStockQOverrides();applyMobileOverrides();applyDlOverrides();applyLoanOverrides();applyEcpayOverrides();applyArOverrides();applyCtOverrides();applyTblFOverrides();applyImpOverrides();applyTagOverrides();applyPosWindow();
   const REAL=['home','products','detail','stores','store','users','acct','shop','sales','reports','stockq','mobile','import','dealer','loan','ecpay','ar','hr','hrsch','hratt','hrreq','hrset','hrpay','tag'];let curPg='home';const tag=()=>{demoTag.style.display=REAL.includes(curPg)||curPg==='inv'?'none':''};
-  const _go=go;go=function(p){_go(p);curPg=p;tag();if(p==='acct'&&!acctFrame.src)acctFrame.src='acct.html?v=12102200'};const _di=drawInv;drawInv=function(){_di();tag()};
+  const _go=go;go=function(p){_go(p);curPg=p;tag();if(p==='acct'&&!acctFrame.src)acctFrame.src='acct.html?v=12102207'};const _di=drawInv;drawInv=function(){_di();tag()};
   login.style.display='none';window.__booted=1;window.__booting=0;
  }catch(e){window.__booting=0;console.error(e);login.style.display='flex';lgErr.textContent='讀取資料失敗：'+(e.message||e)}
 }
