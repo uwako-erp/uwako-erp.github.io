@@ -3432,7 +3432,9 @@ function applyHrOverrides(){if(document.getElementById('p-hr')||!hrCan())return;
  const gm=[...nav.querySelectorAll('.grp')].find(g=>g.textContent.trim()==='主檔');
  const g=document.createElement('div');g.className='grp grp-hr';g.textContent='人資管理';
  const a=document.createElement('a');a.dataset.p='hr';a.textContent='👥 員工資料';a.onclick=()=>go('hr');
- if(gm){nav.insertBefore(g,gm);nav.insertBefore(a,gm)}else{nav.appendChild(g);nav.appendChild(a)}
+ nav.appendChild(g);nav.appendChild(a);
+ // 選單重排（tblf.js）跑完後再放到「日常作業」之後、「主檔」之前
+ setTimeout(()=>{const m=[...nav.querySelectorAll('.grp')].find(x=>x.textContent.trim()==='主檔');if(m){nav.insertBefore(g,m);nav.insertBefore(a,m)}},0);
  const sec=document.createElement('section');sec.className='page';sec.id='p-hr';
  sec.innerHTML=`<div style="display:flex;align-items:center;gap:10px;margin-bottom:10px;flex-wrap:wrap">
    <input id="hrQ" placeholder="搜尋工號／姓名／電話" style="border:1px solid var(--line);border-radius:6px;padding:7px 10px;width:220px" oninput="HRQ=this.value.trim();hrDraw()">
@@ -3477,7 +3479,7 @@ async function hrOpen(id){const x=id?HRE.find(e=>e.id===id):{status:'在職',emp
   else if(t==='store')h=`<select data-k="${k}" style="${ip}"><option value=""></option>${HRS.filter(s=>s.active||s.code===v).map(s=>`<option value="${s.code}" ${s.code===v?'selected':''}>${hrE(s.name)}</option>`).join('')}</select>`;
   else if(t==='title')h=`<input data-k="${k}" list="hrTl" value="${hrE(v)}" style="${ip}"><datalist id="hrTl">${HRT.map(t=>`<option>${hrE(t.name)}</option>`).join('')}</datalist>`;
   else if(t==='prof')h=`<select data-k="${k}" style="${ip}"><option value="">（沒有登入帳號）</option>${HRP.filter(p=>!used.has(p.id)).map(p=>`<option value="${p.id}" ${p.id===v?'selected':''}>${hrE(p.emp_no+' '+p.name+'（'+p.role+'）')}</option>`).join('')}</select>`;
-  else if(t==='bool')h=`<label style="display:flex;align-items:center;gap:6px;padding:7px 0"><input type="checkbox" data-k="${k}" ${v?'checked':''}> 是</label>`;
+  else if(t==='bool')h=`<label style="display:flex;align-items:center;justify-content:flex-start;gap:6px;padding:7px 0;width:auto"><input type="checkbox" data-k="${k}" ${v?'checked':''} style="width:auto;margin:0;flex:none"> <span>是</span></label>`;
   else if(t==='area')h=`<textarea data-k="${k}" rows="2" style="${ip}">${hrE(v)}</textarea>`;
   else h=`<input data-k="${k}" type="${t==='date'?'date':'text'}" ${t==='num'?'inputmode="decimal" style="'+ip+';text-align:right"':'style="'+ip+'"'} value="${t==='num'?(v===''||v==null||+v===0?'':hrN(v)):hrE(v)}" placeholder="${typeof o==='string'?o:''}">`;
   return `<div style="grid-column:span ${t==='area'||k==='address'||k==='reg_address'?2:1}"><div class="muted" style="font-size:12px;margin-bottom:3px">${lab}</div>${h}</div>`};
@@ -3564,7 +3566,7 @@ async function boot(){
   meName.textContent=me.name;meRole.textContent=me.role;
   applyUserOverrides();applyHomeOverrides();applyPoOverrides();applyInvOverrides();applyHrOverrides();applyPosOverrides();applySalesOverrides();applyRptOverrides();applyStockQOverrides();applyMobileOverrides();applyDlOverrides();applyLoanOverrides();applyEcpayOverrides();applyArOverrides();applyCtOverrides();applyTblFOverrides();applyImpOverrides();applyPosWindow();
   const REAL=['home','products','detail','stores','store','users','acct','shop','sales','reports','stockq','mobile','import','dealer','loan','ecpay','ar','hr'];let curPg='home';const tag=()=>{demoTag.style.display=REAL.includes(curPg)||curPg==='inv'?'none':''};
-  const _go=go;go=function(p){_go(p);curPg=p;tag();if(p==='acct'&&!acctFrame.src)acctFrame.src='acct.html?v=12101704'};const _di=drawInv;drawInv=function(){_di();tag()};
+  const _go=go;go=function(p){_go(p);curPg=p;tag();if(p==='acct'&&!acctFrame.src)acctFrame.src='acct.html?v=12101706'};const _di=drawInv;drawInv=function(){_di();tag()};
   login.style.display='none';window.__booted=1;window.__booting=0;
  }catch(e){window.__booting=0;console.error(e);login.style.display='flex';lgErr.textContent='讀取資料失敗：'+(e.message||e)}
 }
