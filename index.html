@@ -3029,7 +3029,7 @@ function applyDlOverrides(){if(document.getElementById('p-dealer'))return;
   <button class="btn pri sm" onclick="dlNew()">＋ 新增單據</button></div>
  <div class="muted" style="font-size:12px;margin-bottom:8px">出貨＝買斷，審核就扣倉庫庫存並記應收／營收／成本；退貨＝退回倉庫並沖回；結算＝寄賣（生云 D05 先開調撥單把貨調過去），依對方回報的銷售開結算單，從經銷櫃點扣庫存並記營收。會計傳票自動產生。</div>
  <div id="dlSum" class="muted" style="font-size:13px;margin-bottom:8px"></div>
- <div class="card" style="padding:0;overflow:auto;max-height:60vh"><table id="dlTbl"><thead><tr><th>單號</th><th>日期</th><th>單別</th><th>客戶</th><th>倉庫</th><th style="text-align:right">件數</th><th style="text-align:right">吊牌金額</th><th style="text-align:right">結算金額（含稅）</th><th>狀態</th><th>來源</th><th>備註</th></tr></thead><tbody id="dlList"></tbody></table></div>`;
+ <div class="card" style="padding:0;overflow:auto;max-height:60vh"><table id="dlTbl"><thead><tr><th>單號</th><th>日期</th><th>單別</th><th>客戶</th><th>倉庫</th><th style="text-align:right">件數</th><th style="text-align:right">吊牌金額</th><th style="text-align:right">結算金額（含稅）</th><th>狀態</th><th>來源</th><th>備註</th></tr></thead><tbody id="dlList"></tbody><tfoot id="dlFoot"></tfoot></table></div>`;
  const ref=document.getElementById('p-shop')||document.querySelector('.page:last-of-type');ref.parentNode.insertBefore(sec,ref.nextSibling);
  const _g=go;go=function(p){_g(p);if(p==='dealer'){ttl.textContent='經銷出貨';document.querySelectorAll('#nav a[data-p]').forEach(x=>x.classList.toggle('on',x.dataset.p==='dealer'));if(typeof demoTag!=='undefined')demoTag.style.display='none';dlLoad()}}}
 async function dlLoad(force){if(DL&&!force)return dlDraw();
@@ -3043,7 +3043,9 @@ function dlRows(){const q=dlQ.value.trim().toUpperCase();return (DL||[]).filter(
 function dlDraw(){dlTabs.innerHTML=['','出貨','退貨','結算'].map(k=>`<button class="btn sm${DLK===k?' pri':''}" onclick="DLK='${k}';dlDraw()">${k||'全部'}</button>`).join(' ');
  const R=dlRows();let q=0,lp=0,am=0;
  dlList.innerHTML=R.length?R.map(d=>{const L=DLL[d.no]||[],sg=d.kind==='退貨'?-1:1,n=L.reduce((a,x)=>a+x.qty,0),l=L.reduce((a,x)=>a+x.qty*(+x.list_price||0),0),m=L.reduce((a,x)=>a+x.qty*(+x.price||0),0);q+=sg*n;lp+=sg*l;am+=sg*m;
-  return `<tr class="click" ondblclick="dlOpen('${d.no}')" onclick="dlOpen('${d.no}')"><td class="mono">${d.no}</td><td>${d.date}</td><td>${d.kind}</td><td>${dlE(dlSN(d.cust))}</td><td>${dlE(dlSN(d.wh))}</td><td style="text-align:right">${dlN(n)}</td><td style="text-align:right">${dlN(l)}</td><td style="text-align:right">${dlN(m)}</td><td>${d.st?'<span class="pill p-ok">已審核</span>':'<span class="pill p-gray">草稿</span>'}</td><td class="muted" style="font-size:12px">${dlE(d.src||'')}</td><td class="muted" style="font-size:12px">${dlE(d.memo||'')}</td></tr>`}).join(''):'<tr><td colspan="11" class="muted">沒有單據，按右上「＋ 新增單據」</td></tr>';
+  return `<tr class="click" ondblclick="dlOpen('${d.no}')" onclick="dlOpen('${d.no}')"><td class="mono">${d.no}</td><td>${d.date}</td><td>${d.kind}</td><td>${dlE(dlSN(d.cust))}</td><td>${dlE(dlSN(d.wh))}</td><td style="text-align:right">${dlN(sg*n)}</td><td style="text-align:right">${dlN(sg*l)}</td><td style="text-align:right">${dlN(sg*m)}</td><td>${d.st?'<span class="pill p-ok">已審核</span>':'<span class="pill p-gray">草稿</span>'}</td><td class="muted" style="font-size:12px">${dlE(d.src||'')}</td><td class="muted" style="font-size:12px">${dlE(d.memo||'')}</td></tr>`}).join(''):'<tr><td colspan="11" class="muted">沒有單據，按右上「＋ 新增單據」</td></tr>';
+ const fs='position:sticky;bottom:0;background:#f3f5f9;font-weight:700;border-top:2px solid var(--line)';
+ dlFoot.innerHTML=R.length?`<tr><td style="${fs}">合計</td><td style="${fs}"></td><td style="${fs}"></td><td style="${fs}"></td><td style="${fs}"></td><td style="${fs};text-align:right">${dlN(q)}</td><td style="${fs};text-align:right">${dlN(lp)}</td><td style="${fs};text-align:right">${dlN(am)}</td><td style="${fs}"></td><td style="${fs}"></td><td style="${fs}"></td></tr>`:'';
  dlSum.textContent=`${R.length} 張・淨件數 ${dlN(q)}・吊牌 ${dlN(lp)}・結算金額（含稅，退貨扣除）$${dlN(am)}`;
  if(typeof tblF==='function')tblF(document.getElementById('dlTbl'),'dealer',{})}
 function dlNew(){if(!dlCan())return toast('你的角色不能開經銷單');const c=dlCust()[0]||{};
@@ -5188,7 +5190,7 @@ async function boot(){
   meName.textContent=me.name;meRole.textContent=me.role;
   applyUserOverrides();applyHomeOverrides();applyPoOverrides();applyInvOverrides();applyHrOverrides();applyHr2Overrides();applyHr3Overrides();applyHr4Overrides();applyHr5Overrides();applyPosOverrides();applySalesOverrides();applyRptOverrides();applyStockQOverrides();applyMobileOverrides();applyDlOverrides();applyLoanOverrides();applyEcpayOverrides();applyArOverrides();applyCtOverrides();applyTblFOverrides();applyImpOverrides();applyTagOverrides();applyInvRptOverrides();applyHelpOverrides();applyPosWindow();applyPromoOverrides();applyNavCollapse();
   const REAL=['home','products','detail','stores','store','users','acct','shop','sales','reports','stockq','mobile','import','dealer','loan','ecpay','ar','hr','hrsch','hratt','hrreq','hrset','hrpay','tag','invrpt','ivpsi','ivavail','ivhist','ivstruct','promo'];let curPg='home';const tag=()=>{demoTag.style.display=REAL.includes(curPg)||curPg==='inv'?'none':''};
-  const _go=go;go=function(p){_go(p);curPg=p;tag();if(p==='acct'&&!acctFrame.src)acctFrame.src='acct.html?v=12110151'};const _di=drawInv;drawInv=function(){_di();tag()};
+  const _go=go;go=function(p){_go(p);curPg=p;tag();if(p==='acct'&&!acctFrame.src)acctFrame.src='acct.html?v=12110650'};const _di=drawInv;drawInv=function(){_di();tag()};
   login.style.display='none';window.__booted=1;window.__booting=0;try{sessGuard()}catch(e){console.warn(e)}
  }catch(e){window.__booting=0;console.error(e);login.style.display='flex';lgErr.textContent='讀取資料失敗：'+(e.message||e)}
 }
