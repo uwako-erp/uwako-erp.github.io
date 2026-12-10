@@ -2711,7 +2711,11 @@ function applyTblFOverrides(){
  (()=>{const nav=document.getElementById('nav');if(!nav||nav.querySelector('.grp-stock'))return;
   const gd=[...nav.querySelectorAll('.grp')].find(g=>g.textContent.trim()==='日常作業');if(!gd)return;
   const g=document.createElement('div');g.className='grp grp-stock';g.textContent='庫存管理';nav.insertBefore(g,gd);
-  ['inv','atOut','atIn','repl','rpApply','rpAlloc','io','ioIn','ioOut','count'].forEach(p=>{const a=nav.querySelector(`a[data-p="${p}"]`);if(a)nav.insertBefore(a,gd)})})();
+  ['pr','buy','recv','inv','atOut','atIn','repl','rpApply','rpAlloc','io','ioIn','ioOut','count'].forEach(p=>{const a=nav.querySelector(`a[data-p="${p}"]`);if(a)nav.insertBefore(a,gd)});
+  // 「零售管理」組（POS 收銀、門市銷售單、Shopify 訂單、電商銷售單）放在首頁下面、「工具」上面（Henry 12/10）
+  const gt=[...nav.querySelectorAll('.grp')].find(x=>x.textContent.trim()==='工具')||g;
+  const gr=document.createElement('div');gr.className='grp grp-retail';gr.textContent='零售管理';nav.insertBefore(gr,gt);
+  [nav.querySelector('a[onclick*="openPOS"]'),...['sales','shop','salesEC'].map(p=>nav.querySelector(`a[data-p="${p}"]`))].forEach(a=>{if(a)nav.insertBefore(a,gt)})})();
  // 單據列表（採購／收貨／調撥／補貨／入庫／出庫／盤點）
  const _di=drawInv;drawInv=function(){_di.apply(this,arguments);const tb=document.getElementById('invList');if(!tb||!tb.tHead)return;
   const key='inv|'+invType;
