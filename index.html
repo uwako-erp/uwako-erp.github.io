@@ -71,7 +71,7 @@
 body{margin:0;font-family:"Noto Sans TC","Microsoft JhengHei","PingFang TC",sans-serif;background:var(--bg);color:var(--text);font-size:14px}
 .app{display:flex;min-height:100vh}
 /* 側欄 */
-.side{width:220px;background:var(--side);color:var(--side-text);flex-shrink:0;display:flex;flex-direction:column}
+.side{width:220px;background:var(--side);color:var(--side-text);flex-shrink:0;display:flex;flex-direction:column;position:sticky;top:0;height:100vh;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#3a4458 transparent}
 .logo{padding:18px 18px 10px;font-weight:700;color:#fff;font-size:17px;letter-spacing:1px}
 .logo small{display:block;font-weight:400;font-size:11px;color:#8a94a8;letter-spacing:0;margin-top:2px}
 .co{margin:6px 14px 14px;background:#232d3f;border-radius:8px;padding:8px 10px;font-size:13px;cursor:pointer;display:flex;justify-content:space-between;align-items:center}
@@ -3918,13 +3918,16 @@ async function hpCompute(run){const ym=run.ym,a=ym+'-01',b=h2MEnd(ym);
     const net=amt/1.05,bonus=T?hpR(net*(+T.pct||0)/100+(+T.amt||0)):0;const per=part?P.map(([f,t])=>f===t?f.slice(5):`${f.slice(5)}～${t.slice(5)}`).join('、'):ym;info.stores.push({store:st,sales:amt,per});
     items.push({t:'加',name:segs.length>1?'業績獎金（'+h2Store(st)+(part?' '+per:'')+'）':'業績獎金',amt:bonus,auto:true,note:`${h2Store(st)} ${per} ${part?'業績':'總業績'} ${hpN(amt)}`+(T?`：${+T.pct?'÷ 1.05 × '+T.pct+'%':''}${+T.amt?'＋達標 '+hpN(T.amt):''}`:'，未達門檻')})}
    info.sales=info.stores.reduce((a,x)=>a+x.sales,0);rows.push(hpRow(run,e,info,items,oldOf(e.id)))}}
- else{await h2Range(a,b);const D=hcRange(emps,a,b,H2.sch,H2.pun,H2.req,H2.sh,H2.cfg);const lateDed=hpSet('late_deduct')!==0;
+ else{await h2Range(a,b);const [PI,TT,HO]=(await Promise.all([sb.from('hr_pay_items').select('*'),sb.from('hr_titles').select('*'),sb.from('hr_holidays').select('*').gte('d',a).lte('d',b)])).map(r=>r.data||[]);const D=hcRange(emps,a,b,H2.sch,H2.pun,H2.req,H2.sh,H2.cfg);const lateDed=hpSet('late_deduct')!==0;
   const rL=hpSet('rate_labor')??12.5,rLs=hpSet('rate_labor_self')??20,rH=hpSet('rate_health')??5.17,rHs=hpSet('rate_health_self')??30;
   const mdays=+b.slice(8);
-  for(const e of emps){const hourlyType=e.pay_type==='時薪';const R=hourlyType?+e.hourly:(+e.base_pay)/240;
+  for(const e of emps){const hourlyType=e.pay_type==='時薪';
+   const tt=TT.find(x=>x.name===e.title&&x.allow_item&&+x.allow_amt);const AL=(e.allowances||[]).filter(x=>x&&x.name&&+x.amt).concat(tt&&!(e.allowances||[]).some(x=>x&&x.name===tt.allow_item)?[{name:tt.allow_item,amt:+tt.allow_amt,byTitle:true}]:[]);
+   const pi=n=>PI.find(x=>x.name===n)||{};const sumBy=f=>AL.filter(x=>pi(x.name)[f]).reduce((s,x)=>s+ +x.amt,0);
+   const R=hourlyType?+e.hourly:(+e.base_pay+sumBy('in_leave_rate'))/240,RO=hourlyType?+e.hourly:(+e.base_pay+sumBy('in_ot_rate'))/240;
    const s0=e.hire_date&&e.hire_date>a?e.hire_date:a,s1=e.leave_date&&e.leave_date<b?e.leave_date:b;const empDays=Math.max(0,hcDays(s0,s1).length),full=empDays>=mdays;const ratio=full?1:empDays/30;
    const my=D.filter(o=>o.emp.id===e.id&&o.d>=s0&&o.d<=s1);const sch={};H2.sch.filter(x=>x.emp_id===e.id).forEach(x=>sch[x.d]=x.shift);
-   const items=[],info={pay_type:e.pay_type,base:+e.base_pay,hourly:hpR(R*100)/100,empDays,mdays,full};
+   const items=[],info={pay_type:e.pay_type,base:+e.base_pay,hourly:hpR(R*100)/100,otRate:hpR(RO*100)/100,empDays,mdays,full};
    // 出勤彙總
    info.workDays=my.filter(o=>o.work>0).length;info.workH=Math.round(my.reduce((x,o)=>x+o.work,0)/30)/2;
    info.lateMin=my.reduce((x,o)=>x+o.late,0);info.earlyMin=my.reduce((x,o)=>x+(o.st.includes('早退')?o.early:0),0);
@@ -3941,9 +3944,13 @@ async function hpCompute(run){const ym=run.ym,a=ym+'-01',b=h2MEnd(ym);
     items.push({t:'加',name:'時薪工資',amt:hpR(regH*R),auto:true,note:`${regH} 小時 × ${hpN(R)}`});
     Object.entries(lv).filter(([,v])=>v.pay>0).forEach(([n,v])=>items.push({t:'加',name:n+'工資',amt:hpR(v.h*R*v.pay),auto:true,note:`${v.h} 小時 × ${hpN(R)}${v.pay<1?' × '+v.pay:''}`}))}
    else items.push({t:'加',name:'本薪',amt:hpR(full?+e.base_pay:+e.base_pay*ratio),auto:true,note:full?'':`在職 ${empDays} 天 ÷ 30`});
-   (e.allowances||[]).filter(x=>x&&x.name&&+x.amt).forEach(x=>items.push({t:'加',name:x.name,amt:hpR(full||hourlyType?+x.amt:+x.amt*ratio),auto:true,note:full||hourlyType?'':`在職 ${empDays} 天 ÷ 30`}));
-   const otg={};info.ot.forEach(o=>{const k={平:'平日',休:'休息日',例:'例假日',國:'國定假日'}[o.type];otg[k]=otg[k]||{h:0,amt:0};otg[k].h+=o.h;otg[k].amt+=hpOtPay(o.h,o.type,R,hourlyType)});
-   Object.entries(otg).forEach(([k,v])=>items.push({t:'加',name:k+'加班費',amt:hpR(v.amt),auto:true,note:`${v.h} 小時（時薪 ${hpN(R)}）`}));
+   AL.forEach(x=>items.push({t:'加',name:x.name,amt:hpR(full||hourlyType?+x.amt:+x.amt*ratio),auto:true,note:(x.byTitle?'職稱「'+e.title+'」加給':'')+(full||hourlyType?'':`在職 ${empDays} 天 ÷ 30`)}));
+   // 國定假日有排班上班（有打卡）：月薪加給 1 日工資、時薪加倍（勞基法 39 條）；有另外申請國定假日加班的不重複算
+   const hoW=my.filter(o=>HO.some(h=>h.d===o.d)&&o.work>0&&o.shift&&!info.ot.some(x=>x.d===o.d));
+   if(hoW.length){const hh=hoW.reduce((s,o)=>s+Math.min(Math.max(0,o.work-o.ot),480),0)/60;info.holWork=hoW.map(o=>o.d);
+    items.push({t:'加',name:'國定假日出勤',amt:hpR(hourlyType?hh*RO:hoW.length*(+e.base_pay)/30),auto:true,note:`${hoW.map(o=>o.d.slice(5)+(HO.find(h=>h.d===o.d)||{}).name).join('、')}`+(hourlyType?`，${Math.round(hh*2)/2} 小時加倍`:`，${hoW.length} 日 × 日薪`)})}
+   const otg={};info.ot.forEach(o=>{const k={平:'平日',休:'休息日',例:'例假日',國:'國定假日'}[o.type];otg[k]=otg[k]||{h:0,amt:0};otg[k].h+=o.h;otg[k].amt+=hpOtPay(o.h,o.type,RO,hourlyType)});info.otH=info.ot.reduce((s,o)=>s+o.h,0);
+   Object.entries(otg).forEach(([k,v])=>items.push({t:'加',name:k+'加班費',amt:hpR(v.amt),auto:true,note:`${v.h} 小時（加班時薪 ${hpN(RO)}）`}));
    // ── 減項 ──
    if(!hourlyType){Object.entries(lv).filter(([,v])=>v.pay<1).forEach(([n,v])=>items.push({t:'減',name:n+'扣薪',amt:hpR(v.h*R*(1-v.pay)),auto:true,note:`${v.h} 小時 × ${hpN(R)}${v.pay>0?' × '+(1-v.pay):''}`}));
     if(info.absentH)items.push({t:'減',name:'曠職扣薪',amt:hpR(info.absentH*R),auto:true,note:`${info.absentH} 小時 × ${hpN(R)}`});
@@ -3968,7 +3975,7 @@ function hpTot(s){const g=(s.items||[]).filter(i=>i.t==='加').reduce((a,i)=>a+(
 async function hpRunDraw(id){HP.view=id;const run=HP.runs.find(r=>r.id===id);if(!run){HP.view=null;return hpList()}HP.run=run;
  const {data,error}=await sb.from('hr_payslips').select('*').eq('run_id',id);if(error)return toast(error.message);HP.slips=(data||[]).sort((x,y)=>(hpEmp(x.emp_id).emp_no||'').localeCompare(hpEmp(y.emp_id).emp_no||''));
  const ed=run.status==='草稿',S=HP.slips,sys=h2Sys();
- const warn=s=>{const e=hpEmp(s.emp_id),w=[];if(!(+e.base_pay||+e.hourly))w.push('未設薪資');if(!e.bank_acc)w.push('缺薪轉帳號');if(run.kind==='薪資'&&e.labor_ins&&!+e.ins_labor)w.push('未填投保');if(s.net<0)w.push('實發為負');return w.map(x=>`<span style="background:#fef3c7;color:#92400e;border-radius:8px;padding:0 6px;font-size:11px;margin-right:3px">${x}</span>`).join('')};
+ const warn=s=>{const e=hpEmp(s.emp_id),w=[];if(!(+e.base_pay||+e.hourly))w.push('未設薪資');if(!e.bank_acc)w.push('缺薪轉帳號');if(run.kind==='薪資'&&e.labor_ins&&!+e.ins_labor)w.push('未填投保');if(s.net<0)w.push('實發為負');if((s.info||{}).otH>46)w.push('加班超過 46 時');return w.map(x=>`<span style="background:#fef3c7;color:#92400e;border-radius:8px;padding:0 6px;font-size:11px;margin-right:3px">${x}</span>`).join('')};
  document.getElementById('p-hrpay').innerHTML=`<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px">
    <button class="btn sm" onclick="HP.view=null;hpShow()">‹ 返回</button><b style="font-size:17px">${run.ym.replace('-',' 年 ')} 月 ${run.kind==='獎金'?'業績獎金':'薪資'}</b>${hpPill(run.status)}
    <span class="muted" style="font-size:13px">發放日 ${run.pay_date||'未設'}${run.appr_by?`．${h2E(run.appr_by)} ${h2T(run.appr_at).slice(5)} 核准`:''}</span><span style="flex:1"></span>
@@ -3997,7 +4004,7 @@ async function hpDel(){const run=HP.run;if(!confirm(`刪除 ${run.ym} ${run.kind
 let HPS=null;
 function hpSlip(id){const s=HP.slips.find(x=>x.id===id);if(!s)return;HPS=JSON.parse(JSON.stringify(s));hpSlipDraw()}
 function hpInfoHtml(run,s){const i=s.info||{};if(run.kind==='獎金')return (i.stores||[{store:i.store,sales:i.sales}]).map(x=>`${h2E(h2Store(x.store))} ${x.per||run.ym} 業績 <b>${hpN(x.sales)}</b>`).join('<br>');
- const L=Object.entries(i.leave||{});return `${i.pay_type==='時薪'?'時薪 '+hpN(i.hourly):'月薪 '+hpN(i.base)+'（時薪 '+hpN(i.hourly)+'）'}．${i.full?'整月在職':'在職 '+i.empDays+' 天'}．出勤 ${i.workDays||0} 天 ${i.workH||0} 小時${i.regH!=null?'（計薪 '+i.regH+' 時）':''}
+ const L=Object.entries(i.leave||{});return `${i.pay_type==='時薪'?'時薪 '+hpN(i.hourly):'月薪 '+hpN(i.base)+'（請假時薪 '+hpN(i.hourly)+'、加班時薪 '+hpN(i.otRate||i.hourly)+'）'}．${i.full?'整月在職':'在職 '+i.empDays+' 天'}．出勤 ${i.workDays||0} 天 ${i.workH||0} 小時${i.regH!=null?'（計薪 '+i.regH+' 時）':''}
   ${i.lateMin?'．遲到 '+i.lateMin+' 分':''}${i.earlyMin?'．早退 '+i.earlyMin+' 分':''}${i.absentH?'．曠職 '+i.absentH+' 時':''}${L.length?'<br>請假：'+L.map(([n,v])=>n+' '+v.h+' 時').join('、'):''}${(i.ot||[]).length?'<br>加班：'+i.ot.map(o=>o.d.slice(5)+' '+o.h+' 時'+(o.type!=='平'?'（'+HC_OFF[o.type]+'）':'')).join('、'):''}`}
 function hpSlipDraw(){const s=HPS,e=hpEmp(s.emp_id),run=HP.run,ed=run.status==='草稿',t=hpTot(s);
  const rowH=(it,k)=>`<tr><td>${ed?`<input value="${h2E(it.name)}" onchange="HPS.items[${k}].name=this.value;HPS.items[${k}].auto=false" style="${h2Ip};width:150px">`:h2E(it.name)}${it.auto?' <span class="muted" style="font-size:11px">自動</span>':''}</td>
@@ -4093,7 +4100,7 @@ async function boot(){
   meName.textContent=me.name;meRole.textContent=me.role;
   applyUserOverrides();applyHomeOverrides();applyPoOverrides();applyInvOverrides();applyHrOverrides();applyHr2Overrides();applyHr3Overrides();applyPosOverrides();applySalesOverrides();applyRptOverrides();applyStockQOverrides();applyMobileOverrides();applyDlOverrides();applyLoanOverrides();applyEcpayOverrides();applyArOverrides();applyCtOverrides();applyTblFOverrides();applyImpOverrides();applyPosWindow();
   const REAL=['home','products','detail','stores','store','users','acct','shop','sales','reports','stockq','mobile','import','dealer','loan','ecpay','ar','hr','hrsch','hratt','hrreq','hrset','hrpay'];let curPg='home';const tag=()=>{demoTag.style.display=REAL.includes(curPg)||curPg==='inv'?'none':''};
-  const _go=go;go=function(p){_go(p);curPg=p;tag();if(p==='acct'&&!acctFrame.src)acctFrame.src='acct.html?v=12101957'};const _di=drawInv;drawInv=function(){_di();tag()};
+  const _go=go;go=function(p){_go(p);curPg=p;tag();if(p==='acct'&&!acctFrame.src)acctFrame.src='acct.html?v=12102007'};const _di=drawInv;drawInv=function(){_di();tag()};
   login.style.display='none';window.__booted=1;window.__booting=0;
  }catch(e){window.__booting=0;console.error(e);login.style.display='flex';lgErr.textContent='讀取資料失敗：'+(e.message||e)}
 }
