@@ -4227,7 +4227,7 @@ function h5Cls(i,PI,kind){const p=PI.find(x=>x.name===i.name);if(p)return {tax:p
  return kind==='獎金'?{tax:'非固定',nhi2:true}:{tax:'固定',nhi2:false}}
 function h5TaxTable(monthly,deps){if(monthly<=0)return 0;const br=String((H2.set||[]).find(s=>s.k==='tax_brackets')?.v||'610000:5,1380000:12,2770000:20,5190000:30,999999999:40').split(',').map(x=>x.split(':').map(Number));
  const net=monthly*12-(1+deps)*h5S('tax_exempt',101000)-h5S('tax_std_table',272000)-h5S('tax_salary_ded',227000);if(net<=0)return 0;
- let t=0,lo=0;for(const [hi,r] of br){if(net>lo)t+=(Math.min(net,hi)-lo)*r/100;lo=hi}const m=Math.floor(t/12/10)*10;return m>=h5S('tax_min_withhold',2000)?m:0}
+ let t=0,lo=0;for(const [hi,r] of br){if(net>lo)t+=(Math.min(net,hi)-lo)*r/100;lo=hi}const m=Math.floor(t/12/10)*10;return m>h5S('tax_min_withhold',2000)?m:0}
 async function hpInsTax(run,rows){const {data:PI}=await sb.from('hr_pay_items').select('name,tax,nhi2');const P=PI||[];const y=run.ym.slice(0,4);
  const {data:R}=await sb.from('hr_payruns').select('id').like('ym',y+'-%').neq('id',run.id);const ids=(R||[]).map(r=>r.id);
  const {data:prev}=ids.length?await sb.from('hr_payslips').select('emp_id,items').in('run_id',ids):{data:[]};const nhiR=h5S('rate_nhi2',2.11)/100,mw=h5S('min_wage',29500);
@@ -4242,7 +4242,7 @@ async function hpInsTax(run,rows){const {data:PI}=await sb.from('hr_pay_items').
   if(!man.includes('所得稅')){let tax=0,note='';const m=e.tax_method||'查表';
    if(e.tax_resident===false){const base=fx+nf;const r=base<=mw*1.5?6:18;tax=h5R(base*r/100);note=`非居住者 ${r}%`}
    else if(m==='免扣'){tax=0}else if(m==='固定'){tax=+e.tax_fixed||0;note='固定扣繳'}
-   else if(m==='5%'){const t=Math.floor((fx+nf)*0.05);tax=t>=h5S('tax_min_withhold',2000)?t:0;note='自願按 5% 扣繳'}
+   else if(m==='5%'){const t=Math.floor((fx+nf)*0.05);tax=t>h5S('tax_min_withhold',2000)?t:0;note='自願按 5% 扣繳'}
    else{const t1=h5TaxTable(fx,+e.tax_deps||0);const t2=nf>=h5S('tax_nonfixed_min',90501)?Math.floor(nf*0.05):0;tax=t1+t2;note=[t1?`固定薪資 ${h5N(fx)} 查表（扶養 ${+e.tax_deps||0} 人）`:'',t2?`非固定 ${h5N(nf)} × 5%`:''].filter(Boolean).join('；')}
    if(tax>0)add.push({t:'減',name:'所得稅',amt:tax,auto:true,note})}
   return {...s,items:items.concat(add),info:{...(s.info||{}),taxable:{fixed:fx,nonfixed:nf,gross}}}})}
@@ -4369,7 +4369,7 @@ async function boot(){
   meName.textContent=me.name;meRole.textContent=me.role;
   applyUserOverrides();applyHomeOverrides();applyPoOverrides();applyInvOverrides();applyHrOverrides();applyHr2Overrides();applyHr3Overrides();applyHr4Overrides();applyHr5Overrides();applyPosOverrides();applySalesOverrides();applyRptOverrides();applyStockQOverrides();applyMobileOverrides();applyDlOverrides();applyLoanOverrides();applyEcpayOverrides();applyArOverrides();applyCtOverrides();applyTblFOverrides();applyImpOverrides();applyPosWindow();
   const REAL=['home','products','detail','stores','store','users','acct','shop','sales','reports','stockq','mobile','import','dealer','loan','ecpay','ar','hr','hrsch','hratt','hrreq','hrset','hrpay'];let curPg='home';const tag=()=>{demoTag.style.display=REAL.includes(curPg)||curPg==='inv'?'none':''};
-  const _go=go;go=function(p){_go(p);curPg=p;tag();if(p==='acct'&&!acctFrame.src)acctFrame.src='acct.html?v=12102027'};const _di=drawInv;drawInv=function(){_di();tag()};
+  const _go=go;go=function(p){_go(p);curPg=p;tag();if(p==='acct'&&!acctFrame.src)acctFrame.src='acct.html?v=12102029'};const _di=drawInv;drawInv=function(){_di();tag()};
   login.style.display='none';window.__booted=1;window.__booting=0;
  }catch(e){window.__booting=0;console.error(e);login.style.display='flex';lgErr.textContent='讀取資料失敗：'+(e.message||e)}
 }
