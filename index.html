@@ -4729,9 +4729,9 @@ function ivRB(k){const adm=rpCost(),dims=ivDims(k),n=ivCols(dims).length;
    store:['店倉',x=>[SN(x.st)]],size:['尺碼',x=>[x.size]],age:['庫齡',x=>[age(x.bc)]],price:['吊牌價帶',x=>[band(x.price)]],brand:['品牌',x=>[x.brand]]};
   const ORD=['cat','cat2','series','ys','g','store','size','age','price'];
   // 先把庫存、近 30 天銷售整理成清單，再依各維度彙總
-  const IT=[];let T={q:0,p:0,c:0,s:0};
-  Object.entries(S).forEach(([kk,q])=>{if(!q)return;const [st,bc]=kk.split('|');if(!ivStOk(st,k))return;const x=ivInfo(st,bc);if(!x||!ivBrOk(x))return;IT.push({x,q,s:0});T.q+=q;T.p+=q*x.price;T.c+=q*x.cost});
-  RD.L.forEach(l=>{if(l.fee||l.date<f30||l.date>end||!ivStOk(l.store,k))return;const x=l.bc&&ivInfo(l.store,l.bc);if(!x||!ivBrOk(x))return;IT.push({x,q:0,s:l.q});T.s+=l.q});
+  const IT=[];let T={q:0,p:0,c:0,s:0};const nm=x=>RO.nm!=='1'&&/NON MERCH/i.test(x.series);
+  Object.entries(S).forEach(([kk,q])=>{if(!q)return;const [st,bc]=kk.split('|');if(!ivStOk(st,k))return;const x=ivInfo(st,bc);if(!x||!ivBrOk(x)||nm(x))return;IT.push({x,q,s:0});T.q+=q;T.p+=q*x.price;T.c+=q*x.cost});
+  RD.L.forEach(l=>{if(l.fee||l.date<f30||l.date>end||!ivStOk(l.store,k))return;const x=l.bc&&ivInfo(l.store,l.bc);if(!x||!ivBrOk(x)||nm(x))return;IT.push({x,q:0,s:l.q});T.s+=l.q});
   const brands=new Set(IT.filter(i=>i.q).map(i=>i.x.brand));if(brands.size>1)ORD.unshift('brand');
   const grp=dk=>{const o={},f=DIM[dk][1];IT.forEach(({x,q,s})=>{const g=f(x).map(v=>v||'（空白）'),kk=g.join('\u0001');
     const a=o[kk]=o[kk]||{g,q:0,p:0,c:0,s:0,c1:new Set(),c2:new Set(),c3:new Set()};a.s+=s;if(!q)return;a.q+=q;a.p+=q*x.price;a.c+=q*x.cost;a.c1.add(x.code);a.c2.add(x.code+'|'+x.color);a.c3.add(x.bc)});
@@ -4739,16 +4739,16 @@ function ivRB(k){const adm=rpCost(),dims=ivDims(k),n=ivCols(dims).length;
    if(dk==='age'||dk==='price')A.sort((a,b)=>a.g[0].localeCompare(b.g[0]));else if(dk==='size')A.sort((a,b)=>szSort(a.g[0],b.g[0]));else if(dk==='catx')A.sort((a,b)=>a.g[0].localeCompare(b.g[0])||b.q-a.q);else A.sort((a,b)=>b.q-a.q);
    return A};
   const met=a=>{const tv=a.s>0?Math.round(a.q/(a.s/30)):null;
-   return [a.c1.size,a.c2.size,a.c3.size,a.q,H(bar(T.q?a.q/T.q*100:0)+` <span class="muted">${rpPct(a.q,T.q)}</span>`,T.q?a.q/T.q:0),Math.round(a.p),rpPct(a.p,T.p),...(adm?[Math.round(a.c),rpPct(a.c,T.c)]:[]),a.s,
-    H(bar(a.s+a.q?a.s/(a.s+a.q)*100:0,a.s/(a.s+a.q)>.3?'var(--ok)':'#e0a43a')+` <span class="muted">${rpPct(a.s,a.s+a.q)}</span>`,a.s+a.q?a.s/(a.s+a.q):0),
+   return [a.c1.size,a.c2.size,a.c3.size,a.q,H(bar(T.q?a.q/T.q*100:0),T.q?a.q/T.q:0),Math.round(a.p),rpPct(a.p,T.p),...(adm?[Math.round(a.c),rpPct(a.c,T.c)]:[]),a.s,
+    H(bar(a.s+a.q?a.s/(a.s+a.q)*100:0,a.s/(a.s+a.q)>.3?'var(--ok)':'#e0a43a'),a.s+a.q?a.s/(a.s+a.q):0),
     tv==null?H('<span style="color:var(--bad)">30 天沒賣</span>',1e9):H(rpN(tv)+' 天',tv)]};
   let C0,R;
   if(by==='all'){C0=['維度','分類'];R=ORD.flatMap(dk=>grp(dk).map(a=>[DIM[dk][0],a.g[0],...met(a)]))}
   else if(by==='catx'){C0=['品類','款式類別'];R=grp(by).map(a=>[a.g[0],a.g[1],...met(a)])}
   else{C0=[DIM[by][0]];R=grp(by).map(a=>[a.g[0],...met(a)])}
   const n0=C0.length;
-  return {t:'庫存結構分析',d:`${RF.t?end+' 當天結束時':'目前'}的庫存結構：件數、金額佔比，配上近 30 天（${f30}～${end}）銷量。售罄率＝近 30 天銷量 ÷（銷量＋庫存）；週轉天數＝庫存 ÷ 日均銷量；庫齡＝該條碼第一次收貨／入庫到今天的天數。`+(by==='all'?'總覽把每個維度各列一組，佔比都是對全部庫存；用「維度」欄的 ▾ 可以只看某一組。':'')+(RF.st?'':RO.dl_ivstruct!=='0'?'含經銷櫃點。':'不含經銷櫃點。'),
-   f:rpSel('',[['all','總覽（全部維度）'],...Object.entries(DIM).filter(([a])=>a!=='brand'||brands.size>1).map(([a,[b]])=>[a,'依'+b])],by,"RO.sd=this.value;drawRpt()")+ivDlUI(k),
+  return {t:'庫存結構分析',d:`${RF.t?end+' 當天結束時':'目前'}的庫存結構：件數、金額佔比，配上近 30 天（${f30}～${end}）銷量。售罄率＝近 30 天銷量 ÷（銷量＋庫存）；週轉天數＝庫存 ÷ 日均銷量；庫齡＝該條碼第一次收貨／入庫到今天的天數。`+(RO.nm==='1'?'':'不含贈品／非商品（系列 NON MERCH，例 ECO BAG）。')+(by==='all'?'總覽把每個維度各列一組，佔比都是對全部庫存；用「維度」欄的 ▾ 可以只看某一組。':'')+(RF.st?'':RO.dl_ivstruct!=='0'?'含經銷櫃點。':'不含經銷櫃點。'),
+   f:rpSel('',[['all','總覽（全部維度）'],...Object.entries(DIM).filter(([a])=>a!=='brand'||brands.size>1).map(([a,[b]])=>[a,'依'+b])],by,"RO.sd=this.value;drawRpt()")+ivDlUI(k)+`<label style="white-space:nowrap"><input type="checkbox" ${RO.nm==='1'?'checked':''} onchange="RO.nm=this.checked?'1':'';drawRpt()"> 含贈品／非商品（ECO BAG）</label>`,
    C:[...C0,'款數','款色數','SKU 數','庫存件數','件數佔比','吊牌額','吊牌額佔比',...(adm?['成本額','成本佔比']:[]),'近 30 天銷量','售罄率','週轉天數'],R,
    foot:['合計',...Array(n0-1).fill(''),'','','',T.q,'',Math.round(T.p),'',...(adm?[Math.round(T.c),'']:[]),T.s,'',''],nosort:by==='all'||['age','price','size','catx'].includes(by)?1:0}}
  }return null}
@@ -4923,7 +4923,7 @@ async function boot(){
   meName.textContent=me.name;meRole.textContent=me.role;
   applyUserOverrides();applyHomeOverrides();applyPoOverrides();applyInvOverrides();applyHrOverrides();applyHr2Overrides();applyHr3Overrides();applyHr4Overrides();applyHr5Overrides();applyPosOverrides();applySalesOverrides();applyRptOverrides();applyStockQOverrides();applyMobileOverrides();applyDlOverrides();applyLoanOverrides();applyEcpayOverrides();applyArOverrides();applyCtOverrides();applyTblFOverrides();applyImpOverrides();applyTagOverrides();applyInvRptOverrides();applyHelpOverrides();applyPosWindow();
   const REAL=['home','products','detail','stores','store','users','acct','shop','sales','reports','stockq','mobile','import','dealer','loan','ecpay','ar','hr','hrsch','hratt','hrreq','hrset','hrpay','tag','invrpt','ivpsi','ivavail','ivhist','ivstruct'];let curPg='home';const tag=()=>{demoTag.style.display=REAL.includes(curPg)||curPg==='inv'?'none':''};
-  const _go=go;go=function(p){_go(p);curPg=p;tag();if(p==='acct'&&!acctFrame.src)acctFrame.src='acct.html?v=12102318'};const _di=drawInv;drawInv=function(){_di();tag()};
+  const _go=go;go=function(p){_go(p);curPg=p;tag();if(p==='acct'&&!acctFrame.src)acctFrame.src='acct.html?v=12102319'};const _di=drawInv;drawInv=function(){_di();tag()};
   login.style.display='none';window.__booted=1;window.__booting=0;
  }catch(e){window.__booting=0;console.error(e);login.style.display='flex';lgErr.textContent='讀取資料失敗：'+(e.message||e)}
 }
