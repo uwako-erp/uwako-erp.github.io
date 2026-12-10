@@ -5077,6 +5077,27 @@ function applyNavCollapse(){
  openActive();
 }
 
+// 同一帳號同時只能在一個頁籤／裝置使用（Henry 12/11）
+// 每次登入或開新頁籤，這個頁面就成為「使用中」（寫進 profiles.active_sid）；之前開的頁面偵測到後自動停用、要求重新登入。
+// 同一個瀏覽器的頁籤用 BroadcastChannel 立刻通知；不同電腦／手機每 20 秒、切回頁面時向資料庫確認。
+// POS 收銀視窗（?pos=1）是從 ERP 開出來的同一個人，不受限制。
+function sessGuard(){if(window.__sess||new URLSearchParams(location.search).get('pos')==='1')return;
+ const sid=Date.now().toString(36)+Math.random().toString(36).slice(2,10);window.__sess=sid;let dead=false,bc=null;
+ function kick(){if(dead)return;dead=true;clearInterval(t);
+  let o=document.getElementById('sessOut');if(!o){o=document.createElement('div');o.id='sessOut';document.body.appendChild(o)}
+  o.style.cssText='position:fixed;inset:0;background:rgba(20,25,35,.92);z-index:100000;display:flex;align-items:center;justify-content:center';
+  o.innerHTML=`<div style="background:#fff;border-radius:14px;padding:28px;width:380px;max-width:92vw;text-align:center;font-family:inherit">
+   <div style="font-size:38px">🔒</div><h3 style="margin:6px 0 10px">已在其他頁面登入</h3>
+   <div style="font-size:14px;color:#555;line-height:1.8">這個帳號剛剛在另一個頁籤或裝置登入了，<br>為了避免資料互相覆蓋，這個頁面已自動登出。</div>
+   <button style="margin-top:18px;width:100%;padding:11px;border:0;border-radius:8px;background:#2f5bea;color:#fff;font-size:15px;cursor:pointer" onclick="location.reload()">重新登入，改在這裡使用</button>
+   <div style="font-size:12px;color:#888;margin-top:10px">按了之後，另一個頁面會被登出</div></div>`;
+  try{document.getElementById('acctFrame')?.removeAttribute('src')}catch(e){}}
+ async function claim(){const {error}=await sb.rpc('claim_session',{p_sid:sid});if(error)console.warn('claim_session',error);try{bc&&bc.postMessage({sid,uid:ME.id})}catch(e){}}
+ async function check(){if(dead||document.hidden)return;try{const {data,error}=await sb.rpc('my_session');if(!error&&data&&data!==sid)kick()}catch(e){}}
+ try{bc=new BroadcastChannel('uwako-erp-session');bc.onmessage=e=>{const m=e.data||{};if(m.sid&&m.sid!==sid&&m.uid===ME.id)kick()}}catch(e){}
+ claim();const t=setInterval(check,20000);
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden)check()});window.addEventListener('focus',check)}
+
 async function fetchAll(t,cols,order){let out=[],from=0;for(;;){const {data,error}=await sb.from(t).select(cols).order(order).range(from,from+999);if(error)throw error;out=out.concat(data);if(data.length<1000)break;from+=1000}return out}
 async function sbLogin(){lgErr.textContent='';lgBtn.disabled=true;lgBtn.textContent='登入中…';
  const {error}=await sb.auth.signInWithPassword({email:lgEmail.value.trim(),password:lgPw.value});
@@ -5116,8 +5137,8 @@ async function boot(){
   meName.textContent=me.name;meRole.textContent=me.role;
   applyUserOverrides();applyHomeOverrides();applyPoOverrides();applyInvOverrides();applyHrOverrides();applyHr2Overrides();applyHr3Overrides();applyHr4Overrides();applyHr5Overrides();applyPosOverrides();applySalesOverrides();applyRptOverrides();applyStockQOverrides();applyMobileOverrides();applyDlOverrides();applyLoanOverrides();applyEcpayOverrides();applyArOverrides();applyCtOverrides();applyTblFOverrides();applyImpOverrides();applyTagOverrides();applyInvRptOverrides();applyHelpOverrides();applyPosWindow();applyPromoOverrides();applyNavCollapse();
   const REAL=['home','products','detail','stores','store','users','acct','shop','sales','reports','stockq','mobile','import','dealer','loan','ecpay','ar','hr','hrsch','hratt','hrreq','hrset','hrpay','tag','invrpt','ivpsi','ivavail','ivhist','ivstruct','promo'];let curPg='home';const tag=()=>{demoTag.style.display=REAL.includes(curPg)||curPg==='inv'?'none':''};
-  const _go=go;go=function(p){_go(p);curPg=p;tag();if(p==='acct'&&!acctFrame.src)acctFrame.src='acct.html?v=12110142'};const _di=drawInv;drawInv=function(){_di();tag()};
-  login.style.display='none';window.__booted=1;window.__booting=0;
+  const _go=go;go=function(p){_go(p);curPg=p;tag();if(p==='acct'&&!acctFrame.src)acctFrame.src='acct.html?v=12110146'};const _di=drawInv;drawInv=function(){_di();tag()};
+  login.style.display='none';window.__booted=1;window.__booting=0;try{sessGuard()}catch(e){console.warn(e)}
  }catch(e){window.__booting=0;console.error(e);login.style.display='flex';lgErr.textContent='讀取資料失敗：'+(e.message||e)}
 }
 boot();
