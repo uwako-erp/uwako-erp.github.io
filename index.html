@@ -4475,6 +4475,169 @@ async function hsMerge(run,rows){if(run.kind!=='薪資')return rows;const {data:
   r.items=r.items.concat((s.items||[]).map(i=>({t:i.t,name:i.name,amt:+i.amt,auto:true,settle:true,note:'離職結算：'+(i.note||'')})))}
  return rows}
 
+// ===== 列印條碼／吊牌（12/10，Henry：採購／收貨 › 收貨 下面；畫面照日曜「列印條碼」跳出視窗）=====
+// 吊牌 4×6 cm（宇河子進口商版），TSC MH340（300dpi）用 Windows 驅動直接印，一頁一張。
+// 版面照 TAION\吊牌列印\吊牌產生器.py；貨號、顏色太長自動縮小字體。
+let TGL=[],TGSEL=new Set();   // TGL：[{on,bc,code,name,color,size,price,q,batch,vendor,date}]；TGSEL：點選（反白）的列
+const tgE=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const TG_IMP=['進口商:宇河子有限公司','台北市士林區中正路469號7樓','UBN:93593154 TEL:02-8866-1685'];
+
+function applyTagOverrides(){
+ if(document.getElementById('tgDlg'))return;
+ const rv=document.querySelector('#nav a[data-p="recv"]');
+ const a=document.createElement('a');a.textContent='列印條碼';a.style.cssText=rv?rv.style.cssText:'padding-left:46px;font-size:13px;opacity:.9';a.onclick=e=>{e.preventDefault();e.stopPropagation();tgOpen()};
+ if(rv)rv.parentNode.insertBefore(a,rv.nextSibling);
+ const st=document.createElement('style');st.textContent=`
+#tgDlg{position:fixed;inset:0;background:rgba(20,25,35,.45);display:none;align-items:center;justify-content:center;z-index:60}
+#tgDlg .w{background:#fff;border-radius:10px;width:1180px;max-width:96vw;height:86vh;display:flex;flex-direction:column;box-shadow:0 10px 40px rgba(0,0,0,.3)}
+#tgDlg .hd{display:flex;align-items:center;padding:12px 18px;border-bottom:1px solid var(--line);font-size:16px;font-weight:600}
+#tgDlg .tb{display:flex;align-items:center;gap:8px;padding:10px 18px;flex-wrap:wrap}
+#tgDlg .tb .lbl{color:#1f5fa8;font-weight:600;flex:1;min-width:200px}
+#tgDlg .sub{margin:0 18px 8px;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:#f7f9fc;display:none}
+#tgDlg .gridw{flex:1;margin:0 18px;border:1px solid var(--line);overflow:auto}
+#tgDlg table{width:100%;border-collapse:collapse;font-size:13px}
+#tgDlg th{position:sticky;top:0;background:#cfe6f5;font-weight:600;padding:7px 8px;text-align:left;white-space:nowrap;border-right:1px solid #fff;z-index:1}
+#tgDlg td{padding:5px 8px;border-bottom:1px solid #eef1f5;white-space:nowrap}
+#tgDlg tr.sel td{background:#dbeafe}
+#tgDlg .ft{display:flex;align-items:center;gap:16px;padding:12px 18px;border-top:1px solid var(--line);flex-wrap:wrap}
+#tgDlg input.q{width:64px;text-align:center;border:1px solid var(--line);border-radius:4px;padding:3px}
+#tgDlg .ip{border:1px solid var(--line);border-radius:6px;padding:6px 8px;font-family:inherit;font-size:14px}`;
+ document.head.appendChild(st);
+ const d=document.createElement('div');d.id='tgDlg';
+ d.innerHTML=`<div class="w">
+ <div class="hd">🏷 列印條碼<span style="flex:1"></span><a class="btn sm" onclick="tgClose()" title="關閉 (Esc)">✕</a></div>
+ <div class="tb"><span class="lbl">設置需要列印條碼的貨品和數量：</span>
+  <button class="btn" accesskey="i" onclick="tgSub('imp')">匯入(I)…</button>
+  <button class="btn" accesskey="a" onclick="tgSub('add')">添加(A)</button>
+  <button class="btn" accesskey="r" onclick="tgRemove()">移除(R)</button>
+  <button class="btn" accesskey="j" onclick="tgSub('qty')">調整數量(J)</button>
+  <label style="font-size:13px"><input type="checkbox" id="tgSame" onchange="tgSameChg()"> 所有貨品相同數量</label>
+  <input id="tgSameN" class="q" type="number" min="0" value="1" style="display:none" oninput="tgSameChg()">
+  <label style="font-size:13px"><input type="checkbox" id="tgAll" checked onchange="TGL.forEach(l=>l.on=this.checked);tgDraw()"> 全選</label></div>
+ <div class="sub" id="tgSubAdd">
+  <input id="tgQ" class="ip" list="tgDL" placeholder="掃條碼（+1 張），或輸入貨號／品名後按 Enter" style="width:340px" onkeydown="if(event.key==='Enter')tgFind()"><datalist id="tgDL"></datalist>
+  <button class="btn pri" onclick="tgFind()">加入</button><button class="btn" onclick="tgSub('')">收起</button>
+  <div id="tgPick" style="margin-top:8px"></div></div>
+ <div class="sub" id="tgSubImp">
+  <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><b style="font-size:13px">從單據：</b>
+   <select id="tgDoc" class="ip" style="max-width:420px"></select><button class="btn pri" onclick="tgFromDoc()">匯入單據</button></div>
+  <div style="display:flex;gap:8px;align-items:flex-start;margin-top:10px;flex-wrap:wrap"><b style="font-size:13px;padding-top:6px">從文字檔：</b>
+   <textarea id="tgTxt" rows="4" class="ip" style="width:320px;font-family:monospace" placeholder="每行「條碼,數量」（沒寫數量＝1）&#10;可選日曜／全虹的 TXT，或從 Excel 複製兩欄貼上"></textarea>
+   <div style="display:flex;flex-direction:column;gap:6px"><input type="file" id="tgFile" accept=".txt,.csv" onchange="tgReadFile(this)"><button class="btn pri" onclick="tgPaste()">匯入文字</button></div>
+   <span style="flex:1"></span><button class="btn" onclick="tgSub('')">收起</button></div></div>
+ <div class="sub" id="tgSubQty">
+  <span style="font-size:13px">把 <b id="tgQtyWho"></b> 的列印數量改成</span> <input id="tgQtyN" class="q" type="number" min="0" value="1" onkeydown="if(event.key==='Enter')tgQtyApply()"> 張
+  <button class="btn pri" onclick="tgQtyApply()">確定</button><button class="btn" onclick="tgSub('')">取消</button></div>
+ <div id="tgMsg" style="margin:0 18px"></div>
+ <div class="gridw"><table><thead><tr><th>是否列印</th><th>貨號</th><th>助記碼</th><th>品名</th><th style="text-align:right">吊牌價</th><th>顏色</th><th>尺碼</th><th>批次</th><th>供應商</th><th>進貨日期</th><th style="text-align:center">列印數量</th><th>條碼</th></tr></thead><tbody id="tgBody"></tbody></table></div>
+ <div class="ft">
+  <label><input type="radio" name="tgKind" value="tag" checked> 列印吊牌</label>
+  <label class="muted" title="洗滌標還沒有版型，給樣式後再做"><input type="radio" name="tgKind" value="wash" disabled> 列印洗滌標</label>
+  <span style="width:18px"></span>
+  <label><input type="radio" name="tgMode" value="exp"> 只匯出</label>
+  <label><input type="radio" name="tgMode" value="print" checked> 匯出並列印</label>
+  <button class="btn" accesskey="t" onclick="tgExpTxt()">匯出文本(T)</button>
+  <span id="tgSum" class="muted" style="font-size:13px"></span>
+  <span style="flex:1"></span>
+  <button class="btn pri" accesskey="o" onclick="tgOk()" style="min-width:90px">確定(O)</button>
+  <button class="btn" accesskey="c" onclick="tgClose()" style="min-width:90px">關閉(C)</button></div></div>`;
+ document.body.appendChild(d);
+ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&tgDlg.style.display==='flex')tgClose()});
+}
+function tgOpen(){const P=window.__P||[];if(!tgDL.options.length)tgDL.innerHTML=P.map(p=>`<option value="${tgE(p.code)}">${tgE(p.name)}</option>`).join('');
+ tgDoc.innerHTML='<option value="">選擇收貨／調撥／採購單…</option>'+tgDocs().filter(d=>['收貨','調撥','採購'].includes(d.type)&&d.lines&&d.lines.length)
+  .slice(0,300).map(d=>`<option value="${tgE(d.no)}">${tgE(d.type)}｜${tgE(d.no)}｜${tgE(d.rdate||d.date)}｜${d.lines.reduce((s,l)=>s+(+l.q||0),0)} 件</option>`).join('');
+ tgDlg.style.display='flex';tgDraw();if(!TGL.length)tgSub('add')}
+function tgClose(){tgDlg.style.display='none'}
+function tgDocs(){return (typeof DOCS!=='undefined'?DOCS:window.__INV)||[]}
+function tgSub(w){tgSubAdd.style.display=w==='add'?'block':'none';tgSubImp.style.display=w==='imp'?'block':'none';
+ if(w==='qty'){const n=TGSEL.size||TGL.filter(l=>l.on).length;if(!n){tgSay('請先點選要調整的列，或勾選「是否列印」');w=''}else tgQtyWho.textContent=TGSEL.size?`點選的 ${TGSEL.size} 列`:`勾選列印的 ${n} 列`}
+ tgSubQty.style.display=w==='qty'?'block':'none';
+ setTimeout(()=>{if(w==='add')tgQ.focus();if(w==='qty')tgQtyN.select()},30)}
+function tgSay(t,bad){tgMsg.innerHTML=t?`<div style="padding:6px 10px;margin-bottom:8px;border-radius:6px;font-size:13px;background:${bad?'#fdecea':'#eef6ff'};color:${bad?'#c0392b':'#1f5fa8'}">${t}</div>`:''}
+// 條碼 → 商品資料
+function tgByBc(bc){for(const p of (window.__P||[]))for(let ci=0;ci<p.b.length;ci++){const si=p.b[ci].indexOf(bc);if(si>=0)return {bc,code:p.code,name:p.name||'',color:p.colors[ci][1],size:p.sizes[si],price:+p.price||0}}return null}
+function tgAdd(bc,q,src){q=+q||0;if(q<=0)return true;src=src||{};const x=TGL.find(l=>l.bc===bc&&(l.batch||'')===(src.batch||''));if(x){x.q+=q;return true}
+ const o=tgByBc(bc);if(!o)return false;TGL.push({on:true,...o,q,batch:src.batch||'',vendor:src.vendor||'',date:src.date||''});return true}
+function tgFind(){const q=tgQ.value.trim();if(!q)return;tgPick.innerHTML='';tgSay('');
+ if(/^\d{8,14}$/.test(q)){if(!tgAdd(q,1))tgSay('找不到條碼 '+tgE(q),1);tgQ.value='';tgDraw();tgQ.focus();return}
+ const P=window.__P||[],u=q.toUpperCase();let L=P.filter(p=>p.code.toUpperCase()===u||p.code.toUpperCase()==='TAION-'+u);
+ if(!L.length)L=P.filter(p=>p.code.toUpperCase().includes(u)||(p.name||'').includes(q));
+ if(!L.length){tgPick.innerHTML='<span class="muted">找不到這個貨號／品名</span>';return}
+ if(L.length>1){tgPick.innerHTML=`<div class="muted" style="font-size:13px;margin-bottom:6px">符合 ${L.length} 款，點一款：</div><div style="display:flex;gap:6px;flex-wrap:wrap">${L.slice(0,60).map(p=>`<a class="btn sm" onclick="tgGrid('${tgE(p.code)}')">${tgE(p.code)}　${tgE(p.name)}</a>`).join('')}</div>`;return}
+ tgGrid(L[0].code)}
+// 選款：顏色 × 尺碼 填張數
+function tgGrid(code){const p=(window.__P||[]).find(x=>x.code===code);if(!p)return;
+ tgPick.innerHTML=`<b>${tgE(p.code)}</b>　${tgE(p.name)}　<span class="muted">吊牌價 $${(+p.price||0).toLocaleString()}</span>
+ <table style="width:auto;margin-top:6px"><tr><th>顏色</th>${p.sizes.map(z=>`<th style="text-align:center">${tgE(z)}</th>`).join('')}</tr>
+ ${p.colors.map((c,ci)=>`<tr><td>${tgE(c[1])}</td>${p.sizes.map((z,si)=>{const bc=p.b[ci][si];return `<td style="text-align:center">${bc?`<input class="q tgG" data-bc="${bc}" type="number" min="0" placeholder="0" onkeydown="if(event.key==='Enter')tgGridAdd()">`:'—'}</td>`}).join('')}</tr>`).join('')}</table>
+ <div style="margin-top:8px;display:flex;gap:8px"><button class="btn pri" onclick="tgGridAdd()">加入清單</button><button class="btn" onclick="tgPick.innerHTML=''">取消</button></div>`;
+ const f=tgPick.querySelector('.tgG');if(f)f.focus()}
+function tgGridAdd(){tgPick.querySelectorAll('.tgG').forEach(i=>{if(+i.value>0)tgAdd(i.dataset.bc,+i.value)});tgPick.innerHTML='';tgQ.value='';tgDraw();tgQ.focus()}
+function tgFromDoc(){const d=tgDocs().find(x=>x.no===tgDoc.value);if(!d)return tgSay('請先選一張單據',1);const bad=[];
+ const src={batch:d.no,vendor:d.type==='調撥'?((typeof stName==='function'&&stName(d.from))||d.from||''):(d.vendor||''),date:d.rdate||d.date||''};
+ d.lines.forEach(l=>{const q=d.type==='收貨'&&l.r!=null&&+l.r>0?+l.r:+l.q;if(!tgAdd(String(l.bc||''),q,src))bad.push(l.code+' '+(l.color||'')+' '+(l.size||''))});
+ tgSay(bad.length?'這幾行沒有條碼、沒匯入：'+bad.map(tgE).join('、'):`已匯入 ${d.no}`,bad.length);tgSub('');tgDraw()}
+function tgReadFile(inp){const f=inp.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{let t=new TextDecoder('utf-8').decode(r.result);if(t.includes('�'))try{t=new TextDecoder('big5').decode(r.result)}catch(e){}tgTxt.value=t};r.readAsArrayBuffer(f)}
+function tgPaste(){const bad=[];let n=0;tgTxt.value.split(/\r?\n/).forEach(ln=>{const a=ln.split(/[,\t]/).map(s=>s.trim()).filter(Boolean);if(!a.length||!/^\d+$/.test(a[0]))return;if(tgAdd(a[0],a.length>1?+a[1]:1))n++;else bad.push(a[0])});
+ tgTxt.value='';tgFile.value='';tgSay(bad.length?'找不到這些條碼：'+bad.map(tgE).join('、'):`已匯入 ${n} 行`,bad.length);tgSub('');tgDraw()}
+function tgRemove(){if(!TGSEL.size)return tgSay('請先點選要移除的列（按住 Ctrl 可多選）',1);TGL=TGL.filter((l,i)=>!TGSEL.has(i));TGSEL.clear();tgSay('');tgDraw()}
+function tgQtyApply(){const n=Math.max(0,+tgQtyN.value||0);TGL.forEach((l,i)=>{if(TGSEL.size?TGSEL.has(i):l.on)l.q=n});tgSub('');tgDraw()}
+function tgSameChg(){tgSameN.style.display=tgSame.checked?'':'none';if(tgSame.checked){const n=Math.max(0,+tgSameN.value||0);TGL.forEach(l=>l.q=n)}tgDraw()}
+function tgRow(e,i){if(e.target.tagName==='INPUT')return;if(!(e.ctrlKey||e.metaKey))TGSEL.clear();TGSEL.has(i)?TGSEL.delete(i):TGSEL.add(i);tgDraw()}
+function tgDraw(){if(!document.getElementById('tgBody'))return;
+ tgBody.innerHTML=TGL.length?TGL.map((l,i)=>`<tr class="${TGSEL.has(i)?'sel':''}" onclick="tgRow(event,${i})"><td style="text-align:center"><input type="checkbox" ${l.on?'checked':''} onchange="TGL[${i}].on=this.checked;tgDraw()"></td>
+  <td>${tgE(l.code)}</td><td>${tgE(l.code)}</td><td>${tgE(l.name)}</td><td style="text-align:right">${l.price?l.price.toLocaleString():'<span style="color:#c0392b">未設</span>'}</td><td>${tgE(l.color)}</td><td>${tgE(l.size)}</td>
+  <td>${tgE(l.batch)}</td><td>${tgE(l.vendor)}</td><td>${tgE(l.date)}</td>
+  <td style="text-align:center"><input class="q" type="number" min="0" value="${l.q}" ${tgSame.checked?'disabled':''} onchange="TGL[${i}].q=Math.max(0,+this.value||0);tgDraw()"></td><td class="muted">${tgE(l.bc)}</td></tr>`).join('')
+  :'<tr><td colspan="12" class="muted" style="padding:30px;text-align:center">按「添加」掃條碼／輸入貨號，或按「匯入」從單據、TXT 帶入</td></tr>';
+ tgAll.checked=TGL.length>0&&TGL.every(l=>l.on);
+ const P=TGL.filter(l=>l.on&&l.q>0);tgSum.textContent=`共 ${TGL.length} 個條碼，勾選列印 ${P.length} 個、${P.reduce((s,l)=>s+l.q,0)} 張`}
+function tgPick_(){return TGL.filter(l=>l.on&&l.q>0)}
+function tgDl(name,text,mime){const b=new Blob(['﻿'+text],{type:mime||'text/plain'});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)}
+function tgStamp(){const d=new Date(),p=n=>String(n).padStart(2,'0');return `${d.getFullYear()}${p(d.getMonth()+1)}${p(d.getDate())}_${p(d.getHours())}${p(d.getMinutes())}`}
+// 匯出文本：條碼,數量（跟日曜／ERP 匯入同格式）
+function tgExpTxt(){const L=tgPick_();if(!L.length)return tgSay('沒有勾選要列印的貨品',1);const b=new Blob([L.map(l=>l.bc+','+l.q).join('\r\n')],{type:'text/plain'});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=`列印條碼_${tgStamp()}.txt`;a.click()}
+// 匯出：完整欄位 CSV（給其他標籤軟體用）
+function tgExpCsv(L){const q=v=>`"${String(v??'').replace(/"/g,'""')}"`;
+ tgDl(`列印吊牌_${tgStamp()}.csv`,[['貨號','助記碼','品名','吊牌價','顏色','尺碼','批次','供應商','進貨日期','列印數量','條碼'].join(','),...L.map(l=>[l.code,l.code,l.name,l.price,l.color,l.size,l.batch,l.vendor,l.date,l.q,l.bc].map(q).join(','))].join('\r\n'),'text/csv')}
+function tgOk(){const L=tgPick_();if(!L.length)return tgSay('沒有勾選要列印的貨品',1);
+ const mode=document.querySelector('input[name=tgMode]:checked').value;
+ if(mode==='exp'){tgExpCsv(L);return tgSay('已匯出 CSV')}
+ if(tgPrint(L)!==false)tgExpCsv(L)}
+// ---------- EAN-13 ----------
+const TG_L=['0001101','0011001','0010011','0111101','0100011','0110001','0101111','0111011','0110111','0001011'],
+ TG_G=['0100111','0110011','0011011','0100001','0011101','0111001','0000101','0010001','0001001','0010111'],
+ TG_R=['1110010','1100110','1101100','1000010','1011100','1001110','1010000','1000100','1001000','1110100'],
+ TG_P=['LLLLLL','LLGLGG','LLGGLG','LLGGGL','LGLLGG','LGGLLG','LGGGLL','LGLGLG','LGLGGL','LGGLGL'];
+function tgChk(d){let t=0;for(let i=0;i<12;i++)t+=+d[i]*(i%2?3:1);return String((10-t%10)%10)}
+function tgEan(code){if(!/^\d{13}$/.test(code)||tgChk(code)!==code[12])return '';
+ let b='101';for(let i=1;i<7;i++)b+=(TG_P[+code[0]][i-1]==='L'?TG_L:TG_G)[+code[i]];b+='01010';for(let i=7;i<13;i++)b+=TG_R[+code[i]];b+='101';
+ const m=25.4/300*4,h=7.3;let r='';for(let i=0;i<b.length;){if(b[i]==='1'){let j=i;while(b[j]==='1')j++;r+=`<rect x="${(i*m).toFixed(3)}" y="0" width="${((j-i)*m).toFixed(3)}" height="${h}"/>`;i=j}else i++}
+ const w=b.length*m;return `<svg class="bc" xmlns="http://www.w3.org/2000/svg" width="${w.toFixed(3)}mm" height="${h}mm" viewBox="0 0 ${w.toFixed(3)} ${h}" shape-rendering="crispEdges">${r}</svg>`}
+// ---------- 吊牌頁面 ----------
+const TG_CSS=`@page{size:40mm 60mm;margin:0}*{margin:0;padding:0;box-sizing:border-box}html,body{width:40mm;background:#fff}
+body{font-family:"Arial Narrow","Bahnschrift SemiCondensed",Bahnschrift,Arial,sans-serif;color:#000;-webkit-print-color-adjust:exact}
+.tag{width:40mm;height:60mm;position:relative;overflow:hidden;page-break-after:always;break-after:page}.tag:last-child{page-break-after:auto;break-after:auto}
+.row{position:absolute;left:5mm;width:33mm;border-bottom:.25mm solid #000;height:5mm;display:flex;align-items:flex-end;padding-bottom:.45mm;white-space:nowrap}
+.lab{font-size:2.55mm;line-height:1;flex:none}.val{flex:1;min-width:0;text-align:center;line-height:1}.val span{display:inline-block}
+.no .val{text-align:left;font-size:3.15mm}.color .val,.size .val{font-size:3.9mm;padding-right:2mm}.price .val{font-size:3.9mm;font-weight:bold;padding-right:5mm}
+.imp{position:absolute;left:5mm;top:35.6mm;width:32mm;font-family:"Microsoft JhengHei",sans-serif;font-size:2.15mm;line-height:2.9mm}
+.imp div{text-align:justify;text-align-last:justify;white-space:nowrap}.imp div:last-child{font-family:"Arial Narrow","Bahnschrift SemiCondensed",Arial,sans-serif;font-size:2.3mm}
+.bc{position:absolute;left:50%;transform:translateX(-50%);top:45.3mm}.num{position:absolute;top:53.1mm;width:40mm;text-align:center;font-size:3.2mm;letter-spacing:.1mm}`;
+// 太長就等比例縮小字體（不壓扁），最小到原字級 55%
+const TG_FIT=`document.querySelectorAll('.val span').forEach(sp=>{const box=sp.parentElement,cs=getComputedStyle(box);const max=box.clientWidth-(parseFloat(cs.paddingLeft)||0)-(parseFloat(cs.paddingRight)||0);const base=parseFloat(cs.fontSize);let fs=base;while(sp.getBoundingClientRect().width>max&&fs>base*.55){fs-=.2;sp.style.fontSize=fs+'px'}});`;
+function tgOne(l){const row=(c,lab,v,b)=>`<div class="row ${c}" style="top:${b-5}mm"><span class="lab">${lab}</span><div class="val"><span>${tgE(v)}</span></div></div>`;
+ return `<div class="tag">${row('no','NO.',l.code,13.5)}${row('color','COLOR.',l.color,18.6)}${row('size','SIZE.',l.size,23.6)}${row('price','PRICE.','$'+l.price,28.6)}
+ <div class="imp">${TG_IMP.map(t=>`<div>${tgE(t)}</div>`).join('')}</div>${tgEan(l.bc)}<div class="num">${tgE(l.bc)}</div></div>`}
+function tgDoc1(L,print){return `<!DOCTYPE html><html><head><meta charset="utf-8"><title>TAION 吊牌</title><style>${TG_CSS}</style></head><body>${L.map(l=>tgOne(l).repeat(print?l.q:1)).join('')}<script>${TG_FIT}${print?'document.fonts.ready.then(()=>setTimeout(()=>{print()},300));':''}<\/script></body></html>`}
+function tgPrint(L){L=L||tgPick_();if(!L.length){tgSay('沒有勾選要列印的貨品',1);return false}
+ const np=L.filter(l=>!l.price),nb=L.filter(l=>!tgEan(l.bc));
+ if(np.length&&!confirm(`有 ${np.length} 個商品沒設吊牌價（會印 $0）：\n${np.map(l=>l.code+' '+l.color+' '+l.size).join('\n')}\n\n還是要印嗎？`))return false;
+ if(nb.length&&!confirm(`有 ${nb.length} 個條碼不是有效的 EAN-13，條碼圖不會印出（只印數字）：\n${nb.map(l=>l.bc).join('\n')}\n\n還是要印嗎？`))return false;
+ const w=window.open('','tgPrint','width=420,height=640');if(!w){tgSay('瀏覽器擋住了列印視窗，請允許這個網站的彈出視窗',1);return false}
+ w.document.open();w.document.write(tgDoc1(L,true));w.document.close()}
+
 async function fetchAll(t,cols,order){let out=[],from=0;for(;;){const {data,error}=await sb.from(t).select(cols).order(order).range(from,from+999);if(error)throw error;out=out.concat(data);if(data.length<1000)break;from+=1000}return out}
 async function sbLogin(){lgErr.textContent='';lgBtn.disabled=true;lgBtn.textContent='登入中…';
  const {error}=await sb.auth.signInWithPassword({email:lgEmail.value.trim(),password:lgPw.value});
@@ -4512,9 +4675,9 @@ async function boot(){
    STOCK={};stk0.forEach(x=>{(STOCK[x.store_code]=STOCK[x.store_code]||{})[x.barcode]=x.qty})}
   if(!window.__appjs)document.querySelectorAll('script.appjs').forEach(s=>{window.__appjs=1;const n=document.createElement('script');n.textContent=s.textContent;document.body.appendChild(n)});
   meName.textContent=me.name;meRole.textContent=me.role;
-  applyUserOverrides();applyHomeOverrides();applyPoOverrides();applyInvOverrides();applyHrOverrides();applyHr2Overrides();applyHr3Overrides();applyHr4Overrides();applyHr5Overrides();applyPosOverrides();applySalesOverrides();applyRptOverrides();applyStockQOverrides();applyMobileOverrides();applyDlOverrides();applyLoanOverrides();applyEcpayOverrides();applyArOverrides();applyCtOverrides();applyTblFOverrides();applyImpOverrides();applyPosWindow();
-  const REAL=['home','products','detail','stores','store','users','acct','shop','sales','reports','stockq','mobile','import','dealer','loan','ecpay','ar','hr','hrsch','hratt','hrreq','hrset','hrpay'];let curPg='home';const tag=()=>{demoTag.style.display=REAL.includes(curPg)||curPg==='inv'?'none':''};
-  const _go=go;go=function(p){_go(p);curPg=p;tag();if(p==='acct'&&!acctFrame.src)acctFrame.src='acct.html?v=12102152'};const _di=drawInv;drawInv=function(){_di();tag()};
+  applyUserOverrides();applyHomeOverrides();applyPoOverrides();applyInvOverrides();applyHrOverrides();applyHr2Overrides();applyHr3Overrides();applyHr4Overrides();applyHr5Overrides();applyPosOverrides();applySalesOverrides();applyRptOverrides();applyStockQOverrides();applyMobileOverrides();applyDlOverrides();applyLoanOverrides();applyEcpayOverrides();applyArOverrides();applyCtOverrides();applyTblFOverrides();applyImpOverrides();applyTagOverrides();applyPosWindow();
+  const REAL=['home','products','detail','stores','store','users','acct','shop','sales','reports','stockq','mobile','import','dealer','loan','ecpay','ar','hr','hrsch','hratt','hrreq','hrset','hrpay','tag'];let curPg='home';const tag=()=>{demoTag.style.display=REAL.includes(curPg)||curPg==='inv'?'none':''};
+  const _go=go;go=function(p){_go(p);curPg=p;tag();if(p==='acct'&&!acctFrame.src)acctFrame.src='acct.html?v=12102200'};const _di=drawInv;drawInv=function(){_di();tag()};
   login.style.display='none';window.__booted=1;window.__booting=0;
  }catch(e){window.__booting=0;console.error(e);login.style.display='flex';lgErr.textContent='讀取資料失敗：'+(e.message||e)}
 }
