@@ -5002,9 +5002,9 @@ function prEdDraw(){const e=PRED,adm=prAdm(),dis=adm?'':'disabled',ms=PR_M[e.bas
  <div style="grid-column:1/3"><label>適用櫃點（都不勾＝全部櫃點）</label>${posSt.map(s=>`<label style="display:inline-flex;gap:4px;align-items:center;margin:4px 14px 0 0;font-size:13px;color:var(--text)"><input type="checkbox" style="width:auto;margin:0" ${dis} ${e.stores.includes(s.code)?'checked':''} onchange="PRED.stores=this.checked?[...PRED.stores,'${s.code}']:PRED.stores.filter(x=>x!=='${s.code}')">${esc(s.n)}</label>`).join('')||'<span class="muted">（沒有可開 POS 的櫃點）</span>'}</div></div>
  <div style="font-weight:700;margin-top:16px;color:var(--pri)">貨品範圍</div>
  <div class="grid2"><div><label>範圍類型</label><select ${dis} onchange="PRED.scope={t:this.value,v:[]};prEdDraw()">${PR_SC.map(t=>`<option ${t===e.scope.t?'selected':''}>${t}</option>`).join('')}</select></div>
- <div>${e.scope.t==='全場'?'<label>&nbsp;</label><div class="muted" style="font-size:13px;padding-top:8px">全部商品都適用</div>':e.scope.t==='貨號'?`<label>貨號（一行一個，或用逗號分隔）${prImpBtn('in',e.scope.v.length)}</label><textarea ${dis} rows="3" style="width:100%;border:1px solid var(--line);border-radius:7px;padding:8px;font-family:inherit" onchange="PRED.scope.v=this.value.split(/[\\s,，]+/).map(x=>x.trim()).filter(Boolean)">${esc(e.scope.v.join('\n'))}</textarea>`
+ <div>${e.scope.t==='全場'?'<label>&nbsp;</label><div class="muted" style="font-size:13px;padding-top:8px">全部商品都適用</div>':e.scope.t==='貨號'?'<label>&nbsp;</label><div class="muted" style="font-size:13px;padding-top:8px">在下方清單選擇貨品</div>'
   :`<label>${e.scope.t}（可複選）</label><div style="max-height:120px;overflow:auto;border:1px solid var(--line);border-radius:7px;padding:6px 8px">${sv.map(v=>`<label style="display:flex;gap:6px;align-items:center;margin:2px 0;font-size:13px;color:var(--text)"><input type="checkbox" style="width:auto;margin:0" ${dis} ${e.scope.v.includes(v)?'checked':''} onchange="PRED.scope.v=this.checked?[...PRED.scope.v,this.value]:PRED.scope.v.filter(x=>x!==this.value)" value="${esc(v)}">${esc(v)}</label>`).join('')||'<span class="muted">商品主檔沒有這個欄位的資料</span>'}</div>`}</div>
- <div style="grid-column:1/3"><label>排除貨號（選填，一行一個或逗號分隔）${prImpBtn('ex',e.excl.length)}</label><input ${dis} value="${esc(e.excl.join(', '))}" onchange="PRED.excl=this.value.split(/[\\s,，]+/).map(x=>x.trim()).filter(Boolean)"></div></div>
+ ${e.scope.t==='貨號'?prCodeList('in','貨品範圍：指定貨號'):''}${prCodeList('ex','排除貨號（選填）')}</div>
  <div style="font-weight:700;margin-top:16px;color:var(--pri)">促銷明細</div>
  <table style="margin-top:6px"><thead><tr>${single?'':`<th>${thLab}</th>`}<th>${valLab}</th>${canLoop?'<th title="勾了＝每滿一次就再折一次">迴圈</th>':''}<th>說明</th>${single||!adm?'':'<th></th>'}</tr></thead><tbody>
  ${e.tiers.map((t,i)=>`<tr>${single?'':`<td><input type="number" min="0" ${dis} value="${t.th}" style="width:120px" onchange="PRED.tiers[${i}].th=this.value===''?'':+this.value;prEdDraw()"></td>`}<td><input type="number" min="0" step="any" ${dis} value="${t.val}" style="width:120px" onchange="PRED.tiers[${i}].val=this.value===''?'':+this.value;prEdDraw()"></td>${canLoop?`<td><input type="checkbox" style="width:auto" ${dis} ${t.loop?'checked':''} onchange="PRED.tiers[${i}].loop=this.checked;prEdDraw()"></td>`:''}<td style="font-size:13px">${t.val!==''&&(single||t.th!=='')?esc(prTierTxt(e,t)):'<span class="muted">—</span>'}</td>${single||!adm?'':`<td><button class="btn sm" onclick="PRED.tiers.splice(${i},1);prEdDraw()">✕</button></td>`}</tr>`).join('')}</tbody></table>
@@ -5016,19 +5016,57 @@ function prEdDraw(){const e=PRED,adm=prAdm(),dis=adm?'':'disabled',ms=PR_M[e.bas
  <label>備註</label><input ${dis} value="${esc(e.note||'')}" oninput="PRED.note=this.value">
  <div id="prErr" style="color:var(--bad);font-size:13px;margin-top:10px"></div>
  <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px">${e.id&&adm?'<button class="btn" style="margin-right:auto;color:var(--bad)" onclick="prDel()">刪除</button>':''}<button class="btn" onclick="closeM('prM')">${adm?'取消':'關閉'}</button>${adm?'<button class="btn pri" onclick="prSave()">儲存</button>':''}</div>`}
-// 貨號／排除貨號：從 Excel／CSV／TXT 匯入（Henry 12/11）。找「貨號／款號／商品料號／條碼」欄，沒有就用第一欄；條碼會自動換成貨號
-function prImpBtn(k,n){if(!prAdm())return '';return ` <span style="float:right;display:inline-flex;gap:6px;align-items:center"><span class="muted" style="font-size:12px">${n?'已有 '+n+' 款':''}</span><button type="button" class="btn sm" onclick="prImp('${k}')">📥 匯入 Excel／CSV</button>${n?`<button type="button" class="btn sm" onclick="if(confirm('清空這個欄位的 ${n} 款貨號？')){${k==='in'?'PRED.scope.v=[]':'PRED.excl=[]'};prEdDraw()}">清空</button>`:''}</span>`}
-function prImp(k){const f=document.createElement('input');f.type='file';f.accept='.xlsx,.xls,.csv,.txt';f.onchange=async()=>{const file=f.files[0];if(!file)return;
+// 貨號／排除貨號：列表顯示＋「選擇貨品」視窗（照日曜「貨品過濾」：高級篩選／按貨號輸入／按條碼輸入／從文本匯入）（Henry 12/11）
+const prArr=k=>k==='in'?PRED.scope.v:PRED.excl;
+const prSetArr=(k,a)=>{if(k==='in')PRED.scope.v=a;else PRED.excl=a};
+const prP=c=>P.find(p=>p.code===c)||{code:c,name:'（商品主檔沒有這個貨號）'};
+function prCodeList(k,title){const a=prArr(k),adm=prAdm();
+ return `<div style="grid-column:1/3;margin-top:10px"><div style="display:flex;align-items:center;gap:8px;font-size:12px;color:var(--muted)"><span>${title}　<b style="color:var(--text)">${a.length}</b> 款</span><span style="flex:1"></span>
+  ${adm?`<button type="button" class="btn sm pri" onclick="prPick('${k}')">＋ 選擇貨品</button>${a.length?`<button type="button" class="btn sm" onclick="if(confirm('清空這 ${a.length} 款？')){prSetArr('${k}',[]);prEdDraw()}">清空</button>`:''}`:''}</div>
+  ${a.length?`<div style="max-height:190px;overflow:auto;border:1px solid var(--line);border-radius:7px;margin-top:4px"><table style="font-size:13px"><thead><tr><th>貨號</th><th>品名</th><th>品牌</th><th>年份季節</th><th style="text-align:right">吊牌價</th>${adm?'<th></th>':''}</tr></thead><tbody>
+  ${a.map((c,i)=>{const p=prP(c);return `<tr><td class="mono">${esc(c)}</td><td>${esc(p.name||'')}</td><td>${esc(p.brand||'')}</td><td>${esc(p.ys||'')}</td><td style="text-align:right">${p.price?prFmt(p.price):''}</td>${adm?`<td><a style="cursor:pointer;color:var(--muted)" onclick="prArr('${k}').splice(${i},1);prEdDraw()">✕</a></td>`:''}</tr>`}).join('')}</tbody></table></div>`
+  :`<div class="muted" style="font-size:12px;border:1px dashed var(--line);border-radius:7px;padding:10px;margin-top:4px;text-align:center">${k==='in'?'還沒選貨品':'沒有排除的貨品'}${adm?'，按「＋ 選擇貨品」':''}</div>`}</div>`}
+// ---- 選擇貨品視窗 ----
+let PK2=null;
+const PK2F=[['brand','品牌'],['cat','1級款式'],['cat2','2級款式'],['ys','年份季節'],['series','系列']];
+function prPick(k){PK2={k,m:'adv',f:{q:'',pmin:'',pmax:''},txt:'',res:[],sel:new Set(),bad:[]};
+ let m=document.getElementById('pkM');if(!m){m=document.createElement('div');m.className='modal-bg';m.id='pkM';m.style.zIndex='12';m.innerHTML='<div class="modal" id="pkMB" style="width:1060px;max-width:96vw;max-height:92vh;overflow:auto"></div>';document.body.appendChild(m)}
+ prPkRun();m.classList.add('on')}
+function prPkRun(){const s=PK2;if(s.m==='adv'){const f=s.f,q=f.q.trim().toLowerCase();
+  s.res=P.filter(p=>PK2F.every(([k])=>!f[k]||String(p[k]||'')===f[k])&&(!q||(p.code+' '+p.name+' '+(p.en||'')).toLowerCase().includes(q))&&(f.pmin===''||(+p.price||0)>=+f.pmin)&&(f.pmax===''||(+p.price||0)<=+f.pmax)).map(p=>p.code);s.bad=[]}
+ prPkDraw()}
+function prPkText(){const s=PK2,vs=s.txt.split(/[\s,，;]+/).map(x=>x.trim()).filter(Boolean),codes=P.map(p=>p.code),byBc={};POSKU.forEach(x=>byBc[x.bc]=x.code);
+ const ok=[],bad=[];vs.forEach(v=>{let c=[];if(s.m==='bc'){if(byBc[v])c=[byBc[v]]}else{const lv=v.toLowerCase();c=codes.filter(x=>x.toLowerCase()===lv);if(!c.length)c=codes.filter(x=>x.toLowerCase().startsWith(lv))}
+  if(c.length)c.forEach(x=>{if(!ok.includes(x))ok.push(x)});else if(!bad.includes(v))bad.push(v)});
+ s.res=ok;s.bad=bad;s.sel=new Set(ok);prPkDraw()}
+function prPkFile(){const f=document.createElement('input');f.type='file';f.accept='.xlsx,.xls,.csv,.txt';f.onchange=async()=>{const file=f.files[0];if(!file)return;
  try{let rows;if(/\.(xlsx|xls)$/i.test(file.name)){await impLoadLib();const wb=XLSX.read(await file.arrayBuffer(),{type:'array'});rows=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,raw:false,defval:''})}
   else{const t=await file.text();rows=t.split(/\r?\n/).map(l=>l.split(/[,\t]/))}
-  rows=rows.filter(r=>r.some(c=>String(c).trim()));if(!rows.length)return toast('檔案是空的');
+  rows=rows.filter(r=>r.some(c=>String(c).trim()));if(!rows.length)return alert('檔案是空的');
+  // 找「貨號／款號／商品料號／條碼」欄，沒有就用第一欄；條碼會自動換成貨號
   const hd=rows[0].map(c=>String(c).trim());let ci=hd.findIndex(c=>/^(貨號|款號|商品料號|商品貨號|品號|code)$/i.test(c));if(ci<0)ci=hd.findIndex(c=>/貨號|款號|料號|條碼|barcode/i.test(c));
   const hasHd=ci>=0;if(ci<0)ci=0;const codes=new Set(P.map(p=>p.code)),byBc={};POSKU.forEach(x=>byBc[x.bc]=x.code);
   const ok=[],bad=[];rows.slice(hasHd?1:0).forEach(r=>{const v=String(r[ci]??'').trim();if(!v)return;const c=codes.has(v)?v:byBc[v]||[...codes].find(x=>x.toLowerCase()===v.toLowerCase());if(c){if(!ok.includes(c))ok.push(c)}else if(!bad.includes(v))bad.push(v)});
-  if(!ok.length)return alert('檔案裡找不到任何商品主檔有的貨號。'+(bad.length?'\n\n對不到的前幾筆：'+bad.slice(0,10).join('、'):''));
-  const cur=k==='in'?PRED.scope.v:PRED.excl,add=ok.filter(c=>!cur.includes(c));if(k==='in')PRED.scope.v=cur.concat(add);else PRED.excl=cur.concat(add);prEdDraw();
-  alert(`匯入完成：新增 ${add.length} 款${ok.length-add.length?'（'+(ok.length-add.length)+' 款原本就有）':''}。`+(bad.length?`\n\n有 ${bad.length} 筆在商品主檔找不到，沒有匯入：\n${bad.slice(0,15).join('、')}${bad.length>15?'…':''}`:''))}
+  PK2.file=file.name;PK2.res=ok;PK2.bad=bad;PK2.sel=new Set(ok);prPkDraw()}
  catch(e){alert('讀取檔案失敗：'+(e.message||e))}};f.click()}
+function prPkDraw(){const s=PK2,cur=new Set(prArr(s.k)),f=s.f;
+ const opt=k=>[...new Set(P.map(p=>String(p[k]||'')).filter(Boolean))].sort();
+ const M=[['adv','高級篩選'],['code','按貨號輸入'],['bc','按條碼輸入'],['file','從文本匯入']];
+ const left=s.m==='adv'?`${PK2F.map(([k,l])=>`<label>${l}</label><select onchange="PK2.f.${k}=this.value;prPkRun()"><option value="">全部</option>${opt(k).map(v=>`<option ${f[k]===v?'selected':''}>${esc(v)}</option>`).join('')}</select>`).join('')}
+   <label>貨號／品名關鍵字</label><input value="${esc(f.q)}" oninput="PK2.f.q=this.value;clearTimeout(window.__pkq);window.__pkq=setTimeout(()=>{prPkRun();const e=document.getElementById('pkQ');if(e){e.focus();e.setSelectionRange(e.value.length,e.value.length)}},250)" id="pkQ">
+   <label>吊牌價</label><div style="display:flex;gap:6px;align-items:center"><input type="number" value="${f.pmin}" placeholder="最低" onchange="PK2.f.pmin=this.value;prPkRun()">～<input type="number" value="${f.pmax}" placeholder="最高" onchange="PK2.f.pmax=this.value;prPkRun()"></div>`
+  :s.m==='file'?`<div style="font-size:13px;line-height:1.8;margin-top:10px">選 Excel／CSV／TXT 檔：會找「貨號、款號、商品料號、條碼」欄位，找不到就用第一欄；條碼會自動換成貨號。</div><button class="btn pri" style="margin-top:10px;width:100%" onclick="prPkFile()">📂 選擇檔案</button>${s.file?`<div class="muted" style="font-size:12px;margin-top:8px">已讀取：${esc(s.file)}</div>`:''}`
+  :`<label>${s.m==='bc'?'條碼（可直接用掃描槍掃，一行一個）':'貨號（一行一個；可只打前面幾碼，例：TAION-001）'}</label><textarea id="pkT" rows="11" style="width:100%;border:1px solid var(--line);border-radius:7px;padding:8px;font-family:inherit" oninput="PK2.txt=this.value">${esc(s.txt)}</textarea><button class="btn pri" style="margin-top:8px;width:100%" onclick="prPkText()">查詢</button>`;
+ const rs=s.res.map(prP),allOn=rs.length&&rs.every(p=>s.sel.has(p.code)||cur.has(p.code));
+ document.getElementById('pkMB').innerHTML=`<h3 style="margin:0 0 10px">選擇貨品　<span class="muted" style="font-size:13px;font-weight:400">加到「${s.k==='in'?'貨品範圍':'排除貨號'}」</span></h3>
+ <div style="display:flex;gap:16px;align-items:flex-start"><div style="width:250px;flex:none"><div style="font-size:13px;font-weight:700;color:var(--pri);margin-bottom:4px">請選擇添加貨品的方式</div>
+  ${M.map(([k,l])=>`<label style="display:flex;gap:6px;align-items:center;font-size:14px;color:var(--text);margin:6px 0;cursor:pointer"><input type="radio" name="pkm" style="width:auto;margin:0" ${s.m===k?'checked':''} onchange="PK2.m='${k}';PK2.res=[];PK2.sel=new Set();PK2.bad=[];${k==='adv'?'prPkRun()':'prPkDraw()'}">${l}</label>`).join('')}
+  <div style="border-top:1px solid var(--line);margin-top:8px;padding-top:4px">${left}</div></div>
+ <div style="flex:1;min-width:0"><div style="display:flex;align-items:center;gap:8px;font-size:13px;margin-bottom:6px"><span>找到 <b>${rs.length}</b> 款，已勾 <b style="color:var(--pri)">${s.sel.size}</b> 款</span>${s.bad.length?`<span style="color:var(--bad)">｜ ${s.bad.length} 筆對不到：${esc(s.bad.slice(0,6).join('、'))}${s.bad.length>6?'…':''}</span>`:''}</div>
+  <div style="height:440px;overflow:auto;border:1px solid var(--line);border-radius:7px"><table style="font-size:13px"><thead><tr><th style="width:34px"><input type="checkbox" style="width:auto;margin:0" ${allOn?'checked':''} onchange="PK2.res.forEach(c=>{if(!prArr(PK2.k).includes(c)){this.checked?PK2.sel.add(c):PK2.sel.delete(c)}});prPkDraw()"></th><th>貨號</th><th>品名</th><th>品牌</th><th>1級款式</th><th>年份季節</th><th>系列</th><th style="text-align:right">吊牌價</th></tr></thead><tbody>
+  ${rs.map(p=>{const had=cur.has(p.code);return `<tr style="${had?'opacity:.5':''}" onclick="if(${had})return;PK2.sel.has('${p.code}')?PK2.sel.delete('${p.code}'):PK2.sel.add('${p.code}');prPkDraw()" class="click"><td><input type="checkbox" style="width:auto;margin:0;pointer-events:none" ${had||s.sel.has(p.code)?'checked':''} ${had?'disabled':''}></td><td class="mono">${esc(p.code)}</td><td>${esc(p.name||'')}${had?' <span class="muted" style="font-size:11px">（已在清單）</span>':''}</td><td>${esc(p.brand||'')}</td><td>${esc(p.cat||'')}</td><td>${esc(p.ys||'')}</td><td>${esc(p.series||'')}</td><td style="text-align:right">${p.price?prFmt(p.price):''}</td></tr>`}).join('')||`<tr><td colspan="8" class="muted" style="text-align:center;padding:30px">${s.m==='adv'?'沒有符合條件的商品':'用左邊的方式找貨品'}</td></tr>`}</tbody></table></div></div></div>
+ <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px"><button class="btn" onclick="closeM('pkM')">關閉</button><button class="btn pri" ${s.sel.size?'':'disabled'} onclick="prPkOK()">確定選擇（${s.sel.size} 款）</button></div>`}
+function prPkOK(){const a=prArr(PK2.k),add=[...PK2.sel].filter(c=>!a.includes(c));prSetArr(PK2.k,a.concat(add));closeM('pkM');prEdDraw();toast('已加入 '+add.length+' 款')}
 async function prSave(){const e=PRED,err=t=>{document.getElementById('prErr').textContent='⚠ '+t};
  const single=e.basis==='單品'||e.basis==='單一價';e.name=e.name.trim();
  if(!e.name)return err('請填促銷名稱');if(!e.d_from||!e.d_to||e.d_from>e.d_to)return err('有效日期不對');if(e.t_from>e.t_to)return err('促銷時段不對');if(!e.days.length)return err('促銷日至少勾一天');
@@ -5150,7 +5188,7 @@ async function boot(){
   meName.textContent=me.name;meRole.textContent=me.role;
   applyUserOverrides();applyHomeOverrides();applyPoOverrides();applyInvOverrides();applyHrOverrides();applyHr2Overrides();applyHr3Overrides();applyHr4Overrides();applyHr5Overrides();applyPosOverrides();applySalesOverrides();applyRptOverrides();applyStockQOverrides();applyMobileOverrides();applyDlOverrides();applyLoanOverrides();applyEcpayOverrides();applyArOverrides();applyCtOverrides();applyTblFOverrides();applyImpOverrides();applyTagOverrides();applyInvRptOverrides();applyHelpOverrides();applyPosWindow();applyPromoOverrides();applyNavCollapse();
   const REAL=['home','products','detail','stores','store','users','acct','shop','sales','reports','stockq','mobile','import','dealer','loan','ecpay','ar','hr','hrsch','hratt','hrreq','hrset','hrpay','tag','invrpt','ivpsi','ivavail','ivhist','ivstruct','promo'];let curPg='home';const tag=()=>{demoTag.style.display=REAL.includes(curPg)||curPg==='inv'?'none':''};
-  const _go=go;go=function(p){_go(p);curPg=p;tag();if(p==='acct'&&!acctFrame.src)acctFrame.src='acct.html?v=12110149'};const _di=drawInv;drawInv=function(){_di();tag()};
+  const _go=go;go=function(p){_go(p);curPg=p;tag();if(p==='acct'&&!acctFrame.src)acctFrame.src='acct.html?v=12110151'};const _di=drawInv;drawInv=function(){_di();tag()};
   login.style.display='none';window.__booted=1;window.__booting=0;try{sessGuard()}catch(e){console.warn(e)}
  }catch(e){window.__booting=0;console.error(e);login.style.display='flex';lgErr.textContent='讀取資料失敗：'+(e.message||e)}
 }
