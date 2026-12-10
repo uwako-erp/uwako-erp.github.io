@@ -3456,20 +3456,26 @@ function hrDraw(){const L=hrRows();hrCnt.textContent=`共 ${L.length} 人`;
   <td style="text-align:right">${x.pay_type==='時薪'?(+x.hourly?hrN(x.hourly)+' /時':''):(+x.base_pay?hrN(x.base_pay):'')}</td><td>${x.hire_date||'<span class="muted">未填</span>'}</td><td>${hrYears(x.hire_date,x.status==='離職'?x.leave_date:null)}</td><td>${pill(x.status)}</td><td style="font-size:12px">${p?hrE(p.email||p.name):'<span class="muted">—</span>'}</td></tr>`}).join(''):'<tr><td colspan="12" class="muted">沒有符合的員工</td></tr>';
  if(typeof tblF==='function')tblF(hrT,'hr',{})}
 // ── 新增／修改視窗 ──
-const HRF=[ // [欄位, 標題, 類型, 選項/說明, 區塊]
- ['emp_no','工號 *','text','例 UW104','基本資料'],['name','姓名 *','text','','基本資料'],['en_name','英文名','text','','基本資料'],['gender','性別','sel',['','女','男'],'基本資料'],
- ['id_no','身分證／居留證號','text','','基本資料'],['birthday','生日','date','','基本資料'],['nationality','國籍','sel',['本國','外籍'],'基本資料'],['status','狀態','sel',['在職','留職停薪','離職'],'基本資料'],
- ['dept','部門','dept','','任職'],['title','職稱','title','','任職'],['store','所屬店倉','store','','任職'],['emp_type','雇用類型','sel',['正職','兼職','約聘','實習'],'任職'],
- ['hire_date','到職日','date','','任職'],['leave_date','離職日','date','','任職'],['profile_id','ERP 登入帳號','prof','','任職'],
- ['pay_type','計薪方式','sel',['月薪','時薪'],'薪資'],['base_pay','月薪','num','','薪資'],['hourly','時薪','num','','薪資'],
+const HRF=[ // [欄位, 標題, 類型, 選項/說明, 分頁]（12/10 照 NUEIP 員工資料分頁）
+ ['emp_no','工號 *','text','例 UW104','基本資料'],['name','姓名 *','text','','基本資料'],['en_name','英文名／護照拼音','text','','基本資料'],['gender','性別','sel',['','女','男'],'基本資料'],
+ ['birthday','生日','date','','基本資料'],['marital','婚姻狀態','sel',['','未婚','已婚','離婚','分居','喪偶'],'基本資料'],['nationality','國籍','sel',['本國','外籍'],'基本資料'],['ethnic','身分族群','sel',['','一般','原住民','華僑','外籍配偶','外籍員工'],'基本資料'],
+ ['id_no','身分證／居留證號','text','','基本資料'],['passport_no','護照號碼','text','','基本資料'],['military','兵役狀態','sel',['','役畢','免役','未役','待役'],'基本資料'],['discharge_date','退伍日期','date','','基本資料'],
+ ['disability','身心障礙','sel',['','無','輕度','中度','重度','極重度'],'基本資料'],['disability_note','身心障礙說明','text','','基本資料'],
+ ['phone','手機','text','','聯絡資料'],['tel_office','公司電話','text','','聯絡資料'],['tel_ext','分機','text','','聯絡資料'],['tel_home','住家電話','text','','聯絡資料'],
+ ['email','Email','text','','聯絡資料'],['reg_address','戶籍地址','text','','聯絡資料'],['address','通訊地址','text','','聯絡資料'],
+ ['emer_name','緊急聯絡人 1','text','','聯絡資料'],['emer_rel','關係','text','','聯絡資料'],['emer_phone','電話','text','','聯絡資料'],['emer2_name','緊急聯絡人 2','text','','聯絡資料'],['emer2_rel','關係','text','','聯絡資料'],['emer2_phone','電話','text','','聯絡資料'],
+ ['status','在職狀態','sel',['在職','留職停薪','離職'],'職務年資'],['dept','部門','dept','','職務年資'],['title','職稱','title','','職務年資'],['store','所屬店倉','store','','職務年資'],
+ ['emp_type','員工類型','sel',['正職','兼職','約聘','實習'],'職務年資'],['hire_date','到職日','date','','職務年資'],['att_start','考勤計算起日','date','空白＝到職日','職務年資'],['leave_date','離職日','date','','職務年資'],
+ ['leave_reason','離職原因','text','','職務年資'],['seniority_adj','年資調整（天）','num','可填負數','職務年資'],['profile_id','ERP 登入帳號','prof','','職務年資'],
+ ['pay_type','計薪方式','sel',['月薪','時薪'],'薪資'],['base_pay','月薪（本薪）','num','','薪資'],['hourly','時薪','num','','薪資'],['pay_method','發放方式','sel',['轉帳','現金'],'薪資'],
+ ['bank_code','銀行代號','text','例 812','薪資'],['bank_name','銀行名稱','text','例 台新銀行','薪資'],['bank_branch','分行','text','','薪資'],['bank_acc','帳號','text','','薪資'],['bank_holder','戶名','text','空白＝本人','薪資'],
  ['labor_ins','加勞保','bool','','勞健保'],['health_ins','加健保','bool','','勞健保'],['ins_labor','勞保投保薪資','num','','勞健保'],['ins_health','健保投保金額','num','','勞健保'],
- ['ins_pension','勞退月提繳工資','num','','勞健保'],['pension_self','勞退自提 %','num','0～6','勞健保'],['health_deps','健保眷屬人數','num','','勞健保'],
- ['bank_code','銀行代號','text','例 812','薪轉帳戶'],['bank_name','銀行名稱','text','例 台新銀行','薪轉帳戶'],['bank_branch','分行','text','','薪轉帳戶'],['bank_acc','帳號','text','','薪轉帳戶'],['bank_holder','戶名','text','','薪轉帳戶'],
- ['phone','手機','text','','聯絡方式'],['email','Email','text','','聯絡方式'],['address','通訊地址','text','','聯絡方式'],['reg_address','戶籍地址','text','','聯絡方式'],
- ['emer_name','緊急聯絡人','text','','聯絡方式'],['emer_rel','關係','text','','聯絡方式'],['emer_phone','緊急聯絡電話','text','','聯絡方式'],
- ['note','備註','area','','備註']];
-const HRLOG=['dept','title','store','emp_type','pay_type','base_pay','hourly','status','hire_date','leave_date','ins_labor','ins_health','ins_pension','pension_self','labor_ins','health_ins'];
-async function hrOpen(id){const x=id?HRE.find(e=>e.id===id):{status:'在職',emp_type:'正職',pay_type:'月薪',nationality:'本國',labor_ins:true,health_ins:true,allowances:[],emp_no:hrNextNo()};if(!x)return;HRCUR=JSON.parse(JSON.stringify(x));
+ ['ins_pension','勞退月提繳工資','num','','勞健保'],['pension_co','勞退單位提繳 %','num','預設 6','勞健保'],['pension_self','勞退自提 %','num','0～6','勞健保'],['occ_rate','職災保險費率 %','num','預設 0.19','勞健保'],
+ ['education','學歷','area','例：2010–2014 輔仁大學 企管系 畢業','學歷技能'],['experience','工作經歷','area','例：2018–2022 某公司 店長','學歷技能'],
+ ['skill_lang','語言能力','text','','學歷技能'],['skill_tool','擅長工具','text','','學歷技能'],['certs','證照','text','','學歷技能'],
+ ['note','人資備註','area','','備註'],['mgr_note','主管備註','area','','備註']];
+const HRLOG=['dept','title','store','emp_type','pay_type','base_pay','hourly','pay_method','bank_acc','status','hire_date','leave_date','leave_reason','ins_labor','ins_health','ins_pension','pension_self','labor_ins','health_ins'];
+async function hrOpen(id){if(!HRPI){const {data}=await sb.from('hr_pay_items').select('*').order('sort');HRPI=data||[]}const x=id?HRE.find(e=>e.id===id):{status:'在職',emp_type:'正職',pay_type:'月薪',nationality:'本國',labor_ins:true,health_ins:true,allowances:[],emp_no:hrNextNo()};if(!x)return;HRCUR=JSON.parse(JSON.stringify(x));
  let w=document.getElementById('hrWin');if(!w){w=document.createElement('div');w.id='hrWin';w.className='modal-bg';document.body.appendChild(w);document.addEventListener('keydown',e=>{if(e.key==='Escape')w.classList.remove('on')})}
  const ip='border:1px solid var(--line);border-radius:6px;padding:7px;font-family:inherit;font-size:14px;width:100%;box-sizing:border-box';
  const used=new Set(HRE.filter(e=>e.id!==x.id&&e.profile_id).map(e=>e.profile_id));
@@ -3486,28 +3492,38 @@ async function hrOpen(id){const x=id?HRE.find(e=>e.id===id):{status:'在職',emp
  const secs=[...new Set(HRF.map(f=>f[4]))];
  const al=(x.allowances||[]).map((a,i)=>hrAlRow(a,i,ip)).join('');
  w.innerHTML=`<div class="modal" style="width:900px;max-width:96vw;max-height:92vh;overflow:auto"><div style="display:flex;align-items:center"><h3 style="margin:0">${id?'員工資料　'+hrE(x.emp_no+' '+x.name):'新增員工'}</h3><span style="flex:1"></span><button class="btn sm" onclick="hrWin.classList.remove('on')">✕</button></div>
-  ${secs.map(s=>`<h4 style="margin:16px 0 8px;border-bottom:1px solid var(--line);padding-bottom:4px">${s}</h4><div style="display:grid;grid-template-columns:repeat(4,1fr);gap:10px">${HRF.filter(f=>f[4]===s).map(ctl).join('')}</div>
-   ${s==='薪資'?`<div style="margin-top:10px"><div class="muted" style="font-size:12px;margin-bottom:4px">每月固定津貼（伙食津貼、職務加給、交通津貼…）</div><div id="hrAl">${al}</div><button class="btn sm" type="button" onclick="hrAlAdd()">＋ 新增津貼</button></div>
+  <div class="hrTabs" style="display:flex;gap:4px;flex-wrap:wrap;margin:12px 0 4px;border-bottom:2px solid var(--line)">${secs.concat(id?['異動紀錄']:[]).map((s,k)=>`<a onclick="hrTab('${s}')" data-t="${s}" style="cursor:pointer;padding:7px 12px;border-radius:8px 8px 0 0;font-size:14px;${k?'':'background:var(--pri);color:#fff'}">${k+1}.${s}</a>`).join('')}</div>
+  ${secs.map((s,k)=>`<div class="hrSec" data-s="${s}" style="${k?'display:none':''}"><div style="display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:10px">${HRF.filter(f=>f[4]===s).map(ctl).join('')}</div>
+   ${s==='薪資'?`<div style="margin-top:10px"><div class="muted" style="font-size:12px;margin-bottom:4px">每月固定加項（從「薪資科目」選，例：伙食津貼、職務津貼、店長津貼）</div><datalist id="hrPiL">${(HRPI||[]).filter(p=>p.t==='加'&&p.active&&p.name!=='本薪').map(p=>`<option value="${hrE(p.name)}">`).join('')}</datalist><div id="hrAl">${al}</div><button class="btn sm" type="button" onclick="hrAlAdd()">＋ 新增津貼</button></div>
     <div style="margin-top:14px"><div class="muted" style="font-size:12px;margin-bottom:4px">業績獎金（櫃點抽成）：勾選可以抽哪個櫃點的<b>當月總業績</b>、抽成比率（抽成＝業績 ÷ 1.05 × 抽成 %）；可以加好幾個櫃點。「門檻」＝業績達到才算（不填＝從 0 開始抽），「達標加給」＝達到門檻再加的固定金額。只上部分期間的人填「起日～迄日」，就只加總這段期間的每日業績。同一櫃點可以設好幾級，取達到的最高一級。</div>
     <div style="display:flex;gap:8px;font-size:12px;color:var(--muted);margin-bottom:4px"><span style="flex:2">櫃點</span><span style="flex:1.5">起日（空白＝月初）</span><span style="flex:1.5">迄日（空白＝月底）</span><span style="flex:1;text-align:right">抽成 %</span><span style="flex:1.3;text-align:right">業績門檻</span><span style="flex:1.2;text-align:right">達標加給</span><span style="width:34px"></span></div>
     <div id="hrBn"></div><button class="btn sm" type="button" onclick="hrBnAdd()">＋ 新增櫃點抽成</button></div>`:''}
-   ${s==='任職'&&id?`<div style="margin-top:12px"><div class="muted" style="font-size:12px;margin-bottom:4px">職務歷程（調職紀錄）：每次換櫃點、部門、職稱或員工類型加一列（開始日期起算，結束日期自動＝下一列開始的前一天）。存檔時「部門／職稱／所屬店倉」會自動改成最新生效的那一列；業績獎金沒填日期時，也會照這裡判斷在哪個櫃點的期間。</div>
+   ${s==='職務年資'&&id?`<div style="margin-top:12px"><div class="muted" style="font-size:12px;margin-bottom:4px">職務歷程（調職紀錄）：每次換櫃點、部門、職稱或員工類型加一列（開始日期起算，結束日期自動＝下一列開始的前一天）。存檔時「部門／職稱／所屬店倉」會自動改成最新生效的那一列；業績獎金沒填日期時，也會照這裡判斷在哪個櫃點的期間。</div>
     <div style="display:flex;gap:8px;font-size:12px;color:var(--muted);margin-bottom:4px"><span style="flex:1.3">開始日期</span><span style="flex:1">結束日期</span><span style="flex:1.4">部門</span><span style="flex:1.6">櫃點</span><span style="flex:1.2">職稱</span><span style="flex:1">員工類型</span><span style="flex:1.5">備註</span><span style="flex:1.1">修改人</span><span style="width:34px"></span></div>
     <div id="hrPo"></div><button class="btn sm" type="button" onclick="hrPoAdd()">＋ 新增調職</button></div>`:''}
-   ${s==='勞健保'?'<div class="muted" style="font-size:12px;margin-top:6px">投保級距表、自付額與公司負擔會在第 4 段「勞健保」自動帶出；現在先填投保金額。</div>':''}`).join('')}
-  ${id?`<h4 style="margin:16px 0 8px;border-bottom:1px solid var(--line);padding-bottom:4px">異動紀錄</h4><div id="hrLog" class="muted" style="font-size:13px">讀取中…</div>`:''}
+   ${s==='勞健保'?`<div class="muted" style="font-size:12px;margin-top:6px">投保級距表、自付額與公司負擔會在第 4 段「勞健保」自動帶出；現在先填投保金額。</div>
+    <div style="margin-top:14px"><div class="muted" style="font-size:12px;margin-bottom:4px">眷屬資料（勾「加健保」的人數會自動算成健保眷屬人數）</div>
+    <div style="display:flex;gap:8px;font-size:12px;color:var(--muted);margin-bottom:4px"><span style="flex:1.3">姓名</span><span style="flex:1">關係</span><span style="flex:.8">性別</span><span style="flex:1.4">身分證</span><span style="flex:1.3">生日</span><span style="flex:.8">加健保</span><span style="flex:1.5">備註</span><span style="width:34px"></span></div>
+    <div id="hrDp"></div><button class="btn sm" type="button" onclick="hrDpAdd()">＋ 新增眷屬</button></div>`:''}</div>`).join('')}
+  ${id?`<div class="hrSec" data-s="異動紀錄" style="display:none;margin-top:10px"><div id="hrLog" class="muted" style="font-size:13px">讀取中…</div></div>`:''}
   <div id="hrErr" style="color:var(--bad);font-size:13px;min-height:18px;margin-top:10px"></div>
   <div style="display:flex;gap:10px;align-items:center">${id?`<label class="muted" style="font-size:13px">薪資／職務異動生效日 <input type="date" id="hrEff" value="${TODAY()}" style="border:1px solid var(--line);border-radius:6px;padding:5px"></label>`:''}<span style="flex:1"></span><button class="btn" onclick="hrWin.classList.remove('on')">取消</button><button class="btn pri" id="hrOk" onclick="hrSave()">儲存</button></div></div>`;
  w.classList.add('on');
+ HRDP0=[];if(id){const {data:dp}=await sb.from('hr_dependents').select('*').eq('emp_id',id).order('id');HRDP0=dp||[]}{const el=document.getElementById('hrDp');if(el)el.innerHTML=HRDP0.map(hrDpRow).join('')}
  HRPO0=[];if(id){const {data:po}=await sb.from('hr_postings').select('*').eq('emp_id',id).order('eff_date');HRPO0=po||[];const el=document.getElementById('hrPo');if(el){el.innerHTML=HRPO0.map(hrPoRow).join('');hrPoEnd()}}
  HRBN0=[];if(id){const {data:bn}=await sb.from('hr_bonus_rules').select('*').eq('emp_id',id).maybeSingle();if(bn&&bn.active)HRBN0=(bn.tiers||[]).map(t=>({...t,store:t.store||bn.store}))}
  {const el=document.getElementById('hrBn');if(el)el.innerHTML=HRBN0.map(t=>hrBnRow(t)).join('')}
  if(id){const {data,error}=await sb.from('hr_changes').select('*').eq('emp_id',id).order('at',{ascending:false}).limit(100);const el=document.getElementById('hrLog');if(!el)return;
-  const nm=k=>k==='posting'?'調職紀錄':k==='bonus'?'業績獎金':(HRF.find(f=>f[0]===k)||[k,k])[1].replace(' *','');
+  const nm=k=>k==='pay_method'?'發放方式':k==='posting'?'調職紀錄':k==='bonus'?'業績獎金':(HRF.find(f=>f[0]===k)||[k,k])[1].replace(' *','');
   el.innerHTML=error?'讀取失敗：'+hrE(error.message):data.length?`<table style="font-size:13px"><thead><tr><th>生效日</th><th>欄位</th><th>原本</th><th>改成</th><th>修改人</th><th>修改時間</th></tr></thead><tbody>${data.map(c=>`<tr><td>${c.eff_date||''}</td><td>${hrE(nm(c.field))}</td><td>${hrE(hrShow(c.field,c.old_val))}</td><td>${hrE(hrShow(c.field,c.new_val))}</td><td>${hrE(c.by_name||'')}</td><td>${String(c.at).slice(0,16).replace('T',' ')}</td></tr>`).join('')}</tbody></table>`:'還沒有異動紀錄'}}
 function hrShow(k,v){if(v==null||v==='')return '（空白）';if(k==='dept')return hrDept(v);if(k==='store')return hrStore(v);if(k==='labor_ins'||k==='health_ins')return v==='true'?'是':'否';return v}
-const hrAlRow=(a,i,ip)=>`<div style="display:flex;gap:8px;margin-bottom:6px" class="hrAlR"><input class="hrAlN" value="${hrE(a.name||'')}" placeholder="津貼名稱" style="${ip||''};flex:2"><input class="hrAlA" value="${a.amt?hrN(a.amt):''}" placeholder="金額" inputmode="decimal" style="${ip||''};flex:1;text-align:right"><button class="btn sm" type="button" onclick="this.parentNode.remove()">✕</button></div>`;
-let HRBN0=[],HRPO0=[];
+const hrAlRow=(a,i,ip)=>`<div style="display:flex;gap:8px;margin-bottom:6px" class="hrAlR"><input class="hrAlN" list="hrPiL" value="${hrE(a.name||'')}" placeholder="選或打科目名稱" onchange="const p=(HRPI||[]).find(x=>x.name===this.value),m=this.parentNode.querySelector('.hrAlA');if(p&&+p.default_amt&&!m.value)m.value=hrN(p.default_amt)" style="${ip||''};flex:2"><input class="hrAlA" value="${a.amt?hrN(a.amt):''}" placeholder="金額" inputmode="decimal" style="${ip||''};flex:1;text-align:right"><button class="btn sm" type="button" onclick="this.parentNode.remove()">✕</button></div>`;
+let HRBN0=[],HRPO0=[],HRDP0=[],HRPI=null;
+function hrTab(s){document.querySelectorAll('#hrWin .hrSec').forEach(x=>x.style.display=x.dataset.s===s?'':'none');document.querySelectorAll('#hrWin .hrTabs a').forEach(a=>{const on=a.dataset.t===s;a.style.background=on?'var(--pri)':'';a.style.color=on?'#fff':''})}
+const hrDpRow=d=>`<div class="hrDpR" style="display:flex;gap:8px;margin-bottom:6px;align-items:center"><input class="hrDpN" value="${hrE(d.name||'')}" style="${hrBnIp};flex:1.3"><select class="hrDpL" style="${hrBnIp};flex:1">${['','配偶','父','母','子','女','祖父母','孫子女','兄弟姊妹','其他'].map(x=>`<option ${x===(d.rel||'')?'selected':''}>${x}</option>`).join('')}</select>
+ <select class="hrDpG" style="${hrBnIp};flex:.8">${['','女','男'].map(x=>`<option ${x===(d.gender||'')?'selected':''}>${x}</option>`).join('')}</select><input class="hrDpI" value="${hrE(d.id_no||'')}" style="${hrBnIp};flex:1.4"><input class="hrDpB" type="date" value="${d.birthday||''}" style="${hrBnIp};flex:1.3">
+ <label style="flex:.8;text-align:center"><input type="checkbox" class="hrDpH" ${d.health_ins===false?'':'checked'}></label><input class="hrDpM" value="${hrE(d.note||'')}" style="${hrBnIp};flex:1.5"><button class="btn sm" type="button" onclick="this.parentNode.remove()">✕</button></div>`;
+function hrDpAdd(){document.getElementById('hrDp').insertAdjacentHTML('beforeend',hrDpRow({health_ins:true}))}
 const hrPoRow=p=>`<div class="hrPoR" data-by="${hrE(p.by_name||'')}" data-at="${hrE(p.at||'')}" style="display:flex;gap:8px;margin-bottom:6px;align-items:center"><input class="hrPoE" type="date" value="${p.eff_date||''}" onchange="hrPoEnd()" style="${hrBnIp};flex:1.3"><span class="hrPoX muted" style="flex:1;font-size:13px"></span>
  <select class="hrPoD" style="${hrBnIp};flex:1.4"><option value=""></option>${HRD.filter(d=>d.active||d.code===p.dept).map(d=>`<option value="${d.code}" ${d.code===p.dept?'selected':''}>${hrE(d.name.trim())}</option>`).join('')}</select>
  <select class="hrPoS" style="${hrBnIp};flex:1.6"><option value="">總公司</option>${HRS.filter(s=>s.active||s.code===p.store).map(s=>`<option value="${s.code}" ${s.code===p.store?'selected':''}>${hrE(s.name)}</option>`).join('')}</select>
@@ -3534,6 +3550,8 @@ async function hrSave(){const err=document.getElementById('hrErr');err.textConte
  if(o.pension_self<0||o.pension_self>6)return err.textContent='勞退自提要在 0～6% 之間';
  if(o.status==='離職'&&!o.leave_date)return err.textContent='狀態是離職，請填離職日';
  if(o.pay_type==='時薪'&&!o.hourly&&o.status==='在職')return err.textContent='計薪方式是時薪，請填時薪';
+ const dp=[...document.querySelectorAll('#hrWin .hrDpR')].map(r=>({name:r.querySelector('.hrDpN').value.trim(),rel:r.querySelector('.hrDpL').value||null,gender:r.querySelector('.hrDpG').value||null,id_no:r.querySelector('.hrDpI').value.trim().toUpperCase()||null,birthday:r.querySelector('.hrDpB').value||null,health_ins:r.querySelector('.hrDpH').checked,note:r.querySelector('.hrDpM').value.trim()||null})).filter(d=>d.name);
+ if(dp.length||HRDP0.length)o.health_deps=dp.filter(d=>d.health_ins).length;
  const po=[...document.querySelectorAll('#hrWin .hrPoR')].map(r=>({eff_date:r.querySelector('.hrPoE').value||null,dept:r.querySelector('.hrPoD').value||null,store:r.querySelector('.hrPoS').value||null,title:r.querySelector('.hrPoT').value.trim()||null,emp_type:r.querySelector('.hrPoY').value||null,note:r.querySelector('.hrPoN').value.trim()||null,_by:r.dataset.by||null,_at:r.dataset.at||null})).sort((x,y)=>String(x.eff_date).localeCompare(String(y.eff_date)));
  if(po.some(p=>!p.eff_date))return err.textContent='調職紀錄每一列都要填生效日';if(new Set(po.map(p=>p.eff_date)).size<po.length)return err.textContent='調職紀錄有兩列生效日一樣';
  const poNow=po.filter(p=>p.eff_date<=TODAY()).pop();if(poNow&&hrPoTxt(po)!==hrPoTxt(HRPO0)){o.dept=poNow.dept;o.store=poNow.store;if(poNow.title)o.title=poNow.title;if(poNow.emp_type)o.emp_type=poNow.emp_type}
@@ -3547,6 +3565,8 @@ async function hrSave(){const err=document.getElementById('hrErr');err.textConte
  const eff=(document.getElementById('hrEff')||{}).value||TODAY();
  const ch=old.id?HRLOG.filter(k=>String(old[k]??'')!==String(o[k]??'')).map(k=>({emp_id:old.id,field:k,old_val:old[k]==null?null:String(old[k]),new_val:o[k]==null?null:String(o[k]),eff_date:eff,by_name:ME.name})):[{emp_id:r.data.id,field:'status',old_val:null,new_val:'新增員工（'+o.status+'）',eff_date:o.hire_date||TODAY(),by_name:ME.name}];
  const eid=old.id||r.data.id;
+ const dpK=d=>[d.name,d.rel,d.gender,d.id_no,d.birthday,d.health_ins,d.note].join('|');
+ if(dp.map(dpK).join('§')!==HRDP0.map(dpK).join('§')){await sb.from('hr_dependents').delete().eq('emp_id',eid);if(dp.length){const {error:de}=await sb.from('hr_dependents').insert(dp.map(d=>({...d,emp_id:eid})));if(de)return err.textContent='員工已存，但眷屬資料儲存失敗：'+de.message}}
  const poK=p=>[p.eff_date,p.dept,p.store,p.title,p.emp_type,p.note].join('|');
  if(old.id&&po.map(poK).join('§')!==HRPO0.map(poK).join('§')){await sb.from('hr_postings').delete().eq('emp_id',eid);
   if(po.length){const {error:pe}=await sb.from('hr_postings').insert(po.map(({_by,_at,...p})=>{const same=HRPO0.find(q=>poK(q)===poK(p));return {...p,emp_id:eid,by_name:same?same.by_name:ME.name,at:same?same.at:new Date().toISOString()}}));if(pe)return err.textContent='員工已存，但調職紀錄儲存失敗：'+pe.message}
@@ -4073,7 +4093,7 @@ async function boot(){
   meName.textContent=me.name;meRole.textContent=me.role;
   applyUserOverrides();applyHomeOverrides();applyPoOverrides();applyInvOverrides();applyHrOverrides();applyHr2Overrides();applyHr3Overrides();applyPosOverrides();applySalesOverrides();applyRptOverrides();applyStockQOverrides();applyMobileOverrides();applyDlOverrides();applyLoanOverrides();applyEcpayOverrides();applyArOverrides();applyCtOverrides();applyTblFOverrides();applyImpOverrides();applyPosWindow();
   const REAL=['home','products','detail','stores','store','users','acct','shop','sales','reports','stockq','mobile','import','dealer','loan','ecpay','ar','hr','hrsch','hratt','hrreq','hrset','hrpay'];let curPg='home';const tag=()=>{demoTag.style.display=REAL.includes(curPg)||curPg==='inv'?'none':''};
-  const _go=go;go=function(p){_go(p);curPg=p;tag();if(p==='acct'&&!acctFrame.src)acctFrame.src='acct.html?v=12101946'};const _di=drawInv;drawInv=function(){_di();tag()};
+  const _go=go;go=function(p){_go(p);curPg=p;tag();if(p==='acct'&&!acctFrame.src)acctFrame.src='acct.html?v=12101957'};const _di=drawInv;drawInv=function(){_di();tag()};
   login.style.display='none';window.__booted=1;window.__booting=0;
  }catch(e){window.__booting=0;console.error(e);login.style.display='flex';lgErr.textContent='讀取資料失敗：'+(e.message||e)}
 }
