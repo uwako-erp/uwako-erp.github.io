@@ -4557,7 +4557,13 @@ function tgSub(w){tgSubAdd.style.display=w==='add'?'block':'none';tgSubImp.style
 function tgSay(t,bad){tgMsg.innerHTML=t?`<div style="padding:6px 10px;margin-bottom:8px;border-radius:6px;font-size:13px;background:${bad?'#fdecea':'#eef6ff'};color:${bad?'#c0392b':'#1f5fa8'}">${t}</div>`:''}
 // 條碼 → 商品資料
 function tgByBc(bc){for(const p of (window.__P||[]))for(let ci=0;ci<p.b.length;ci++){const si=p.b[ci].indexOf(bc);if(si>=0)return {bc,code:p.code,name:p.name||'',color:p.colors[ci][1],size:p.sizes[si],price:+p.price||0}}return null}
-function tgAdd(bc,q,src){q=+q||0;if(q<=0)return true;src=src||{};const x=TGL.find(l=>l.bc===bc&&(l.batch||'')===(src.batch||''));if(x){x.q+=q;return true}
+// 沒指定來源單據時：依條碼找最近一次收貨單（收貨日期），再找採購單；批次＝採購單批次名稱（如 26AW-01），沒有就用單號
+function tgSrcOf(bc){const PO=window.__PO||[],poRef=n=>{const p=PO.find(x=>x.no===n);return p&&p.ref?p.ref:''};
+ const rv=tgDocs().filter(d=>d.type==='收貨'&&d.lines&&d.lines.some(l=>l.bc===bc)).sort((a,b)=>(b.rdate||b.date).localeCompare(a.rdate||a.date))[0];
+ if(rv)return {batch:poRef(rv.po)||rv.no,vendor:rv.vendor||'',date:rv.rdate||rv.date||''};
+ const po=PO.filter(d=>d.lines&&d.lines.some(l=>l.bc===bc)).sort((a,b)=>b.date.localeCompare(a.date))[0];
+ return po?{batch:po.ref||po.no,vendor:po.vendor||'',date:po.eta||po.date||''}:{}}
+function tgAdd(bc,q,src){q=+q||0;if(q<=0)return true;src=src||tgSrcOf(bc);const x=TGL.find(l=>l.bc===bc&&(l.batch||'')===(src.batch||''));if(x){x.q+=q;return true}
  const o=tgByBc(bc);if(!o)return false;TGL.push({on:true,...o,q,batch:src.batch||'',vendor:src.vendor||'',date:src.date||''});return true}
 function tgFind(){const q=tgQ.value.trim();if(!q)return;tgPick.innerHTML='';tgSay('');
  if(/^\d{8,14}$/.test(q)){if(!tgAdd(q,1))tgSay('找不到條碼 '+tgE(q),1);tgQ.value='';tgDraw();tgQ.focus();return}
@@ -4679,7 +4685,7 @@ async function boot(){
   meName.textContent=me.name;meRole.textContent=me.role;
   applyUserOverrides();applyHomeOverrides();applyPoOverrides();applyInvOverrides();applyHrOverrides();applyHr2Overrides();applyHr3Overrides();applyHr4Overrides();applyHr5Overrides();applyPosOverrides();applySalesOverrides();applyRptOverrides();applyStockQOverrides();applyMobileOverrides();applyDlOverrides();applyLoanOverrides();applyEcpayOverrides();applyArOverrides();applyCtOverrides();applyTblFOverrides();applyImpOverrides();applyTagOverrides();applyPosWindow();
   const REAL=['home','products','detail','stores','store','users','acct','shop','sales','reports','stockq','mobile','import','dealer','loan','ecpay','ar','hr','hrsch','hratt','hrreq','hrset','hrpay','tag'];let curPg='home';const tag=()=>{demoTag.style.display=REAL.includes(curPg)||curPg==='inv'?'none':''};
-  const _go=go;go=function(p){_go(p);curPg=p;tag();if(p==='acct'&&!acctFrame.src)acctFrame.src='acct.html?v=12102207'};const _di=drawInv;drawInv=function(){_di();tag()};
+  const _go=go;go=function(p){_go(p);curPg=p;tag();if(p==='acct'&&!acctFrame.src)acctFrame.src='acct.html?v=12102212'};const _di=drawInv;drawInv=function(){_di();tag()};
   login.style.display='none';window.__booted=1;window.__booting=0;
  }catch(e){window.__booting=0;console.error(e);login.style.display='flex';lgErr.textContent='讀取資料失敗：'+(e.message||e)}
 }
