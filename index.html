@@ -1894,6 +1894,7 @@ function renderHomeTodo(){const box=document.getElementById('homeTodo');if(!box)
  if(noPr)L.push(`⚠️ <b>${noPr}</b> 款沒有吊牌價`);
  if(noBc)L.push(`⚠️ <b>${noBc}</b> 款沒有任何條碼`);
  if(isSysAdmin())noMgr.forEach(s=>L.push(`ℹ️ 「${esc(s.n)}」尚未指定店長 <a href="#" onclick="go('users');return false">去設定</a>`));
+ if(typeof lnTodo==='function')L.unshift(...lnTodo());
  box.innerHTML=L.map(x=>`<div>${x}</div>`).join('')||'<div class="muted">目前沒有待處理的事 👍</div>';
  k4.textContent=noPh+noPr+noBc}
 function renderHome(){renderHomeTodo();renderHomeLog()}
@@ -3114,6 +3115,81 @@ function dlExport(){const R=dlRows(),rows=[['單號','日期','單別','客戶',
  const t='﻿'+rows.map(r=>r.map(v=>`"${String(v??'').replace(/"/g,'""')}"`).join(',')).join('\r\n'),a=document.createElement('a');
  a.href=URL.createObjectURL(new Blob([t],{type:'text/csv'}));a.download='經銷出貨明細_'+TODAY()+'.csv';a.click()}
 
+// ===== 融資還款（12/10）：OA／L/C 融資清單（來自收貨單自動傳票 2111）＋還款登記 → 自動支出傳票 =====
+let LOANS=null,LPAYS=null,LBANKS=null;
+const lnCan=()=>!!ME&&['系統管理員','會計'].includes(ME.role);
+const lnN=v=>(+v||0).toLocaleString('en-US',{maximumFractionDigits:2});
+const lnE=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const lnDays=d=>Math.round((new Date(d+'T00:00:00')-new Date(TODAY()+'T00:00:00'))/864e5);
+function applyLoanOverrides(){if(document.getElementById('p-loan')||!lnCan())return;
+ const ac=document.querySelector('#nav a[data-p="acct"]');const a=document.createElement('a');a.dataset.p='loan';a.textContent='🏦 融資還款';a.onclick=()=>go('loan');if(ac)ac.after(a);
+ const sec=document.createElement('section');sec.className='page';sec.id='p-loan';
+ sec.innerHTML=`<div style="display:flex;align-items:center;gap:10px;margin-bottom:10px;flex-wrap:wrap"><span class="muted" style="font-size:13px">收貨單付款方式選 L/C、O/A 的部分，審核後自動記成 2111 短期借款（到期＝收貨日＋180 天）。到期還款在這裡登記，會自動產生支出傳票：借 短期借款＋利息＋手續費（＋匯差）／貸 還款帳戶。</span><span style="flex:1"></span><button class="btn sm" onclick="lnLoad(true)">↻ 重新讀取</button></div>
+ <div id="lnSum" style="margin-bottom:10px"></div>
+ <div class="card" style="padding:0;overflow:auto"><table><thead><tr><th>收貨單</th><th>批次</th><th>方式</th><th>借款日</th><th>到期日</th><th style="text-align:right">剩餘天數</th><th style="text-align:right">外幣本金</th><th style="text-align:right">借款（台幣帳面）</th><th style="text-align:right">已還本金</th><th style="text-align:right">未還本金</th><th style="text-align:right">已付利息</th><th></th></tr></thead><tbody id="lnList"></tbody></table></div>
+ <h3 style="margin:18px 0 8px">還款紀錄</h3>
+ <div class="card" style="padding:0;overflow:auto"><table><thead><tr><th>還款日</th><th>收貨單</th><th>還款帳戶</th><th style="text-align:right">沖銷本金</th><th style="text-align:right">實付本金</th><th style="text-align:right">外幣／匯率</th><th style="text-align:right">利息</th><th style="text-align:right">手續費</th><th style="text-align:right">匯差</th><th style="text-align:right">合計付出</th><th>備註</th><th>登記人</th><th></th></tr></thead><tbody id="lnPays"></tbody></table></div>`;
+ const ref=document.getElementById('p-acct');ref.parentNode.insertBefore(sec,ref.nextSibling);
+ const _g=go;go=function(p){_g(p);if(p==='loan'){ttl.textContent='融資還款';document.querySelectorAll('#nav a[data-p]').forEach(x=>x.classList.toggle('on',x.dataset.p==='loan'));if(typeof demoTag!=='undefined')demoTag.style.display='none';lnLoad()}};
+ lnLoad(false,true)}
+async function lnLoad(force,quiet){if(LOANS&&!force)return lnDraw();
+ try{const [{data:l,error:e1},{data:p,error:e2},{data:b,error:e3}]=await Promise.all([sb.rpc('acct_loan_list'),sb.from('acct_loan_pays').select('*').order('date',{ascending:false}),sb.from('acct_banks').select('*').eq('active',true).order('code')]);
+  if(e1||e2||e3)throw e1||e2||e3;LOANS=l||[];LPAYS=p||[];LBANKS=b||[];lnDraw();if(typeof renderHomeTodo==='function')renderHomeTodo()}
+ catch(e){if(!quiet)document.getElementById('lnList').innerHTML=`<tr><td colspan="12" style="color:var(--bad)">讀取失敗：${lnE(e.message||e)}</td></tr>`}}
+function lnBankName(acc){const b=(LBANKS||[]).find(x=>x.acc===acc);return b?b.name:acc}
+function lnDraw(){const lt=document.getElementById('lnList');if(!lt)return;
+ const open=LOANS.filter(x=>+x.twd-(+x.paid)>0.5),tot=open.reduce((a,x)=>a+(+x.twd-(+x.paid)),0),soon=open.filter(x=>lnDays(x.due)<=30);
+ lnSum.innerHTML=`<span class="pill p-pri" style="padding:6px 12px">未還本金 $${lnN(Math.round(tot))}（${open.length} 筆）</span> ${soon.length?`<span class="pill p-bad" style="padding:6px 12px">30 天內到期或已逾期 ${soon.length} 筆</span>`:''}`;
+ lt.innerHTML=LOANS.length?LOANS.map(x=>{const left=+x.twd-(+x.paid),d=lnDays(x.due),done=left<=0.5;
+  return `<tr><td class="mono">${x.loan}</td><td>${lnE(x.ref||'')}</td><td>${lnE(x.kind||'')}</td><td>${x.date}</td><td>${x.due}</td>
+   <td style="text-align:right;${done?'':d<0?'color:var(--bad);font-weight:700':d<=30?'color:var(--warn);font-weight:700':''}">${done?'—':d<0?'逾期 '+(-d)+' 天':d+' 天'}</td>
+   <td style="text-align:right">${x.fx?lnE(x.cur||'')+' '+lnN(x.fx):''}</td><td style="text-align:right">${lnN(x.twd)}</td><td style="text-align:right">${lnN(x.paid)}</td>
+   <td style="text-align:right;font-weight:700">${done?'<span class="pill p-ok">已還清</span>':lnN(Math.round(left))}</td><td style="text-align:right">${lnN(x.interest)}</td>
+   <td>${done?'':`<button class="btn sm pri" onclick="lnPay('${x.loan}')">登記還款</button>`}</td></tr>`}).join(''):'<tr><td colspan="12" class="muted">目前沒有融資（收貨單付款方式選 L/C、O/A 才會出現）</td></tr>';
+ document.getElementById('lnPays').innerHTML=LPAYS.length?LPAYS.map(p=>{const paid=Math.round(p.paid_twd??p.principal),fx=paid-Math.round(p.principal);
+  return `<tr><td>${p.date}</td><td class="mono">${p.loan}</td><td>${lnE(lnBankName(p.bank))}</td><td style="text-align:right">${lnN(p.principal)}</td><td style="text-align:right">${lnN(paid)}</td><td style="text-align:right">${p.fx_amt?lnN(p.fx_amt)+' × '+p.fx_rate:''}</td>
+   <td style="text-align:right">${lnN(p.interest)}</td><td style="text-align:right">${lnN(p.fee)}</td><td style="text-align:right;${fx>0?'color:var(--bad)':fx<0?'color:var(--ok)':''}">${fx?lnN(fx):''}</td>
+   <td style="text-align:right;font-weight:700">${lnN(paid+Math.round(+p.interest)+Math.round(+p.fee))}</td><td class="muted" style="font-size:12px">${lnE(p.memo||'')}</td><td style="font-size:12px">${lnE(p.by_name||'')}</td>
+   <td><a style="cursor:pointer;color:var(--bad);font-size:12px" onclick="lnDel(${p.id})">刪除</a></td></tr>`}).join(''):'<tr><td colspan="13" class="muted">還沒有還款紀錄</td></tr>'}
+function lnPay(no){const x=LOANS.find(l=>l.loan===no);if(!x)return;const left=Math.round(+x.twd-(+x.paid)),fxLeft=x.fx?Math.round((x.fx*(left/(+x.twd)))*100)/100:'';
+ let w=document.getElementById('lnWin');if(!w){w=document.createElement('div');w.id='lnWin';w.className='modal-bg';w.onclick=e=>{if(e.target===w)w.classList.remove('on')};document.body.appendChild(w)}
+ const ip='border:1px solid var(--line);border-radius:6px;padding:7px;font-family:inherit;font-size:14px;width:100%;box-sizing:border-box';
+ const F=(lab,h,span)=>`<div style="grid-column:span ${span||1}"><div class="muted" style="font-size:12px;margin-bottom:3px">${lab}</div>${h}</div>`;
+ w.innerHTML=`<div class="modal" style="width:640px"><div style="display:flex;align-items:center"><h3 style="margin:0">登記還款　${no}${x.ref?' '+lnE(x.ref):''}</h3><span style="flex:1"></span><button class="btn sm" onclick="lnWin.classList.remove('on')">✕</button></div>
+  <div class="muted" style="font-size:13px;margin:8px 0 12px">${lnE(x.kind)}・到期 ${x.due}・未還本金帳面 $${lnN(left)}${x.fx?`（約 ${lnE(x.cur)} ${lnN(fxLeft)}，借款匯率 ${x.rate}）`:''}</div>
+  <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:10px">
+   ${F('還款日期',`<input type="date" id="lnD" style="${ip}" value="${TODAY()}">`)}
+   ${F('還款帳戶',`<select id="lnB" style="${ip}">${(LBANKS||[]).filter(b=>b.acc!=='1111').concat((LBANKS||[]).filter(b=>b.acc==='1111')).map(b=>`<option value="${b.acc}" ${b.acc==='1113'?'selected':''}>${lnE(b.name)}（${b.acc}）</option>`).join('')}</select>`)}
+   ${F('沖銷本金（台幣帳面，預設剩餘全額）',`<input id="lnP" style="${ip}" value="${left}" oninput="lnCalc()">`)}
+   ${F('外幣本金（選填）',`<input id="lnFx" style="${ip}" value="${fxLeft}" oninput="lnCalc(1)">`)}
+   ${F('還款匯率（選填，外幣借款填這個會自動算實付本金）',`<input id="lnR" style="${ip}" placeholder="例 31.25" oninput="lnCalc(1)">`)}
+   ${F('實付本金台幣（空白＝等於沖銷本金）',`<input id="lnPT" style="${ip}" oninput="lnCalc()">`)}
+   ${F('利息',`<input id="lnI" style="${ip}" value="0" oninput="lnCalc()">`)}
+   ${F('銀行手續費',`<input id="lnF" style="${ip}" value="0" oninput="lnCalc()">`)}
+   ${F('備註',`<input id="lnM" style="${ip}" placeholder="例：合庫 OA 到期還款">`,2)}</div>
+  <div id="lnPrev" style="margin-top:12px;font-size:13px;background:#f6f8fb;border-radius:8px;padding:10px"></div>
+  <div id="lnErr" style="color:var(--bad);font-size:13px;min-height:18px;margin-top:6px"></div>
+  <div style="display:flex;justify-content:flex-end;gap:10px"><button class="btn" onclick="lnWin.classList.remove('on')">取消</button><button class="btn pri" id="lnOk" onclick="lnSave('${no}')">登記並產生傳票</button></div></div>`;
+ w.classList.add('on');lnCalc()}
+const lnV=id=>{const v=String(document.getElementById(id).value||'').replace(/,/g,'').trim();return v===''?null:+v};
+function lnCalc(fromFx){const fx=lnV('lnFx'),r=lnV('lnR');if(fromFx&&fx&&r)lnPT.value=Math.round(fx*r);
+ const p=lnV('lnP')||0,pt=lnV('lnPT')??p,i=lnV('lnI')||0,f=lnV('lnF')||0,d=Math.round(pt)-Math.round(p);
+ lnPrev.innerHTML=`<b>傳票預覽</b><br>借 2111 短期借款 ${lnN(Math.round(p))}${i?`<br>借 7511 利息費用 ${lnN(Math.round(i))}`:''}${f?`<br>借 6129 手續費 ${lnN(Math.round(f))}`:''}${d>0?`<br>借 7521 匯兌損失 ${lnN(d)}`:''}<br>　貸 ${lnE(lnBankName(lnB.value))} ${lnN(Math.round(pt)+Math.round(i)+Math.round(f))}${d<0?`<br>　貸 7121 匯兌利益 ${lnN(-d)}`:''}`}
+async function lnSave(no){const e=document.getElementById('lnErr'),x=LOANS.find(l=>l.loan===no),left=Math.round(+x.twd-(+x.paid));e.textContent='';
+ const p=lnV('lnP');if(!p||p<=0)return e.textContent='請填沖銷本金';if(p>left+0.5)return e.textContent=`沖銷本金不能超過未還 ${lnN(left)}`;
+ if(!lnD.value)return e.textContent='請填還款日期';
+ const row={loan:no,date:lnD.value,bank:lnB.value,principal:p,paid_twd:lnV('lnPT'),fx_amt:lnV('lnFx'),fx_rate:lnV('lnR'),interest:lnV('lnI')||0,fee:lnV('lnF')||0,memo:lnM.value.trim()||null,by_name:ME.name};
+ lnOk.disabled=true;const {error}=await sb.from('acct_loan_pays').insert(row);lnOk.disabled=false;
+ if(error)return e.textContent='登記失敗：'+error.message;
+ if(typeof logChange==='function')await logChange(null,'會計：融資還款',`${no} 本金 ${lnN(p)} 利息 ${lnN(row.interest)}`);
+ lnWin.classList.remove('on');toast('已登記還款，會計傳票已自動產生');lnLoad(true)}
+async function lnDel(id){const p=LPAYS.find(x=>x.id===id);if(!p||!window.confirm(`刪除 ${p.date} ${p.loan} 的還款紀錄？對應的會計傳票也會一起刪掉`))return;
+ const {error}=await sb.from('acct_loan_pays').delete().eq('id',id);if(error)return toast('刪除失敗：'+error.message);
+ if(typeof logChange==='function')await logChange(null,'會計：刪除融資還款',`${p.loan} ${p.date}`);toast('已刪除');lnLoad(true)}
+// 首頁待處理：融資 30 天內到期提醒（只有管理員、會計看得到）
+function lnTodo(){if(!LOANS)return [];return LOANS.filter(x=>+x.twd-(+x.paid)>0.5&&lnDays(x.due)<=30).map(x=>{const d=lnDays(x.due);
+ return `🏦 融資 <b>${x.loan}${x.ref?' '+lnE(x.ref):''}</b> ${d<0?`<b style="color:var(--bad)">已逾期 ${-d} 天</b>`:`<b>${d}</b> 天後到期（${x.due}）`}，未還 $${lnN(Math.round(+x.twd-(+x.paid)))} <a href="#" onclick="go('loan');return false">去登記</a>`})}
+
 async function fetchAll(t,cols,order){let out=[],from=0;for(;;){const {data,error}=await sb.from(t).select(cols).order(order).range(from,from+999);if(error)throw error;out=out.concat(data);if(data.length<1000)break;from+=1000}return out}
 async function sbLogin(){lgErr.textContent='';lgBtn.disabled=true;lgBtn.textContent='登入中…';
  const {error}=await sb.auth.signInWithPassword({email:lgEmail.value.trim(),password:lgPw.value});
@@ -3151,8 +3227,8 @@ async function boot(){
    STOCK={};stk0.forEach(x=>{(STOCK[x.store_code]=STOCK[x.store_code]||{})[x.barcode]=x.qty})}
   if(!window.__appjs)document.querySelectorAll('script.appjs').forEach(s=>{window.__appjs=1;const n=document.createElement('script');n.textContent=s.textContent;document.body.appendChild(n)});
   meName.textContent=me.name;meRole.textContent=me.role;
-  applyUserOverrides();applyHomeOverrides();applyPoOverrides();applyInvOverrides();applyPosOverrides();applySalesOverrides();applyRptOverrides();applyStockQOverrides();applyMobileOverrides();applyDlOverrides();applyTblFOverrides();applyImpOverrides();
-  const REAL=['home','products','detail','stores','store','users','acct','shop','sales','reports','stockq','mobile','import','dealer'];let curPg='home';const tag=()=>{demoTag.style.display=REAL.includes(curPg)||(curPg==='inv'&&invMode!=='count')?'none':''};
+  applyUserOverrides();applyHomeOverrides();applyPoOverrides();applyInvOverrides();applyPosOverrides();applySalesOverrides();applyRptOverrides();applyStockQOverrides();applyMobileOverrides();applyDlOverrides();applyLoanOverrides();applyTblFOverrides();applyImpOverrides();
+  const REAL=['home','products','detail','stores','store','users','acct','shop','sales','reports','stockq','mobile','import','dealer','loan'];let curPg='home';const tag=()=>{demoTag.style.display=REAL.includes(curPg)||(curPg==='inv'&&invMode!=='count')?'none':''};
   const _go=go;go=function(p){_go(p);curPg=p;tag();if(p==='acct'&&!acctFrame.src)acctFrame.src='acct.html'};const _di=drawInv;drawInv=function(){_di();tag()};
   login.style.display='none';window.__booted=1;window.__booting=0;
  }catch(e){window.__booting=0;console.error(e);login.style.display='flex';lgErr.textContent='讀取資料失敗：'+(e.message||e)}
