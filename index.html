@@ -3652,7 +3652,7 @@ async function schCopy(){const prev=h2Shift(SCM,-1),E=h2Act().filter(s=>SCSTORE=
 // ════════ 出勤紀錄 ════════
 let ATA=null,ATB=null,ATE='',ATBAD=false;
 async function attDraw(){if(!ATA){const m=h2M(new Date());ATA=m+'-01';ATB=hcD(new Date())}await h2Range(ATA,ATB);
- const E=H2.staff.filter(s=>!ATE||s.id===+ATE);let L=hcRange(E,ATA,ATB,H2.sch,H2.pun,H2.req,H2.sh,H2.cfg).filter(o=>!(o.st.length===1&&(o.st[0]==='—'||HC_OFF[o.code]===o.st[0])));
+ const E=H2.staff.filter(s=>ATE==='all'?true:ATE?s.id===+ATE:s.status!=='離職');let L=hcRange(E,ATA,ATB,H2.sch,H2.pun,H2.req,H2.sh,H2.cfg).filter(o=>!(o.st.length===1&&(o.st[0]==='—'||HC_OFF[o.code]===o.st[0])));
  if(ATBAD)L=L.filter(o=>o.st.some(s=>/曠職|缺卡|遲到|早退|未排班/.test(s)));
  const sum={};hcRange(E,ATA,ATB,H2.sch,H2.pun,H2.req,H2.sh,H2.cfg).forEach(o=>{const s=sum[o.emp.id]=sum[o.emp.id]||{e:o.emp,days:0,work:0,late:0,lateN:0,early:0,miss:0,abs:0,leave:0,ot:0};
   if(o.in||o.out)s.days++;s.work+=o.work;if(o.late){s.lateN++;s.late+=o.late}s.early+=o.early;if(o.st.includes('缺卡'))s.miss++;if(o.st.some(x=>/曠職/.test(x)))s.abs++;s.leave+=o.leave;s.ot+=o.ot});
@@ -3661,7 +3661,7 @@ async function attDraw(){if(!ATA){const m=h2M(new Date());ATA=m+'-01';ATB=hcD(ne
  document.getElementById('p-hratt').innerHTML=`<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px">
    <input type="date" value="${ATA}" style="${h2Ip}" onchange="ATA=this.value;attDraw()"> ～ <input type="date" value="${ATB}" style="${h2Ip}" onchange="ATB=this.value;attDraw()">
    <button class="btn sm" onclick="const m=h2M(new Date());ATA=m+'-01';ATB=h2MEnd(m);attDraw()">本月</button><button class="btn sm" onclick="const m=h2Shift(h2M(new Date()),-1);ATA=m+'-01';ATB=h2MEnd(m);attDraw()">上月</button>
-   <select style="${h2Ip}" onchange="ATE=this.value;attDraw()"><option value="">全部員工</option>${H2.staff.map(s=>`<option value="${s.id}" ${+ATE===s.id?'selected':''}>${h2E(s.emp_no+' '+s.name)}</option>`).join('')}</select>
+   <select style="${h2Ip}" onchange="ATE=this.value;attDraw()"><option value="">在職員工</option><option value="all" ${ATE==='all'?'selected':''}>全部員工（含離職）</option>${[...H2.staff].sort((x,y)=>(x.status==='離職')-(y.status==='離職')).map(s=>`<option value="${s.id}" ${+ATE===s.id?'selected':''}>${h2E(s.emp_no+' '+s.name)}${s.status==='離職'?'（離職）':''}</option>`).join('')}</select>
    <label style="font-size:13px"><input type="checkbox" ${ATBAD?'checked':''} onchange="ATBAD=this.checked;attDraw()"> 只看異常</label><span style="flex:1"></span>
    ${h2Adm()?'<button class="btn sm" onclick="attPunch()">＋ 補登打卡</button>':''}<button class="btn sm" onclick="attExport()">⬇ 匯出 Excel</button></div>
   <h3 style="margin:4px 0 8px">彙總</h3><div class="card" style="padding:0;overflow:auto;margin-bottom:14px"><table><thead><tr><th>員工</th><th style="text-align:right">出勤天數</th><th style="text-align:right">實際工時</th><th style="text-align:right">遲到</th><th style="text-align:right">早退</th><th style="text-align:right">缺卡</th><th style="text-align:right">曠職</th><th style="text-align:right">請假</th><th style="text-align:right">超時</th></tr></thead>
@@ -3819,7 +3819,7 @@ async function boot(){
   meName.textContent=me.name;meRole.textContent=me.role;
   applyUserOverrides();applyHomeOverrides();applyPoOverrides();applyInvOverrides();applyHrOverrides();applyHr2Overrides();applyPosOverrides();applySalesOverrides();applyRptOverrides();applyStockQOverrides();applyMobileOverrides();applyDlOverrides();applyLoanOverrides();applyEcpayOverrides();applyArOverrides();applyCtOverrides();applyTblFOverrides();applyImpOverrides();applyPosWindow();
   const REAL=['home','products','detail','stores','store','users','acct','shop','sales','reports','stockq','mobile','import','dealer','loan','ecpay','ar','hr','hrsch','hratt','hrreq','hrset'];let curPg='home';const tag=()=>{demoTag.style.display=REAL.includes(curPg)||curPg==='inv'?'none':''};
-  const _go=go;go=function(p){_go(p);curPg=p;tag();if(p==='acct'&&!acctFrame.src)acctFrame.src='acct.html?v=12101906'};const _di=drawInv;drawInv=function(){_di();tag()};
+  const _go=go;go=function(p){_go(p);curPg=p;tag();if(p==='acct'&&!acctFrame.src)acctFrame.src='acct.html?v=12101914'};const _di=drawInv;drawInv=function(){_di();tag()};
   login.style.display='none';window.__booted=1;window.__booting=0;
  }catch(e){window.__booting=0;console.error(e);login.style.display='flex';lgErr.textContent='讀取資料失敗：'+(e.message||e)}
 }
