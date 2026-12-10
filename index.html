@@ -2302,6 +2302,16 @@ async function posLoad(st){
 function posPrintRc(re){const s=window.__RC;if(!s)return;const w=window.open('','_blank','width=420,height=700');if(!w)return alert('瀏覽器擋住了列印視窗，請允許彈出視窗');
  w.document.write(`<ht${''}ml><he${''}ad><title>${s.no}</title><style>body{font-family:'Noto Sans TC',sans-serif;font-size:12px;width:280px;margin:8px}.pz-rc{line-height:1.6}</style></head><body>${rcHtml(re?{...s,reprint:1}:s)}<script>window.onload=()=>{window.print()}<\/script></bo${''}dy></ht${''}ml>`);w.document.close()}
 
+// ---- POS 改成另開新視窗（Henry 12/10）：主畫面按「POS 收銀」開獨立視窗（同一個登入），POS 視窗裡「回 ERP」＝關掉視窗 ----
+function applyPosWindow(){
+ const isPos=new URLSearchParams(location.search).get('pos')==='1';
+ if(!isPos){const a=[...document.querySelectorAll('#nav a')].find(x=>(x.getAttribute('onclick')||'').includes('openPOS'));
+  if(a){a.removeAttribute('onclick');a.onclick=e=>{e.preventDefault();const w=window.open(location.pathname+'?pos=1','uwakoPOS','width=1400,height=900');if(w)w.focus();else openPOS()}}
+  return}
+ document.title='POS 收銀｜宇河子 ERP';
+ const _close=closePOS;closePOS=function(){_close();if(window.opener&&!window.opener.closed){try{window.opener.focus()}catch(e){}}window.close()};
+ setTimeout(()=>openPOS(),0)}
+
 // ===== 銷售單（12/9）：日曜匯入、POS、電商的銷售全部在這裡查 =====
 let SAL=null,SALCUR=null,SALL={},SALCH='門市';
 function applySalesOverrides(){
@@ -3290,7 +3300,7 @@ async function boot(){
    STOCK={};stk0.forEach(x=>{(STOCK[x.store_code]=STOCK[x.store_code]||{})[x.barcode]=x.qty})}
   if(!window.__appjs)document.querySelectorAll('script.appjs').forEach(s=>{window.__appjs=1;const n=document.createElement('script');n.textContent=s.textContent;document.body.appendChild(n)});
   meName.textContent=me.name;meRole.textContent=me.role;
-  applyUserOverrides();applyHomeOverrides();applyPoOverrides();applyInvOverrides();applyPosOverrides();applySalesOverrides();applyRptOverrides();applyStockQOverrides();applyMobileOverrides();applyDlOverrides();applyLoanOverrides();applyEcpayOverrides();applyTblFOverrides();applyImpOverrides();
+  applyUserOverrides();applyHomeOverrides();applyPoOverrides();applyInvOverrides();applyPosOverrides();applySalesOverrides();applyRptOverrides();applyStockQOverrides();applyMobileOverrides();applyDlOverrides();applyLoanOverrides();applyEcpayOverrides();applyTblFOverrides();applyImpOverrides();applyPosWindow();
   const REAL=['home','products','detail','stores','store','users','acct','shop','sales','reports','stockq','mobile','import','dealer','loan','ecpay'];let curPg='home';const tag=()=>{demoTag.style.display=REAL.includes(curPg)||(curPg==='inv'&&invMode!=='count')?'none':''};
   const _go=go;go=function(p){_go(p);curPg=p;tag();if(p==='acct'&&!acctFrame.src)acctFrame.src='acct.html'};const _di=drawInv;drawInv=function(){_di();tag()};
   login.style.display='none';window.__booted=1;window.__booting=0;
