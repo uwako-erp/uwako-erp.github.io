@@ -3263,6 +3263,77 @@ async function ecDel(id){const x=ECP.find(r=>r.id===id);if(!x||!window.confirm(`
  const {error}=await sb.from('acct_ecpay').delete().eq('id',id);if(error)return toast('刪除失敗：'+error.message);
  if(typeof logChange==='function')await logChange(null,'會計：刪除綠界'+x.kind,x.inv_no||x.date);toast('已刪除');ecLoad(true)}
 
+// ===== 應收收款（12/10）：勾選同一客戶的應收（經銷出貨、A11 新光三越月營收…）→ 登記收款 → 自動收入傳票 =====
+let ARL=null,ARR=null,ARB=null,ARSEL=new Set(),ARHIDE=true;
+const arCan=()=>!!ME&&['系統管理員','會計'].includes(ME.role);
+const arN=v=>(+v||0).toLocaleString('en-US',{maximumFractionDigits:0});
+const arE=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const arDays=d=>d?Math.round((new Date(TODAY()+'T00:00:00')-new Date(d+'T00:00:00'))/864e5):null;
+const arMemo=x=>String(x.memo||'').replace('（ERP 自動）','');
+function applyArOverrides(){if(document.getElementById('p-ar')||!arCan())return;
+ const ref=document.querySelector('#nav a[data-p="acct"]');const a=document.createElement('a');a.dataset.p='ar';a.textContent='💰 應收收款';a.onclick=()=>go('ar');if(ref)ref.after(a);
+ const sec=document.createElement('section');sec.className='page';sec.id='p-ar';
+ sec.innerHTML=`<div style="display:flex;align-items:center;gap:10px;margin-bottom:10px;flex-wrap:wrap"><span class="muted" style="font-size:13px">經銷出貨、A11 營收審核後會自動記 1141 應收帳款。客戶付款時勾選要沖的應收（同一客戶可一次勾多筆）→「登記收款」，自動產生收入傳票；百貨撥款扣的專櫃抽成、手續費也在這裡一起記。</span><span style="flex:1"></span>
+  <label style="font-size:13px"><input type="checkbox" checked onchange="ARHIDE=this.checked;arDraw()"> 只看未收</label><button class="btn sm" onclick="arLoad(true)">↻ 重新讀取</button><button class="btn sm pri" id="arGo" onclick="arForm()" disabled>登記收款</button></div>
+ <div id="arSum" style="margin-bottom:10px"></div>
+ <div class="card" style="padding:0;overflow:auto"><table><thead><tr><th></th><th>客戶</th><th>應收來源</th><th>入帳日</th><th>到期日</th><th style="text-align:right">帳齡</th><th style="text-align:right">應收</th><th style="text-align:right">已收</th><th style="text-align:right">未收</th><th>傳票</th></tr></thead><tbody id="arList"></tbody></table></div>
+ <h3 style="margin:18px 0 8px">收款紀錄</h3>
+ <div class="card" style="padding:0;overflow:auto"><table><thead><tr><th>收款日</th><th>客戶</th><th>沖銷內容</th><th style="text-align:right">沖銷應收</th><th style="text-align:right">實收入帳</th><th>入帳帳戶</th><th style="text-align:right">專櫃抽成</th><th style="text-align:right">手續費</th><th style="text-align:right">其他扣款</th><th>備註</th><th>登記人</th><th></th></tr></thead><tbody id="arRc"></tbody></table></div>`;
+ const pg=document.getElementById('p-acct');pg.parentNode.insertBefore(sec,pg.nextSibling);
+ const _g=go;go=function(p){_g(p);if(p==='ar'){ttl.textContent='應收收款';document.querySelectorAll('#nav a[data-p]').forEach(x=>x.classList.toggle('on',x.dataset.p==='ar'));if(typeof demoTag!=='undefined')demoTag.style.display='none';arLoad()}}}
+async function arLoad(force){if(ARL&&!force)return arDraw();
+ try{const [a,b,c]=await Promise.all([sb.rpc('acct_ar_list'),sb.from('acct_ar_rcpts').select('*').order('date',{ascending:false}),sb.from('acct_banks').select('*').eq('active',true).order('code')]);
+  for(const r of [a,b,c])if(r.error)throw r.error;ARL=a.data||[];ARR=b.data||[];ARB=c.data||[];ARSEL=new Set([...ARSEL].filter(k=>ARL.some(x=>x.ref===k&&+x.amt-(+x.got)>0.5)));arDraw()}
+ catch(e){document.getElementById('arList').innerHTML=`<tr><td colspan="10" style="color:var(--bad)">讀取失敗：${arE(e.message||e)}</td></tr>`}}
+const arBank=acc=>((ARB||[]).find(b=>b.acc===acc)||{}).name||acc;
+function arDraw(){const L=ARL.filter(x=>!ARHIDE||+x.amt-(+x.got)>0.5),open=ARL.filter(x=>+x.amt-(+x.got)>0.5),tot=open.reduce((a,x)=>a+(+x.amt-(+x.got)),0),over=open.filter(x=>x.due&&arDays(x.due)>0);
+ const byP={};open.forEach(x=>{byP[x.pname||x.partner]=(byP[x.pname||x.partner]||0)+(+x.amt-(+x.got))});
+ arSum.innerHTML=`<span class="pill p-pri" style="padding:6px 12px">未收合計 $${arN(tot)}</span> ${over.length?`<span class="pill p-bad" style="padding:6px 12px">已逾期 ${over.length} 筆 $${arN(over.reduce((a,x)=>a+(+x.amt-(+x.got)),0))}</span>`:''} <span class="muted" style="font-size:12px;margin-left:8px">${Object.entries(byP).map(([k,v])=>`${arE(k)} $${arN(v)}`).join('　')}</span>`;
+ const selP=[...ARSEL].map(k=>(ARL.find(x=>x.ref===k)||{}).partner)[0];
+ arList.innerHTML=L.length?L.map(x=>{const left=+x.amt-(+x.got),done=left<=0.5,d=arDays(x.due),dis=done||(selP&&selP!==x.partner);
+  return `<tr><td><input type="checkbox" ${ARSEL.has(x.ref)?'checked':''} ${dis?'disabled':''} title="${dis&&!done?'一次只能沖同一個客戶':''}" onchange="if(this.checked)ARSEL.add('${x.ref}');else ARSEL.delete('${x.ref}');arDraw()"></td>
+   <td>${arE(x.pname||x.partner)}</td><td>${arE(arMemo(x))}</td><td>${x.date}</td><td>${x.due||''}</td>
+   <td style="text-align:right;${done?'':d>0?'color:var(--bad);font-weight:700':''}">${done?'—':d==null?'':d>0?'逾期 '+d+' 天':(-d)+' 天後到期'}</td>
+   <td style="text-align:right">${arN(x.amt)}</td><td style="text-align:right">${arN(x.got)}</td><td style="text-align:right;font-weight:700">${done?'<span class="pill p-ok">已收</span>':arN(left)}</td><td class="mono" style="font-size:12px">${x.vno}</td></tr>`}).join(''):'<tr><td colspan="10" class="muted">沒有應收</td></tr>';
+ arGo.disabled=!ARSEL.size;arGo.textContent=ARSEL.size?`登記收款（${ARSEL.size} 筆）`:'登記收款';
+ arRc.innerHTML=ARR.length?ARR.map(r=>{const s=(r.items||[]).reduce((a,i)=>a+(+i.amt||0),0);return `<tr><td>${r.date}</td><td>${arE((ARL.find(x=>x.partner===r.partner)||{}).pname||r.partner)}</td><td style="font-size:12px">${(r.items||[]).map(i=>arE(i.memo||i.ref)+' '+arN(i.amt)).join('<br>')}</td>
+  <td style="text-align:right">${arN(s)}</td><td style="text-align:right;font-weight:700">${arN(r.received)}</td><td>${arE(arBank(r.bank))}</td><td style="text-align:right">${+r.commission?arN(r.commission):''}</td><td style="text-align:right">${+r.fee?arN(r.fee):''}</td><td style="text-align:right">${+r.other?arN(r.other):''}</td>
+  <td class="muted" style="font-size:12px">${arE(r.memo||'')}</td><td style="font-size:12px">${arE(r.by_name||'')}</td><td><a style="cursor:pointer;color:var(--bad);font-size:12px" onclick="arDel(${r.id})">刪除</a></td></tr>`}).join(''):'<tr><td colspan="12" class="muted">還沒有收款紀錄</td></tr>'}
+function arForm(){const S=ARL.filter(x=>ARSEL.has(x.ref));if(!S.length)return;
+ let w=document.getElementById('arWin');if(!w){w=document.createElement('div');w.id='arWin';w.className='modal-bg';w.onclick=e=>{if(e.target===w)w.classList.remove('on')};document.body.appendChild(w)}
+ const ip='border:1px solid var(--line);border-radius:6px;padding:7px;font-family:inherit;font-size:14px;width:100%;box-sizing:border-box';
+ const F=(lab,h,span)=>`<div style="grid-column:span ${span||1}"><div class="muted" style="font-size:12px;margin-bottom:3px">${lab}</div>${h}</div>`;
+ w.innerHTML=`<div class="modal" style="width:680px;max-height:92vh;overflow:auto"><div style="display:flex;align-items:center"><h3 style="margin:0">登記收款　${arE(S[0].pname||S[0].partner)}</h3><span style="flex:1"></span><button class="btn sm" onclick="arWin.classList.remove('on')">✕</button></div>
+  <table style="margin:12px 0"><thead><tr><th>應收來源</th><th style="text-align:right">未收</th><th style="text-align:right">這次沖銷</th></tr></thead><tbody>
+  ${S.map((x,i)=>`<tr><td style="font-size:13px">${arE(arMemo(x))}</td><td style="text-align:right">${arN(+x.amt-(+x.got))}</td><td style="text-align:right"><input class="arAmt" data-i="${i}" value="${Math.round(+x.amt-(+x.got))}" style="width:110px;text-align:right" oninput="arCalc()"></td></tr>`).join('')}</tbody></table>
+  <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:10px">
+   ${F('收款日期（入帳日）',`<input type="date" id="arD" style="${ip}" value="${TODAY()}">`)}
+   ${F('入帳帳戶',`<select id="arB" style="${ip}" onchange="arCalc()">${(ARB||[]).filter(b=>b.acc!=='1111').concat((ARB||[]).filter(b=>b.acc==='1111')).map(b=>`<option value="${b.acc}" ${b.acc==='1113'?'selected':''}>${arE(b.name)}（${b.acc}）</option>`).join('')}</select>`)}
+   ${F('專櫃抽成（含稅，百貨撥款時扣的）',`<input id="arC" style="${ip}" value="0" oninput="arCalc()">`)}
+   ${F('手續費／匯費',`<input id="arF" style="${ip}" value="0" oninput="arCalc()">`)}
+   ${F('其他扣款',`<input id="arO" style="${ip}" value="0" oninput="arCalc()">`)}
+   ${F('實收入帳金額（自動算＝沖銷－扣款，對存摺）',`<input id="arR" style="${ip}" disabled>`)}
+   ${F('備註',`<input id="arM" style="${ip}" placeholder="例：6/30 匯入">`,2)}</div>
+  <div id="arPrev" style="margin-top:12px;font-size:13px;background:#f6f8fb;border-radius:8px;padding:10px"></div>
+  <div id="arErr" style="color:var(--bad);font-size:13px;min-height:18px;margin-top:6px"></div>
+  <div style="display:flex;justify-content:flex-end;gap:10px"><button class="btn" onclick="arWin.classList.remove('on')">取消</button><button class="btn pri" id="arOk" onclick="arSave()">登記並產生傳票</button></div></div>`;
+ w.classList.add('on');arCalc()}
+const arV=id=>+String(document.getElementById(id).value||'').replace(/,/g,'')||0;
+function arCalc(){const tot=[...document.querySelectorAll('.arAmt')].reduce((a,x)=>a+(+String(x.value).replace(/,/g,'')||0),0),c=arV('arC'),f=arV('arF'),o=arV('arO'),r=Math.round(tot-c-f-o),ct=Math.round(c-c/1.05);
+ arR.value=arN(r);
+ arPrev.innerHTML=`<b>傳票預覽</b><br>借 ${arE(arBank(arB.value))} ${arN(r)}${c?`<br>借 6132 專櫃抽成 ${arN(Math.round(c)-ct)}<br>借 1268 進項稅額 ${arN(ct)}`:''}${f?`<br>借 6129 手續費 ${arN(f)}`:''}${o?`<br>借 6139 其他扣款 ${arN(o)}`:''}<br>　貸 1141 應收帳款 ${arN(tot)}`}
+async function arSave(){const e=document.getElementById('arErr'),S=ARL.filter(x=>ARSEL.has(x.ref));e.textContent='';
+ const amts=[...document.querySelectorAll('.arAmt')].map(x=>+String(x.value).replace(/,/g,'')||0);
+ for(let i=0;i<S.length;i++){const left=+S[i].amt-(+S[i].got);if(amts[i]<=0)return e.textContent='沖銷金額要大於 0';if(amts[i]>left+0.5)return e.textContent=`「${arMemo(S[i])}」沖銷超過未收 ${arN(left)}`}
+ const tot=amts.reduce((a,x)=>a+x,0),rec=tot-arV('arC')-arV('arF')-arV('arO');if(rec<0)return e.textContent='扣款比沖銷金額還多';if(!arD.value)return e.textContent='請填收款日期';
+ const row={partner:S[0].partner,date:arD.value,bank:arB.value,items:S.map((x,i)=>({ref:x.ref,amt:amts[i],memo:arMemo(x)})),received:Math.round(rec),commission:arV('arC'),fee:arV('arF'),other:arV('arO'),memo:arM.value.trim()||null,by_name:ME.name};
+ arOk.disabled=true;const {error}=await sb.from('acct_ar_rcpts').insert(row);arOk.disabled=false;if(error)return e.textContent='登記失敗：'+error.message;
+ if(typeof logChange==='function')await logChange(null,'會計：應收收款',`${S[0].pname||S[0].partner} 沖 ${arN(tot)} 實收 ${arN(rec)}`);
+ ARSEL.clear();arWin.classList.remove('on');toast('已登記收款，會計傳票已自動產生');arLoad(true)}
+async function arDel(id){const r=ARR.find(x=>x.id===id);if(!r||!window.confirm(`刪除 ${r.date} 的收款紀錄？對應的傳票也會一起刪掉，應收會變回未收`))return;
+ const {error}=await sb.from('acct_ar_rcpts').delete().eq('id',id);if(error)return toast('刪除失敗：'+error.message);
+ if(typeof logChange==='function')await logChange(null,'會計：刪除應收收款',r.date);toast('已刪除');arLoad(true)}
+
 async function fetchAll(t,cols,order){let out=[],from=0;for(;;){const {data,error}=await sb.from(t).select(cols).order(order).range(from,from+999);if(error)throw error;out=out.concat(data);if(data.length<1000)break;from+=1000}return out}
 async function sbLogin(){lgErr.textContent='';lgBtn.disabled=true;lgBtn.textContent='登入中…';
  const {error}=await sb.auth.signInWithPassword({email:lgEmail.value.trim(),password:lgPw.value});
@@ -3300,8 +3371,8 @@ async function boot(){
    STOCK={};stk0.forEach(x=>{(STOCK[x.store_code]=STOCK[x.store_code]||{})[x.barcode]=x.qty})}
   if(!window.__appjs)document.querySelectorAll('script.appjs').forEach(s=>{window.__appjs=1;const n=document.createElement('script');n.textContent=s.textContent;document.body.appendChild(n)});
   meName.textContent=me.name;meRole.textContent=me.role;
-  applyUserOverrides();applyHomeOverrides();applyPoOverrides();applyInvOverrides();applyPosOverrides();applySalesOverrides();applyRptOverrides();applyStockQOverrides();applyMobileOverrides();applyDlOverrides();applyLoanOverrides();applyEcpayOverrides();applyTblFOverrides();applyImpOverrides();applyPosWindow();
-  const REAL=['home','products','detail','stores','store','users','acct','shop','sales','reports','stockq','mobile','import','dealer','loan','ecpay'];let curPg='home';const tag=()=>{demoTag.style.display=REAL.includes(curPg)||(curPg==='inv'&&invMode!=='count')?'none':''};
+  applyUserOverrides();applyHomeOverrides();applyPoOverrides();applyInvOverrides();applyPosOverrides();applySalesOverrides();applyRptOverrides();applyStockQOverrides();applyMobileOverrides();applyDlOverrides();applyLoanOverrides();applyEcpayOverrides();applyArOverrides();applyTblFOverrides();applyImpOverrides();applyPosWindow();
+  const REAL=['home','products','detail','stores','store','users','acct','shop','sales','reports','stockq','mobile','import','dealer','loan','ecpay','ar'];let curPg='home';const tag=()=>{demoTag.style.display=REAL.includes(curPg)||(curPg==='inv'&&invMode!=='count')?'none':''};
   const _go=go;go=function(p){_go(p);curPg=p;tag();if(p==='acct'&&!acctFrame.src)acctFrame.src='acct.html'};const _di=drawInv;drawInv=function(){_di();tag()};
   login.style.display='none';window.__booted=1;window.__booting=0;
  }catch(e){window.__booting=0;console.error(e);login.style.display='flex';lgErr.textContent='讀取資料失敗：'+(e.message||e)}
