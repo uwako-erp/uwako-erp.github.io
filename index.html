@@ -2707,6 +2707,11 @@ function applyTblFOverrides(){
   const gm=G.find(g=>g.textContent.trim()==='主檔'),gs=G.find(g=>g.textContent.trim()==='系統');if(!gm)return;
   const items=[gm];let n=gm.nextElementSibling;while(n&&!n.classList.contains('grp')){items.push(n);n=n.nextElementSibling}
   items.forEach(x=>gs?nav.insertBefore(x,gs):nav.appendChild(x))})();
+ // 左側選單：新增「庫存管理」組（調撥、補貨、出入庫、盤點含子項目），放在「日常作業」上面（Henry 12/10）
+ (()=>{const nav=document.getElementById('nav');if(!nav||nav.querySelector('.grp-stock'))return;
+  const gd=[...nav.querySelectorAll('.grp')].find(g=>g.textContent.trim()==='日常作業');if(!gd)return;
+  const g=document.createElement('div');g.className='grp grp-stock';g.textContent='庫存管理';nav.insertBefore(g,gd);
+  ['inv','atOut','atIn','repl','rpApply','rpAlloc','io','ioIn','ioOut','count'].forEach(p=>{const a=nav.querySelector(`a[data-p="${p}"]`);if(a)nav.insertBefore(a,gd)})})();
  // 單據列表（採購／收貨／調撥／補貨／入庫／出庫／盤點）
  const _di=drawInv;drawInv=function(){_di.apply(this,arguments);const tb=document.getElementById('invList');if(!tb||!tb.tHead)return;
   const key='inv|'+invType;
