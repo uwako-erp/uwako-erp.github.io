@@ -1525,7 +1525,7 @@ function posRyBody(T,u,m,empty){const dis=PO.pre?'':'disabled',dd=[...Array(10)]
 
 // 建議版
 function posNewBody(T,u,m,empty){const dd=[...Array(10)].map((_,i)=>{const d=new Date();d.setDate(d.getDate()+i+1);return pTs(d).slice(5,10)});if(!PO.pi.d)PO.pi.d=dd[1];
- const items=PO.lines.map((l,i)=>{const s=l.x?null:pStk(l.bc,l.wh),col=l.p?(l.p.colors.find(c=>l.color.startsWith(c[0]))||['','','#ccc'])[2]:'#ccc';return `<div class="pn-item ${i===PO.sel?'on':''}" onclick="PO.sel=${i};posDraw()" style="${l.q<0?'background:#fdecea':''}"><div class="thumb" style="width:52px;height:52px">${l.x?'🛍':ic(l.p.cat,col)}</div><div style="flex:1;min-width:0"><div style="font-weight:700;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${l.name}</div><div class="muted" style="font-size:12px"><span class="mono">${l.code}</span>${l.x?'　非商品':'　'+l.color+'　尺碼 <b style="color:var(--text)">'+l.size+'</b>'}${s!=null?'　本櫃庫存 '+(s-Math.max(0,l.q)<0?'<b style="color:var(--bad)">'+s+'（會變負庫存）</b>':s):''}${l.oq!=null?'　<b style="color:var(--bad)">退貨（原單 '+l.oq+' 件）</b>':''}</div><div style="font-size:12px;margin-top:3px">${l.x?'':l.guide?'<span class="pill p-pri">導購 '+pUser(l.guide).n+'</span>':'<span class="pill p-gray">未指定導購</span>'} ${l.man!=null&&l.oq==null?'<span class="pill p-warn">'+(l.auth||'改價')+'</span>':l.rate<1?'<span class="pill p-ok">'+Math.round(l.rate*100)+'% 折扣</span>':''}</div></div><div class="pn-qty" onclick="event.stopPropagation()">${l.oq==null?`<button onclick="posQty(${i},-1)">−</button><b style="display:inline-block;width:34px;text-align:center;font-size:17px">${l.q}</b><button onclick="posQty(${i},1)">＋</button>`:`<b style="color:var(--bad);font-size:17px">${l.q}</b>`}</div><div style="width:110px;text-align:right">${lp(l)!==l.orig?'<div class="muted" style="font-size:12px;text-decoration:line-through">'+pn(l.orig*Math.abs(l.q))+'</div>':''}<div style="font-size:18px;font-weight:700;${l.q<0?'color:var(--bad)':''}">${pn(lp(l)*l.q)}</div></div><button class="btn sm" style="border:0;color:var(--muted);font-size:16px" onclick="event.stopPropagation();PO.lines.splice(${i},1);PO.sel=-1;posDraw()">✕</button></div>`}).join('');
+ const items=PO.lines.map((l,i)=>{const s=l.x?null:pStk(l.bc,l.wh),col=l.p?(l.p.colors.find(c=>l.color.startsWith(c[0]))||['','','#ccc'])[2]:'#ccc';return `<div class="pn-item ${i===PO.sel?'on':''}" onclick="PO.sel=${i};posDraw()" style="${l.q<0?'background:#fdecea':''}"><div class="thumb" style="width:52px;height:52px">${l.x?'🛍':ic(l.p.cat,col)}</div><div style="flex:1;min-width:0"><div style="font-weight:700;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${l.name}</div><div class="muted" style="font-size:12px"><span class="mono">${l.code}</span>${l.x?'　非商品':'　'+l.color+'　尺碼 <b style="color:var(--text)">'+l.size+'</b>'}${s!=null?'　本櫃庫存 '+(s-Math.max(0,l.q)<0?'<b style="color:var(--bad)">'+s+'（會變負庫存）</b>':s):''}${l.oq!=null?'　<b style="color:var(--bad)">退貨（原單 '+l.oq+' 件）</b>':''}</div><div style="font-size:12px;margin-top:3px">${l.x?'':l.guide?'<span class="pill p-pri">導購 '+pUser(l.guide).n+'</span>':'<span class="pill p-gray">未指定導購</span>'} ${l.man!=null&&l.oq==null?'<span class="pill p-warn">'+(l.auth||'改價')+'</span>':l.rate<1?'<span class="pill p-ok">'+(l.pr&&l.pr.length?esc(l.pr.join('＋')):Math.round(l.rate*100)+'% 折扣')+'</span>':''}</div></div><div class="pn-qty" onclick="event.stopPropagation()">${l.oq==null?`<button onclick="posQty(${i},-1)">−</button><b style="display:inline-block;width:34px;text-align:center;font-size:17px">${l.q}</b><button onclick="posQty(${i},1)">＋</button>`:`<b style="color:var(--bad);font-size:17px">${l.q}</b>`}</div><div style="width:110px;text-align:right">${lp(l)!==l.orig?'<div class="muted" style="font-size:12px;text-decoration:line-through">'+pn(l.orig*Math.abs(l.q))+'</div>':''}<div style="font-size:18px;font-weight:700;${l.q<0?'color:var(--bad)':''}">${pn(lp(l)*l.q)}</div></div><button class="btn sm" style="border:0;color:var(--muted);font-size:16px" onclick="event.stopPropagation();PO.lines.splice(${i},1);PO.sel=-1;posDraw()">✕</button></div>`}).join('');
  const pre=PO.pre?`<div class="pn-box" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:13px"><b>🗓 活動預購</b>取貨日<select onchange="PO.pi.d=this.value">${dd.map(d=>`<option ${PO.pi.d===d?'selected':''}>${d}</option>`).join('')}</select><input placeholder="姓名" value="${PO.pi.n}" onchange="PO.pi.n=this.value" style="width:90px"><input placeholder="電話" value="${PO.pi.t}" onchange="PO.pi.t=this.value" style="width:120px"><input placeholder="地址（宅配才填）" value="${PO.pi.a}" onchange="PO.pi.a=this.value" style="flex:1"></div>`:'';
  const mem=m?`<div style="display:flex;justify-content:space-between;align-items:center"><div><b style="font-size:16px">${m.n}</b> <span class="pill p-pri">${m.lv}</span><div class="muted" style="font-size:12px;margin-top:3px">${m.ph}　積分 ${pn(m.pt)}　${m.disc<1?Math.round(m.disc*100)+' 折':'無折扣'}　餘額 ${pn(m.bal)}</div></div><button class="btn sm" onclick="posK('clrm')">清除</button></div>`:`<div style="display:flex;gap:6px"><input placeholder="會員手機或卡號＋Enter" onkeydown="if(event.key==='Enter')posMember(this.value)" style="flex:1;border:1px solid var(--line);border-radius:7px;padding:8px;font-family:inherit"><button class="btn" onclick="posCard()">＋新會員</button></div>`;
  const C=[['hold',PO.holds.length?'掛單（'+PO.holds.length+'）':'掛單'],['ret','退換貨'],['price','改價格'],['emp','員購'],['bag','購物袋 $2'],['addon','加價購'],['find','查詢POS單'],['reprint','補印明細'],['clr','清頁面']];
@@ -2224,7 +2224,7 @@ function applyPosOverrides(){
    chg=pd-due;PAYS.forEach(m=>{const v=+PY.pays[m]||0;if(v)pays[m]=v})}
   const inv=c.inv==='dept'?'發票由百貨開立'+(PY.inv.seq?'　百貨序號 '+PY.inv.seq:''):T.amt<0?'折讓（發票另行處理）':`發票另開　${({cloud:'雲端',car:'載具 '+PY.inv.car,ban:'統編 '+PY.inv.ban,npo:'捐贈 '+PY.inv.npo,paper:'紙本'})[PY.inv.t]}`;
   const memo=(PO.useDate?'【補登日期】':'')+PO.memo,kind=PO.ret?'退換貨':'銷售';
-  const L=PO.lines.map(l=>({bc:l.x?'':l.bc,code:l.code,color:l.color||'',size:l.size||'',q:l.q,orig:l.orig,price:lp(l),guide:l.guide||(l.x?'':PO.cashier),auth:l.auth||'',wh:l.wh||PO.store}));
+  const L=PO.lines.map(l=>({bc:l.x?'':l.bc,code:l.code,color:l.color||'',size:l.size||'',q:l.q,orig:l.orig,price:lp(l),guide:l.guide||(l.x?'':PO.cashier),auth:l.auth||'',wh:l.wh||PO.store,extra:l.pr&&l.pr.length?{promo:l.pr}:null}));
   const b=pzM.querySelector('.ft .pri');if(b){if(b.disabled)return;b.disabled=true;b.textContent='存檔中…'}
   const {data,error}=await sb.rpc('pos_checkout',{p:{store:PO.store,mac:PO.mac,kind,member:PO.mem?PO.mem.card:'',total:T.amt,orig:T.orig,due,pays,chg,inv,ret:PO.ret||'',memo,lines:L}});
   if(error){if(b){b.disabled=false;b.textContent='確認'+(T.amt<0?'退款':'結帳')}return err('存檔失敗：'+dbMsg(error))}
@@ -4884,6 +4884,169 @@ function applyHelpOverrides(){if(document.getElementById('p-help')||!ME)return;
  const _g=go;go=function(p){_g(p);if(p==='help'){ttl.textContent='使用說明';document.querySelectorAll('#nav a[data-p]').forEach(x=>x.classList.toggle('on',x.dataset.p==='help'));if(typeof demoTag!=='undefined')demoTag.style.display='none';
   const r=ME&&ME.role;helpShow(['店員','店長'].includes(r)?'staff':r==='會計'?'pay':r==='倉管'||r==='倉管／採購'?'buy':'staff')}}}
 
+// ===== 促銷策略（Henry 12/11，照日曜「零售相關 › 促銷策略」）=====
+// 四種依據：整單金額／整單件數／單品／單一價；多個促銷依「優先順序」由小到大套用，
+// 「促銷品折上折」決定已打折的商品能不能再套，「生效後互斥」套用後就不再套後面的促銷，
+// 「會員折上折」決定套了這個促銷的商品還能不能再打會員折扣。資料表 promos（sql\46）。
+let PROMOS=[],PRF={st:'進行中',q:''},PRTAB='list',PRED=null;
+const PR_SC=['全場','品牌','1級款式','2級款式','年份季節','系列','貨號'];
+const PR_K={'品牌':'brand','1級款式':'cat','2級款式':'cat2','年份季節':'ys','系列':'series','貨號':'code'};
+const PR_BASIS=['整單金額','整單件數','單品','單一價'];
+const PR_M={'整單金額':['減現','打折'],'整單件數':['打折','減現','特價'],'單品':['打折','減現','特價'],'單一價':['特價']};
+const PR_WD=['日','一','二','三','四','五','六'];
+const prRate=v=>{v=+v||0;return v>10?v/100:v/10};                // 8→0.8、75→0.75、9.5→0.95
+const prZhe=v=>{const s=String(Math.round(prRate(v)*100));return (s.length===2&&s[1]==='0'?s[0]:s)+' 折'};
+const prAdm=()=>['系統管理員','主管／督導'].includes(ME.role);
+const prToday=()=>pTs().slice(0,10);
+const prFmt=n=>(+n||0).toLocaleString('en-US');
+
+// ---------- 說明文字 ----------
+function prTierTxt(pr,t){const v=+t.val,th=+t.th,lp=t.loop?'每':'';
+ if(pr.basis==='單一價')return '單一價 $'+prFmt(v);
+ if(pr.basis==='單品')return pr.method==='打折'?prZhe(v):pr.method==='減現'?'每件折 $'+prFmt(v):'特價 $'+prFmt(v);
+ if(pr.basis==='整單件數')return pr.method==='打折'?`滿 ${th} 件 ${prZhe(v)}`:pr.method==='減現'?`${lp}滿 ${th} 件折 $${prFmt(v)}`:`${lp?'每 ':''}${th} 件 $${prFmt(v)}`;
+ return pr.method==='打折'?`滿 $${prFmt(th)} ${prZhe(v)}`:`${lp}滿 $${prFmt(th)} 折 $${prFmt(v)}`}
+const prDesc=pr=>(pr.tiers||[]).map(t=>prTierTxt(pr,t)).join('；')||'（沒有明細）';
+const prScopeTxt=pr=>{const s=pr.scope||{t:'全場'};return (s.t==='全場'?'全場':s.t+'：'+(s.v||[]).join('、'))+((pr.excl||[]).length?`（排除 ${pr.excl.length} 款）`:'')};
+function prState(pr){const d=prToday();if(pr.stopped)return ['已終止','gray'];if(d<pr.d_from)return ['未開始','warn'];if(d>pr.d_to)return ['已結束','gray'];return ['進行中','ok']}
+
+// ---------- 計算引擎 ----------
+function prLive(pr,now,store){const d=now.slice(0,10),t=now.slice(11,16),wd=new Date(d+'T00:00:00').getDay();
+ return !pr.stopped&&d>=pr.d_from&&d<=pr.d_to&&t>=(pr.t_from||'00:00')&&t<=(pr.t_to||'23:59')&&(pr.days||[]).includes(wd)&&(!(pr.stores||[]).length||pr.stores.includes(store))}
+function prIn(pr,p){if(!p||(pr.excl||[]).includes(p.code))return false;const s=pr.scope||{t:'全場'};if(s.t==='全場')return true;return (s.v||[]).includes(String(p[PR_K[s.t]]||''))}
+// 把折扣金額 off 依權重攤到各行（每件單價取整數；最後一行吃尾差，盡量挑 1 件的行）
+function prAlloc(rows,off,unit,map){rows=rows.filter(r=>r.w>0).sort((a,b)=>(a.l.q===1)-(b.l.q===1));const W=rows.reduce((a,r)=>a+r.w,0);let rest=off;
+ rows.forEach((r,i)=>{const l=r.l,u=unit(l);let du=i===rows.length-1?Math.round(rest/l.q):Math.round(off*r.w/W/l.q);du=Math.max(0,Math.min(u,du));rest-=du*l.q;map.set(l,u-du)})}
+function prPlan(pr,cand,free,unit){const T=(pr.tiers||[]).filter(t=>t.val!==''&&t.val!=null);if(!T.length)return {why:'沒有設定明細'};
+ const map=new Map();
+ if(pr.basis==='單品'||pr.basis==='單一價'){if(!free.length)return {why:'商品已套用其他促銷'};const v=+T[0].val,m=pr.basis==='單一價'?'特價':pr.method;
+  free.forEach(l=>{const u=unit(l);let n=m==='打折'?Math.round(u*prRate(v)):m==='減現'?u-v:Math.min(u,v);n=Math.max(0,n);if(n<u)map.set(l,n)})}
+ else{const base=pr.count_promo?cand:free,isQ=pr.basis==='整單件數';
+  const meas=isQ?base.reduce((a,l)=>a+l.q,0):base.reduce((a,l)=>a+unit(l)*l.q,0);
+  const ts=[...T].filter(t=>+t.th>0).sort((a,b)=>b.th-a.th),tier=ts.find(t=>meas>=+t.th);
+  if(!tier){const nx=ts[ts.length-1];return {why:nx?(isQ?`再 ${nx.th-meas} 件`:`再 $${prFmt(nx.th-meas)}`)+' 可享 '+prTierTxt(pr,nx):'沒有設定門檻'}}
+  if(!free.length)return {why:'商品已套用其他促銷'};
+  const v=+tier.val,th=+tier.th,sub=free.reduce((a,l)=>a+unit(l)*l.q,0);
+  if(pr.method==='打折')free.forEach(l=>{const u=unit(l),n=Math.round(u*prRate(v));if(n<u)map.set(l,n)});
+  else if(pr.method==='減現'){const off=Math.min(sub,v*(tier.loop?Math.floor(meas/th):1));prAlloc(free.map(l=>({l,w:unit(l)*l.q})),off,unit,map)}
+  else{// N 件 $X：挑單價高的件數湊組
+   const us=[];free.forEach(l=>{for(let i=0;i<l.q;i++)us.push({l,u:unit(l)})});us.sort((a,b)=>b.u-a.u);
+   const g=tier.loop?Math.floor(us.length/th):(us.length>=th?1:0);if(!g)return {why:'可套用的商品件數不足'};
+   const tk=us.slice(0,g*th),off=tk.reduce((a,x)=>a+x.u,0)-g*v;if(off<=0)return {why:'特價沒有比原價便宜'};
+   const w=new Map();tk.forEach(x=>w.set(x.l,(w.get(x.l)||0)+x.u));prAlloc([...w].map(([l,x])=>({l,w:x})),off,unit,map)}}
+ let off=0;map.forEach((n,l)=>off+=(unit(l)-n)*l.q);return off>0?{off,map}:{why:'沒有折扣'}}
+function prCalc(){const L=PO.lines;if(!PO.prSel)PO.prSel=new Set();
+ const unit=l=>Math.round(l.orig*l.rate),setU=(l,u)=>{l.rate=l.orig?Math.max(0,u)/l.orig:1};
+ L.forEach(l=>{l.pr=[];l.noMem=false;if(!l.x&&l.man==null)l.rate=1});
+ const cand0=L.filter(l=>!l.x&&l.man==null&&l.q>0&&l.p),now=pTs();let stop=false;PO.prAvail=[];
+ PROMOS.filter(pr=>prLive(pr,now,PO.store)).sort((a,b)=>a.priority-b.priority||a.id-b.id).forEach(pr=>{
+  const cand=cand0.filter(l=>prIn(pr,l.p));if(!cand.length)return;
+  const av={id:pr.id,n:pr.name,opt:!pr.auto,on:false,off:0,why:''};PO.prAvail.push(av);
+  if(pr.mem_only&&!PO.mem)return av.why='限會員，先帶入會員';
+  if(stop)return av.why='已套用互斥促銷';
+  const free=cand.filter(l=>pr.promo_stack||!l.pr.length),p=prPlan(pr,cand,free,unit);
+  if(!p.off)return av.why=p.why;
+  av.off=p.off;if(!pr.auto&&(PO.ign||!PO.prSel.has(pr.id)))return av.why='可選促銷';
+  p.map.forEach((u,l)=>{setU(l,u);l.pr.push(pr.name);if(!pr.mem_stack)l.noMem=true});av.on=true;if(pr.exclusive)stop=true});
+ const md=PO.mem&&PO.mem.disc<1?PO.mem.disc:1;
+ if(md<1)L.forEach(l=>{if(l.x||l.man!=null||l.noMem)return;setU(l,Math.round(unit(l)*md));l.pr.push('會員 '+prZhe(md*10))})}
+function prBoxHtml(){const A=(PO.prAvail||[]);if(!A.length)return '';
+ return `<div class="pn-box" id="prBox"><div style="font-weight:700;font-size:14px;margin-bottom:4px">🏷 促銷</div>${A.map(a=>a.on?`<div style="display:flex;justify-content:space-between;gap:8px;font-size:13px;color:var(--ok);padding:2px 0"><span>✔ ${esc(a.n)}</span><b>−$${pn(a.off)}</b></div>${a.opt?`<a style="font-size:12px;cursor:pointer;color:var(--muted)" onclick="prToggle(${a.id})">取消套用</a>`:''}`
+  :a.opt&&a.off?`<button class="btn sm" style="width:100%;margin:3px 0;justify-content:space-between;display:flex" onclick="prToggle(${a.id})"><span>套用 ${esc(a.n)}</span><b>−$${pn(a.off)}</b></button>`
+  :`<div style="font-size:12px;color:var(--muted);padding:2px 0">${esc(a.n)}：${esc(a.why)}</div>`).join('')}</div>`}
+function prToggle(id){PO.prSel=PO.prSel||new Set();PO.prSel.has(id)?PO.prSel.delete(id):PO.prSel.add(id);PO.ign=false;posDraw()}
+async function prLoad(){const {data,error}=await sb.from('promos').select('*').order('priority').order('id');if(error)throw error;
+ PROMOS=data.map(r=>({...r,d_from:String(r.d_from).slice(0,10),d_to:String(r.d_to).slice(0,10),tiers:r.tiers||[],scope:r.scope||{t:'全場',v:[]},stores:r.stores||[],excl:r.excl||[],days:r.days||[0,1,2,3,4,5,6]}))}
+
+// ---------- 後台：促銷列表／優先級 ----------
+function prPage(){const s=document.getElementById('p-promo');if(!s)return;const adm=prAdm(),q=PRF.q.toLowerCase();
+ const L=PROMOS.filter(pr=>(PRF.st==='全部'||prState(pr)[0]===PRF.st)&&(!q||(pr.name+prDesc(pr)+prScopeTxt(pr)).toLowerCase().includes(q)));
+ const cnt=k=>PROMOS.filter(pr=>k==='全部'||prState(pr)[0]===k).length;
+ const tabs=`<div style="display:flex;gap:6px;margin-bottom:12px;align-items:center;flex-wrap:wrap">${[['list','促銷列表'],['pri','促銷優先級']].map(([k,l])=>`<button class="btn ${PRTAB===k?'pri':''}" onclick="PRTAB='${k}';prPage()">${l}</button>`).join('')}<span style="flex:1"></span>${adm?'<button class="btn pri" onclick="prEdit()">＋ 新增促銷</button>':'<span class="muted" style="font-size:12px">只有系統管理員／主管可以新增、修改促銷</span>'}</div>`;
+ if(PRTAB==='pri'){const P2=PROMOS.filter(pr=>!pr.stopped&&pr.d_to>=prToday()).sort((a,b)=>a.priority-b.priority||a.id-b.id);
+  s.innerHTML=tabs+`<div class="card"><div class="note" style="margin:0 0 10px">結帳時由上往下套用：排越上面越先套。前面的促銷勾了「生效後互斥」，套用後下面的就不會再套；沒勾「促銷品折上折」的促銷，不會套到已經打過折的商品。只列出還沒結束、沒有終止的促銷。</div>
+  <table><thead><tr><th style="width:60px">順序</th><th>促銷名稱</th><th>依據</th><th>內容</th><th>有效日期</th><th>互斥</th><th>折上折</th>${adm?'<th style="width:110px">調整</th>':''}</tr></thead><tbody>${P2.map((pr,i)=>`<tr><td><b>${i+1}</b></td><td>${esc(pr.name)}</td><td>${pr.basis}</td><td>${esc(prDesc(pr))}</td><td>${pr.d_from.slice(5)} ~ ${pr.d_to.slice(5)}</td><td>${pr.exclusive?'✔':''}</td><td>${pr.promo_stack?'✔':''}</td>${adm?`<td><button class="btn sm" ${i?'':'disabled'} onclick="prMove(${pr.id},-1)">↑</button> <button class="btn sm" ${i<P2.length-1?'':'disabled'} onclick="prMove(${pr.id},1)">↓</button></td>`:''}</tr>`).join('')||'<tr><td colspan="8" class="muted">目前沒有進行中或未開始的促銷</td></tr>'}</tbody></table></div>`;return}
+ s.innerHTML=tabs+`<div class="filters" style="margin-bottom:10px">${['進行中','未開始','已結束','已終止','全部'].map(k=>`<button class="btn sm ${PRF.st===k?'pri':''}" onclick="PRF.st='${k}';prPage()">${k}（${cnt(k)}）</button>`).join(' ')}
+  <input placeholder="搜尋促銷名稱、內容" value="${esc(PRF.q)}" oninput="PRF.q=this.value;clearTimeout(window.__prq);window.__prq=setTimeout(()=>{prPage();const e=document.getElementById('prQ');if(e){e.focus();e.setSelectionRange(e.value.length,e.value.length)}},250)" id="prQ" style="width:220px;margin-left:8px"></div>
+ <div class="card"><table><thead><tr><th>順序</th><th>促銷名稱</th><th>依據</th><th>內容</th><th>有效日期</th><th>促銷日／時段</th><th>櫃點</th><th>貨品範圍</th><th>生效方式</th><th>狀態</th><th></th></tr></thead><tbody>
+ ${L.map(pr=>{const [st,c]=prState(pr);return `<tr class="click" onclick="prEdit(${pr.id})"><td>${pr.priority}</td><td><b>${esc(pr.name)}</b>${pr.note?`<div class="muted" style="font-size:12px">${esc(pr.note)}</div>`:''}</td><td>${pr.basis}<div class="muted" style="font-size:12px">${pr.method}</div></td><td>${esc(prDesc(pr))}</td><td style="white-space:nowrap">${pr.d_from}<br>${pr.d_to}</td><td style="font-size:12px">${pr.days.length===7?'每天':'週'+pr.days.map(d=>PR_WD[d]).join('')}<br>${pr.t_from==='00:00'&&pr.t_to==='23:59'?'全天':pr.t_from+'~'+pr.t_to}</td><td style="font-size:12px">${pr.stores.length?pr.stores.map(c=>esc(stName(c)||c)).join('、'):'全部'}</td><td style="font-size:12px">${esc(prScopeTxt(pr))}</td><td style="font-size:12px">${pr.auto?'自動生效':'選擇後生效'}${pr.mem_only?'<br>限會員':''}</td><td><span class="pill p-${c}">${st}</span></td><td onclick="event.stopPropagation()">${adm?`<button class="btn sm" onclick="prEdit(${pr.id},1)">複製</button>`:''}</td></tr>`}).join('')||'<tr><td colspan="11" class="muted">沒有符合的促銷</td></tr>'}
+ </tbody></table></div><div class="muted" style="font-size:12px;margin-top:8px">點一列可以查看／修改。POS 結帳時自動套用「自動生效」的促銷；「選擇後生效」的促銷會在 POS 右邊列出，收銀員按了才套用。</div>`}
+async function prMove(id,d){const P2=PROMOS.filter(pr=>!pr.stopped&&pr.d_to>=prToday()).sort((a,b)=>a.priority-b.priority||a.id-b.id);const i=P2.findIndex(x=>x.id===id),j=i+d;if(j<0||j>=P2.length)return;
+ [P2[i],P2[j]]=[P2[j],P2[i]];const ch=[];P2.forEach((pr,k)=>{const n=(k+1)*10;if(pr.priority!==n){pr.priority=n;ch.push(pr)}});
+ for(const pr of ch){const {error}=await sb.from('promos').update({priority:pr.priority,updated_by:ME.name,updated_at:new Date().toISOString()}).eq('id',pr.id);if(error){toast('存檔失敗：'+dbMsg(error));break}}
+ await prLoad();prPage()}
+
+// ---------- 編輯視窗 ----------
+function prBlank(){const t=prToday();return {id:null,name:'',basis:'整單金額',method:'減現',d_from:t,d_to:t.slice(0,8)+'28',t_from:'00:00',t_to:'23:59',days:[0,1,2,3,4,5,6],stores:[],scope:{t:'全場',v:[]},excl:[],tiers:[{th:'',val:'',loop:false}],
+ auto:true,mem_only:false,mem_stack:false,promo_stack:false,count_promo:true,exclusive:false,priority:(Math.max(0,...PROMOS.map(p=>p.priority))+10),stopped:false,note:''}}
+function prEdit(id,copy){const o=id?PROMOS.find(p=>p.id===id):null;PRED=o?JSON.parse(JSON.stringify(o)):prBlank();
+ if(copy){PRED.id=null;PRED.name+='（複製）';PRED.stopped=false;PRED.priority=Math.max(0,...PROMOS.map(p=>p.priority))+10}
+ let m=document.getElementById('prM');if(!m){m=document.createElement('div');m.className='modal-bg';m.id='prM';m.innerHTML='<div class="modal" id="prMB" style="width:860px;max-height:92vh;overflow:auto"></div>';document.body.appendChild(m)}
+ prEdDraw();m.classList.add('on')}
+function prVals(t){const k=PR_K[t];if(!k)return [];return [...new Set(P.map(p=>String(p[k]||'')).filter(Boolean))].sort()}
+function prEdDraw(){const e=PRED,adm=prAdm(),dis=adm?'':'disabled',ms=PR_M[e.basis];if(!ms.includes(e.method))e.method=ms[0];
+ const single=e.basis==='單品'||e.basis==='單一價',isQ=e.basis==='整單件數';if(single&&e.tiers.length>1)e.tiers=e.tiers.slice(0,1);if(!e.tiers.length)e.tiers=[{th:'',val:'',loop:false}];
+ const valLab=e.method==='打折'?'折數（8＝8 折、75＝75 折）':e.method==='減現'?(single?'每件折抵金額':'折抵金額'):(isQ?'這幾件合計售價':'特價（每件）');
+ const thLab=isQ?'達到件數':'達到金額';const canLoop=!single&&e.method!=='打折';
+ const cb=(k,l,tip)=>`<label style="display:inline-flex;gap:5px;align-items:center;margin:4px 18px 4px 0;font-size:13px;color:var(--text)" title="${tip||''}"><input type="checkbox" style="width:auto;margin:0" ${e[k]?'checked':''} ${dis} onchange="PRED.${k}=this.checked;prEdDraw()">${l}</label>`;
+ const posSt=STORES.filter(s=>!['倉庫庫點','電商','經銷櫃點'].includes(s.t));
+ const sv=prVals(e.scope.t);
+ document.getElementById('prMB').innerHTML=`<h3 style="margin:0 0 6px">${e.id?'促銷 #'+e.id:'新增促銷'}　<span style="font-size:13px;font-weight:400" class="muted">${e.id?prState(e)[0]:''}</span></h3>
+ <div style="font-weight:700;margin-top:10px;color:var(--pri)">基本資訊</div>
+ <div class="grid2"><div style="grid-column:1/3"><label>促銷名稱</label><input value="${esc(e.name)}" ${dis} placeholder="例：TAION 冬季滿 8,000 現折 800" oninput="PRED.name=this.value"></div>
+ <div><label>促銷依據</label><select ${dis} onchange="PRED.basis=this.value;prEdDraw()">${PR_BASIS.map(b=>`<option ${b===e.basis?'selected':''}>${b}</option>`).join('')}</select></div>
+ <div><label>促銷方式</label><select ${dis} onchange="PRED.method=this.value;prEdDraw()">${ms.map(b=>`<option ${b===e.method?'selected':''}>${b}${b==='特價'&&isQ?'（N 件 $X）':''}</option>`).join('')}</select></div>
+ <div><label>有效日期</label><div style="display:flex;gap:6px;align-items:center"><input type="date" ${dis} value="${e.d_from}" onchange="PRED.d_from=this.value">～<input type="date" ${dis} value="${e.d_to}" onchange="PRED.d_to=this.value"></div></div>
+ <div><label>促銷時段</label><div style="display:flex;gap:6px;align-items:center"><input type="time" ${dis} value="${e.t_from}" onchange="PRED.t_from=this.value||'00:00'">～<input type="time" ${dis} value="${e.t_to}" onchange="PRED.t_to=this.value||'23:59'"></div></div>
+ <div style="grid-column:1/3"><label>促銷日</label>${PR_WD.map((w,i)=>`<label style="display:inline-flex;gap:4px;align-items:center;margin:4px 14px 0 0;font-size:13px;color:var(--text)"><input type="checkbox" style="width:auto;margin:0" ${dis} ${e.days.includes(i)?'checked':''} onchange="PRED.days=this.checked?[...new Set([...PRED.days,${i}])].sort():PRED.days.filter(x=>x!==${i})">週${w}</label>`).join('')}</div>
+ <div style="grid-column:1/3"><label>適用櫃點（都不勾＝全部櫃點）</label>${posSt.map(s=>`<label style="display:inline-flex;gap:4px;align-items:center;margin:4px 14px 0 0;font-size:13px;color:var(--text)"><input type="checkbox" style="width:auto;margin:0" ${dis} ${e.stores.includes(s.code)?'checked':''} onchange="PRED.stores=this.checked?[...PRED.stores,'${s.code}']:PRED.stores.filter(x=>x!=='${s.code}')">${esc(s.n)}</label>`).join('')||'<span class="muted">（沒有可開 POS 的櫃點）</span>'}</div></div>
+ <div style="font-weight:700;margin-top:16px;color:var(--pri)">貨品範圍</div>
+ <div class="grid2"><div><label>範圍類型</label><select ${dis} onchange="PRED.scope={t:this.value,v:[]};prEdDraw()">${PR_SC.map(t=>`<option ${t===e.scope.t?'selected':''}>${t}</option>`).join('')}</select></div>
+ <div>${e.scope.t==='全場'?'<label>&nbsp;</label><div class="muted" style="font-size:13px;padding-top:8px">全部商品都適用</div>':e.scope.t==='貨號'?`<label>貨號（一行一個，或用逗號分隔）</label><textarea ${dis} rows="3" style="width:100%;border:1px solid var(--line);border-radius:7px;padding:8px;font-family:inherit" onchange="PRED.scope.v=this.value.split(/[\\s,，]+/).map(x=>x.trim()).filter(Boolean)">${esc(e.scope.v.join('\n'))}</textarea>`
+  :`<label>${e.scope.t}（可複選）</label><div style="max-height:120px;overflow:auto;border:1px solid var(--line);border-radius:7px;padding:6px 8px">${sv.map(v=>`<label style="display:flex;gap:6px;align-items:center;margin:2px 0;font-size:13px;color:var(--text)"><input type="checkbox" style="width:auto;margin:0" ${dis} ${e.scope.v.includes(v)?'checked':''} onchange="PRED.scope.v=this.checked?[...PRED.scope.v,this.value]:PRED.scope.v.filter(x=>x!==this.value)" value="${esc(v)}">${esc(v)}</label>`).join('')||'<span class="muted">商品主檔沒有這個欄位的資料</span>'}</div>`}</div>
+ <div style="grid-column:1/3"><label>排除貨號（選填，一行一個或逗號分隔）</label><input ${dis} value="${esc(e.excl.join(', '))}" onchange="PRED.excl=this.value.split(/[\\s,，]+/).map(x=>x.trim()).filter(Boolean)"></div></div>
+ <div style="font-weight:700;margin-top:16px;color:var(--pri)">促銷明細</div>
+ <table style="margin-top:6px"><thead><tr>${single?'':`<th>${thLab}</th>`}<th>${valLab}</th>${canLoop?'<th title="勾了＝每滿一次就再折一次">迴圈</th>':''}<th>說明</th>${single||!adm?'':'<th></th>'}</tr></thead><tbody>
+ ${e.tiers.map((t,i)=>`<tr>${single?'':`<td><input type="number" min="0" ${dis} value="${t.th}" style="width:120px" onchange="PRED.tiers[${i}].th=this.value===''?'':+this.value;prEdDraw()"></td>`}<td><input type="number" min="0" step="any" ${dis} value="${t.val}" style="width:120px" onchange="PRED.tiers[${i}].val=this.value===''?'':+this.value;prEdDraw()"></td>${canLoop?`<td><input type="checkbox" style="width:auto" ${dis} ${t.loop?'checked':''} onchange="PRED.tiers[${i}].loop=this.checked;prEdDraw()"></td>`:''}<td style="font-size:13px">${t.val!==''&&(single||t.th!=='')?esc(prTierTxt(e,t)):'<span class="muted">—</span>'}</td>${single||!adm?'':`<td><button class="btn sm" onclick="PRED.tiers.splice(${i},1);prEdDraw()">✕</button></td>`}</tr>`).join('')}</tbody></table>
+ ${single||!adm?'':`<button class="btn sm" style="margin-top:6px" onclick="PRED.tiers.push({th:'',val:'',loop:false});prEdDraw()">＋ 加一階</button><span class="muted" style="font-size:12px;margin-left:8px">多階時自動套用達到的最高那一階</span>`}
+ <div style="font-weight:700;margin-top:16px;color:var(--pri)">其他設定</div>
+ <div class="grid2"><div><label>生效方式</label><select ${dis} onchange="PRED.auto=this.value==='1';prEdDraw()"><option value="1" ${e.auto?'selected':''}>自動生效</option><option value="0" ${e.auto?'':'selected'}>選擇後生效（收銀員按了才套用）</option></select></div>
+ <div><label>優先順序（數字小的先套）</label><input type="number" ${dis} value="${e.priority}" onchange="PRED.priority=+this.value||0"></div></div>
+ <div style="margin-top:8px">${cb('mem_only','限會員')}${cb('mem_stack','會員折上折','套用這個促銷的商品，還可以再打會員折扣')}${cb('promo_stack','促銷品折上折','已經套過前面促銷的商品，還可以再套這個')}${single?'':cb('count_promo','促銷品參與計算達到金額／件數','已經打過折的商品，金額／件數也算進門檻')}${cb('exclusive','生效後互斥','套用這個促銷後，後面的促銷都不再套')}${cb('stopped','促銷已終止')}</div>
+ <label>備註</label><input ${dis} value="${esc(e.note||'')}" oninput="PRED.note=this.value">
+ <div id="prErr" style="color:var(--bad);font-size:13px;margin-top:10px"></div>
+ <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px">${e.id&&adm?'<button class="btn" style="margin-right:auto;color:var(--bad)" onclick="prDel()">刪除</button>':''}<button class="btn" onclick="closeM('prM')">${adm?'取消':'關閉'}</button>${adm?'<button class="btn pri" onclick="prSave()">儲存</button>':''}</div>`}
+async function prSave(){const e=PRED,err=t=>{document.getElementById('prErr').textContent='⚠ '+t};
+ const single=e.basis==='單品'||e.basis==='單一價';e.name=e.name.trim();
+ if(!e.name)return err('請填促銷名稱');if(!e.d_from||!e.d_to||e.d_from>e.d_to)return err('有效日期不對');if(e.t_from>e.t_to)return err('促銷時段不對');if(!e.days.length)return err('促銷日至少勾一天');
+ if(e.scope.t!=='全場'&&!e.scope.v.length)return err('貨品範圍還沒選');
+ const T=e.tiers.filter(t=>t.val!==''&&(single||t.th!==''));if(!T.length)return err('促銷明細至少要一列（'+(single?'':'門檻和')+'折扣都要填）');
+ for(const t of T){if(e.method==='打折'&&!(prRate(t.val)>0&&prRate(t.val)<1))return err('折數要介於 0～10 之間（例：8＝8 折、75＝75 折）');if(+t.val<0||(!single&&+t.th<=0))return err('數字不能是負數或 0')}
+ const row={name:e.name,basis:e.basis,method:e.method,d_from:e.d_from,d_to:e.d_to,t_from:e.t_from,t_to:e.t_to,days:e.days,stores:e.stores,scope:e.scope,excl:e.excl,
+  tiers:T.map(t=>({th:single?0:+t.th,val:+t.val,loop:!!t.loop&&!single&&e.method!=='打折'})),auto:e.auto,mem_only:e.mem_only,mem_stack:e.mem_stack,promo_stack:e.promo_stack,count_promo:single?true:e.count_promo,exclusive:e.exclusive,priority:+e.priority||0,stopped:e.stopped,note:e.note||null,updated_by:ME.name,updated_at:new Date().toISOString()};
+ const q=e.id?sb.from('promos').update(row).eq('id',e.id).select().single():sb.from('promos').insert({...row,created_by:ME.name}).select().single();
+ const {data,error}=await q;if(error)return err('存檔失敗：'+dbMsg(error));
+ sb.from('change_log').insert({who:ME.name,code:'促銷#'+data.id,action:e.id?'修改促銷':'新增促銷',detail:(e.name+'｜'+prDesc(row)).slice(0,500)}).then(()=>{},()=>{});
+ closeM('prM');await prLoad();prPage();toast('✔ 促銷已儲存')}
+async function prDel(){const e=PRED;if(!confirm(`刪除促銷「${e.name}」？\n刪除後不能復原；只是不想用了的話，可以改勾「促銷已終止」保留紀錄。`))return;
+ const {error}=await sb.from('promos').delete().eq('id',e.id);if(error)return document.getElementById('prErr').textContent='⚠ 刪除失敗：'+dbMsg(error);
+ sb.from('change_log').insert({who:ME.name,code:'促銷#'+e.id,action:'刪除促銷',detail:e.name}).then(()=>{},()=>{});closeM('prM');await prLoad();prPage()}
+
+// ---------- 掛上 ERP 與 POS ----------
+function applyPromoOverrides(){const nav=document.getElementById('nav');if(!nav||document.getElementById('p-promo'))return;
+ // 左側選單：放在「主檔」組（倉庫／櫃點下面）
+ const a=document.createElement('a');a.dataset.p='promo';a.textContent='🏷 促銷策略';a.onclick=()=>go('promo');
+ const st=nav.querySelector('a[data-p="stores"]');if(st)st.after(a);else nav.appendChild(a);
+ const pg=document.getElementById('p-home'),s=document.createElement('section');s.className='page';s.id='p-promo';pg.parentNode.appendChild(s);
+ const _g=go;go=function(p){_g(p);if(p==='promo'){ttl.textContent='促銷策略';prLoad().then(prPage).catch(e=>{s.innerHTML='<div class="card" style="color:var(--bad)">讀取促銷失敗：'+esc(dbMsg(e))+'<br>（資料表 promos 要先建好：sql\\46_促銷策略.sql）</div>'});prPage()}};
+ prLoad().catch(()=>{});
+ // POS：重新計價＝跑促銷引擎；畫面右邊加「促銷」區塊
+ posRecalc=function(){prCalc()};
+ const _d=posDraw;posDraw=function(){if(PO.on&&PO.login)prCalc();_d();if(!(PO.on&&PO.login))return;
+  const side=document.querySelector('#pzMain .pn-side'),html=prBoxHtml();if(side&&html){const b=side.querySelectorAll('.pn-box')[1];if(b)b.insertAdjacentHTML('beforebegin',html);else side.insertAdjacentHTML('afterbegin',html)}};
+ const _cl=posClear;posClear=function(){_cl();PO.prSel=new Set();PO.prAvail=[]};
+ const _li=posLogin;posLogin=async function(){try{await prLoad()}catch(e){}return _li.apply(this,arguments)}}
+
 // 左側選單分組可收合（Henry 12/11：像日曜那樣，按組名才展開底下功能）
 // 每組的開合狀態記在瀏覽器；切到某頁時，該頁所在的組自動展開。首頁（不在任何組）永遠顯示。
 function applyNavCollapse(){
@@ -4951,9 +5114,9 @@ async function boot(){
    STOCK={};stk0.forEach(x=>{(STOCK[x.store_code]=STOCK[x.store_code]||{})[x.barcode]=x.qty})}
   if(!window.__appjs)document.querySelectorAll('script.appjs').forEach(s=>{window.__appjs=1;const n=document.createElement('script');n.textContent=s.textContent;document.body.appendChild(n)});
   meName.textContent=me.name;meRole.textContent=me.role;
-  applyUserOverrides();applyHomeOverrides();applyPoOverrides();applyInvOverrides();applyHrOverrides();applyHr2Overrides();applyHr3Overrides();applyHr4Overrides();applyHr5Overrides();applyPosOverrides();applySalesOverrides();applyRptOverrides();applyStockQOverrides();applyMobileOverrides();applyDlOverrides();applyLoanOverrides();applyEcpayOverrides();applyArOverrides();applyCtOverrides();applyTblFOverrides();applyImpOverrides();applyTagOverrides();applyInvRptOverrides();applyHelpOverrides();applyPosWindow();applyNavCollapse();
-  const REAL=['home','products','detail','stores','store','users','acct','shop','sales','reports','stockq','mobile','import','dealer','loan','ecpay','ar','hr','hrsch','hratt','hrreq','hrset','hrpay','tag','invrpt','ivpsi','ivavail','ivhist','ivstruct'];let curPg='home';const tag=()=>{demoTag.style.display=REAL.includes(curPg)||curPg==='inv'?'none':''};
-  const _go=go;go=function(p){_go(p);curPg=p;tag();if(p==='acct'&&!acctFrame.src)acctFrame.src='acct.html?v=12110129'};const _di=drawInv;drawInv=function(){_di();tag()};
+  applyUserOverrides();applyHomeOverrides();applyPoOverrides();applyInvOverrides();applyHrOverrides();applyHr2Overrides();applyHr3Overrides();applyHr4Overrides();applyHr5Overrides();applyPosOverrides();applySalesOverrides();applyRptOverrides();applyStockQOverrides();applyMobileOverrides();applyDlOverrides();applyLoanOverrides();applyEcpayOverrides();applyArOverrides();applyCtOverrides();applyTblFOverrides();applyImpOverrides();applyTagOverrides();applyInvRptOverrides();applyHelpOverrides();applyPosWindow();applyPromoOverrides();applyNavCollapse();
+  const REAL=['home','products','detail','stores','store','users','acct','shop','sales','reports','stockq','mobile','import','dealer','loan','ecpay','ar','hr','hrsch','hratt','hrreq','hrset','hrpay','tag','invrpt','ivpsi','ivavail','ivhist','ivstruct','promo'];let curPg='home';const tag=()=>{demoTag.style.display=REAL.includes(curPg)||curPg==='inv'?'none':''};
+  const _go=go;go=function(p){_go(p);curPg=p;tag();if(p==='acct'&&!acctFrame.src)acctFrame.src='acct.html?v=12110135'};const _di=drawInv;drawInv=function(){_di();tag()};
   login.style.display='none';window.__booted=1;window.__booting=0;
  }catch(e){window.__booting=0;console.error(e);login.style.display='flex';lgErr.textContent='讀取資料失敗：'+(e.message||e)}
 }
