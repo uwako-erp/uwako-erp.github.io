@@ -3880,7 +3880,7 @@ const hpPayDate=(ym,kind)=>{const n=h2Shift(ym,1);return n+(kind==='獎金'?'-25
 function hpList(){const el=document.getElementById('p-hrpay');
  el.innerHTML=`<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px">
    <button class="btn pri" onclick="hpNew('薪資')">＋ 結算薪資</button><button class="btn pri" onclick="hpNew('獎金')">＋ 結算業績獎金</button>
-   <span style="flex:1"></span><button class="btn" onclick="hpItems()">⚙ 薪資科目與職稱加給</button><button class="btn" onclick="hpRules()">⚙ 誰領業績獎金</button></div>
+   <span style="flex:1"></span><button class="btn" onclick="hsList()">🧾 離職結算</button><button class="btn" onclick="hpItems()">⚙ 薪資科目與職稱加給</button><button class="btn" onclick="hpRules()">⚙ 誰領業績獎金</button></div>
   <div class="card" style="padding:0;overflow:auto"><table><thead><tr><th>期間</th><th>種類</th><th>發放日</th><th>狀態</th><th style="text-align:right">人數</th><th style="text-align:right">應發合計</th><th style="text-align:right">實發合計</th><th></th></tr></thead>
   <tbody>${HP.runs.length?HP.runs.map(r=>{const S=HP.sum.filter(s=>s.run_id===r.id);return `<tr style="cursor:pointer" onclick="hpRunDraw(${r.id})"><td><b>${r.ym.replace('-',' 年 ')} 月</b></td><td>${r.kind==='獎金'?'業績獎金':'薪資'}</td><td>${r.pay_date||''}</td><td>${hpPill(r.status)}</td>
    <td style="text-align:right">${S.length}</td><td style="text-align:right">${hpN(S.reduce((a,s)=>a+ +s.gross,0))}</td><td style="text-align:right"><b>${hpN(S.reduce((a,s)=>a+ +s.net,0))}</b></td><td><a style="color:var(--pri)">開啟 ›</a></td></tr>`}).join(''):'<tr><td colspan="8" class="muted">還沒有結算紀錄。按「＋ 結算薪資」開始。</td></tr>'}</tbody></table></div>
@@ -3961,7 +3961,7 @@ async function hpCompute(run){const ym=run.ym,a=ym+'-01',b=h2MEnd(ym);
  // 重新計算時保留手動項目（同名的自動項目不再重複加）
  if(old&&old.length){const keep=old.filter(s=>!rows.some(r=>r.emp_id===s.emp_id)&&(s.items||[]).some(i=>!i.auto));
   for(const s of keep)rows.push({...s,items:(s.items||[]).filter(i=>!i.auto)})}
- rows=await hpInsTax(run,rows);rows=rows.map(hpTot);
+ rows=await hpInsTax(run,await hsMerge(run,rows));rows=rows.map(hpTot);
  const drop=(old||[]).filter(s=>!rows.some(r=>r.emp_id===s.emp_id)).map(s=>s.id);
  if(drop.length){const {error}=await sb.from('hr_payslips').delete().in('id',drop);if(error)return error.message}
  if(rows.length){const {error}=await sb.from('hr_payslips').upsert(rows.map(({id,...r})=>r),{onConflict:'run_id,emp_id'});if(error)return error.message}
@@ -4367,6 +4367,114 @@ async function h5PayCalc(){const k=ipK.value,m=ipM.value;if(!m)return;ipInfo.tex
 function h5PayDiff(keep){const d=(+ipA.value||0)-(+ipE.value||0)-(+ipC.value||0);const el=document.getElementById('ipInfo');if(!el)return;el.innerHTML=el.innerHTML.replace(/<b class="df">.*<\/b>/,'')+(d?`<b class="df" style="color:#b45309"> 差額 ${h5N(d)} 會記到費用科目。</b>`:'')}
 async function h5PayDel(id){if(!confirm('刪除這筆繳費紀錄？對應的會計傳票也會一起刪掉。'))return;const {error}=await sb.from('hr_ins_pays').delete().eq('id',id);if(error)return toast(error.message);toast('已刪除');h5Show()}
 
+// ===== 離職結算（12/10）：月平均工資、資遣費、預告工資、未休特休、補休折現；自動算＋可手改 =====
+const HS_REASONS=['自願離職','資遣（勞基法 11 條）','勞工終止契約（勞基法 14 條）','歇業／轉讓（勞基法 20 條）','解僱（勞基法 12 條）','退休','定期契約期滿','其他'];
+const HS_SEV=r=>/11 條|14 條|20 條/.test(r);           // 有資遣費（勞退條例 12 條）
+const HS_NOTICE=r=>/11 條|20 條/.test(r);              // 雇主要預告（勞基法 16 條）
+const HS_EXCL=/^(年終獎金|節慶獎金|資遣費|特休結算|預告工資|補休結算|代墊零用金)$/;   // 不算平均工資（非經常性／非工資）
+const HS={L:[],E:[],TT:[]};
+// 年資：到職日～離職日（含）＋年資調整天數
+function hsSen(e,ld){if(!e.hire_date)return {days:0,y:0,m:0,d:0,yrs:0};const a=new Date(e.hire_date+'T00:00:00'),b=new Date(ld+'T00:00:00');b.setDate(b.getDate()+1+(+e.seniority_adj||0));
+ let y=b.getFullYear()-a.getFullYear(),m=b.getMonth()-a.getMonth(),d=b.getDate()-a.getDate();if(d<0){m--;d+=new Date(b.getFullYear(),b.getMonth(),0).getDate()}if(m<0){y--;m+=12}
+ return {days:Math.round((b-a)/864e5),y,m,d,yrs:y+m/12+d/365}}
+async function hsCalc(e,ld,reason,given){const c={notes:{}};const sen=hsSen(e,ld);c.sen=sen;
+ // 月平均工資：離職日前 6 個完整月份的薪資＋獎金結算（排除年終、節慶等非經常性給與）÷ 期間日數 × 30
+ const lm=ld.slice(0,7),months=[1,2,3,4,5,6].map(k=>h2Shift(lm,-k)).reverse();const {data:runs}=await sb.from('hr_payruns').select('id,ym,kind,status').in('ym',months).neq('status','草稿');
+ const ids=(runs||[]).map(r=>r.id);const {data:sl}=ids.length?await sb.from('hr_payslips').select('run_id,items').eq('emp_id',e.id).in('run_id',ids):{data:[]};
+ const got=[...new Set((sl||[]).map(s=>(runs.find(r=>r.id===s.run_id)||{}).ym))].sort();let tot=0;
+ (sl||[]).forEach(s=>(s.items||[]).forEach(i=>{if(HS_EXCL.test(i.name)||/^(勞保費|健保費|勞退自提|二代健保補充保費|所得稅|法扣|罰單扣薪)$/.test(i.name))return;if(i.t==='加')tot+=+i.amt||0;else if(/扣薪$/.test(i.name))tot-=+i.amt||0}));
+ const days=got.reduce((s,ym)=>{const a=ym+'-01',b=h2MEnd(ym);const from=e.hire_date&&e.hire_date>a?e.hire_date:a;return s+Math.max(0,(new Date(b)-new Date(from))/864e5+1)},0);
+ const reg=h5Wage(e,HS.TT);
+ if(got.length&&days){c.avgM=h5R(tot/days*30);c.notes.avgM=`${got[0]}～${got[got.length-1]} 共 ${got.length} 個月工資 ${h5N(tot)} ÷ ${days} 天 × 30`+(got.length<6?`（只找到 ${got.length} 個月結算紀錄）`:'')}
+ else{c.avgM=reg;c.notes.avgM=`系統沒有前 6 個月的薪資結算紀錄，先以目前月薪＋固定津貼 ${h5N(reg)} 估，請依實際工資修改`}
+ // 日薪（預告工資、特休用）：最近一個月正常工作時間工資 ÷ 30
+ c.dayWage=e.pay_type==='時薪'?h5R((+e.hourly||0)*8):h5R(reg/30);c.notes.dayWage=e.pay_type==='時薪'?`時薪 ${h5N(e.hourly)} × 8 小時`:`(月薪＋固定津貼) ${h5N(reg)} ÷ 30（勞基法施行細則 24-1 條）`;
+ // 資遣費：勞退新制，每滿 1 年發 0.5 個月平均工資，未滿 1 年按比例，最高 6 個月
+ const mul=Math.min(6,sen.yrs*0.5);c.sevMul=Math.round(mul*1000)/1000;c.sev=HS_SEV(reason)?h5R(c.avgM*mul):0;
+ c.notes.sev=HS_SEV(reason)?`年資 ${sen.y} 年 ${sen.m} 月 ${sen.d} 日 × 0.5 ＝ ${c.sevMul} 個月 × 月平均工資（勞退條例 12 條，上限 6 個月）`:'這個離職原因沒有資遣費';
+ // 預告工資：3 個月～1 年 10 日、1～3 年 20 日、3 年以上 30 日，扣掉已預告天數
+ const need=sen.days<90?0:sen.yrs<1?10:sen.yrs<3?20:30;c.noticeNeed=HS_NOTICE(reason)?need:0;c.noticeDays=Math.max(0,c.noticeNeed-(+given||0));c.notice=h5R(c.noticeDays*c.dayWage);
+ c.notes.notice=HS_NOTICE(reason)?`應預告 ${need} 天，已預告 ${+given||0} 天，差 ${c.noticeDays} 天 × 日薪（勞基法 16 條）`:'這個離職原因不用預告工資';
+ // 未休特休：本期應給天數 − 已休
+ const {data:R}=await sb.from('hr_requests').select('kind,leave_type,hours,status,start_ts,ot_comp').eq('emp_id',e.id).eq('status','核准');const a=hcAnnual(e.hire_date,ld);
+ const alUsed=(R||[]).filter(r=>r.kind==='請假'&&r.leave_type==='AL'&&a&&a.from&&hcD(r.start_ts)>=a.from&&hcD(r.start_ts)<=ld).reduce((s,r)=>s+(+r.hours||0),0);
+ c.alDays=a&&a.days?Math.max(0,Math.round((a.days-alUsed/8)*100)/100):0;c.al=h5R(c.alDays*c.dayWage);c.notes.al=a&&a.from?`本期 ${a.from} 起應給 ${a.days} 天，已休 ${alUsed} 小時，剩 ${c.alDays} 天 × 日薪（勞基法 38 條）`:'年資未滿半年，沒有特休';
+ // 補休未休：換回加班費（預設平日前 2 小時 1.34 倍，可改）
+ const coIn=(R||[]).filter(r=>r.kind==='加班'&&r.ot_comp==='補休').reduce((s,r)=>s+(+r.hours||0),0),coUsed=(R||[]).filter(r=>r.kind==='請假'&&r.leave_type==='CO').reduce((s,r)=>s+(+r.hours||0),0);
+ c.coH=Math.max(0,coIn-coUsed);c.coRate=e.pay_type==='時薪'?+e.hourly||0:Math.round((+e.base_pay||0)/240*100)/100;c.co=h5R(c.coH*c.coRate*1.34);c.notes.co=`加班換補休 ${coIn} 小時、已休 ${coUsed} 小時，剩 ${c.coH} 小時 × 加班時薪 × 1.34（勞基法 32-1 條）`;
+ return c}
+
+// ── 清單 ──
+async function hsList(){const [{data:L},{data:E},{data:TT}]=await Promise.all([sb.from('hr_settlements').select('*').order('leave_date',{ascending:false}),sb.from('hr_employees').select('*').order('emp_no'),sb.from('hr_titles').select('*')]);HS.L=L||[];HS.E=E||[];HS.TT=TT||[];
+ const nm=id=>{const e=HS.E.find(x=>x.id===id)||{};return e.emp_no+' '+e.name};const sum=s=>(s.items||[]).reduce((a,i)=>a+(i.t==='加'?1:-1)*(+i.amt||0),0);
+ h2Modal('🧾 離職結算',`<div style="display:flex;margin-bottom:8px"><span class="muted" style="font-size:12px">系統依勞基法、勞退條例自動算，每個金額都可以改。「確認」後會併入發放月份的薪資結算（一起扣稅、開會計傳票）。</span><span style="flex:1"></span><button class="btn sm pri" onclick="hsEdit()">＋ 新增離職結算</button></div>
+  <table style="font-size:13px;width:100%"><thead><tr><th>員工</th><th>離職日</th><th>原因</th><th style="text-align:right">結算金額</th><th>併入薪資</th><th>狀態</th><th></th></tr></thead><tbody>${HS.L.map(s=>`<tr><td>${h4E(nm(s.emp_id))}</td><td>${s.leave_date}</td><td style="font-size:12px">${h4E(s.reason)}</td><td style="text-align:right">${h5N(sum(s))}</td><td>${s.pay_ym}</td><td>${s.status==='已確認'?'<span style="color:#15803d">已確認</span>':'草稿'}</td><td style="white-space:nowrap"><a style="cursor:pointer;color:var(--pri)" onclick="hsEdit(${s.id})">開啟</a>　<a style="cursor:pointer;color:var(--pri)" onclick="hsPrint(${s.id})">列印</a></td></tr>`).join('')||'<tr><td colspan="7" class="muted">還沒有離職結算</td></tr>'}</tbody></table>`,null)}
+
+// ── 編輯：自動值＋手改（改過的欄位會標黃，按 ↺ 回自動）──
+let HSC=null,HSF={},HSX=[];
+async function hsEdit(id){const s=id?HS.L.find(x=>x.id===id):null;HSF=s?{...s.fix}:{};HSX=s?(s.items||[]).filter(i=>i.extra):[];const today=hcD(new Date());
+ const act=HS.E.filter(e=>e.status!=='離職'||(s&&e.id===s.emp_id)||e.leave_date>=h2Shift(h2M(new Date()),-3)+'-01');
+ h2Modal(s?'離職結算':'新增離職結算',`<div style="display:grid;grid-template-columns:repeat(5,1fr);gap:8px;font-size:13px">
+  <label style="grid-column:span 2">員工<br><select id="hsE" style="${h4Ip};width:100%" ${s?'disabled':''} onchange="hsDef();hsRun()">${act.map(e=>`<option value="${e.id}" ${s&&s.emp_id===e.id?'selected':''}>${h4E(e.emp_no+' '+e.name)}${e.status==='離職'?'（已離職）':''}</option>`).join('')}</select></label>
+  <label>離職日（最後工作日）<br><input type="date" id="hsD" value="${s?s.leave_date:today}" style="${h4Ip};width:100%" onchange="hsRun()"></label>
+  <label>已預告天數<br><input type="number" id="hsG" value="${s?s.notice_given:0}" style="${h4Ip};width:100%" onchange="hsRun()"></label>
+  <label>併入幾月薪資<br><input type="month" id="hsP" value="${s?s.pay_ym:today.slice(0,7)}" style="${h4Ip};width:100%"></label>
+  <label style="grid-column:span 5">離職原因<br><select id="hsR" style="${h4Ip};width:100%" onchange="hsRun()">${HS_REASONS.map(r=>`<option ${s&&s.reason===r?'selected':''}>${r}</option>`).join('')}</select></label></div>
+  <div id="hsBody" style="margin-top:10px" class="muted">計算中…</div>
+  ${s?'':`<label style="font-size:13px;display:block;margin-top:8px"><input type="checkbox" id="hsUpd" checked> 同時把員工資料改成「離職」，填入離職日與原因</label>`}
+  <div style="display:flex;gap:8px;margin-top:10px">${s?`<button class="btn sm" style="color:var(--bad)" onclick="hsDel(${s.id})">刪除</button>`:''}<span style="flex:1"></span><button class="btn" onclick="closeH2()">取消</button><button class="btn" onclick="hsSave(${id||0},'草稿')">存草稿</button><button class="btn pri" onclick="hsSave(${id||0},'已確認')">✓ 確認，併入薪資</button></div>`,null);
+ if(!s)hsDef();hsRun()}
+function hsDef(){const e=HS.E.find(x=>x.id===+hsE.value);if(e&&e.leave_date){hsD.value=e.leave_date;hsP.value=e.leave_date.slice(0,7)}if(e&&e.leave_reason){const r=HS_REASONS.find(r=>e.leave_reason.includes(r.slice(0,2)));if(r)hsR.value=r}}
+async function hsRun(){const e=HS.E.find(x=>x.id===+hsE.value);if(!e||!hsD.value)return;document.getElementById('hsBody').innerHTML='<span class="muted">計算中…</span>';HSC=await hsCalc(e,hsD.value,hsR.value,+hsG.value||0);hsDraw()}
+const hsV=k=>HSF[k]!=null&&HSF[k]!==''?+HSF[k]:HSC[k];
+function hsDraw(){const c=HSC;const e=HS.E.find(x=>x.id===+hsE.value);
+ // 依賴：手改了月平均工資／日薪／天數，沒手改的金額跟著重算
+ const avgM=hsV('avgM'),dw=hsV('dayWage');const auto={sev:HS_SEV(hsR.value)?h5R(avgM*c.sevMul):0,notice:h5R(hsV('noticeDays')*dw),al:h5R(hsV('alDays')*dw),co:h5R(hsV('coH')*hsV('coRate')*1.34)};
+ const amt=k=>HSF[k]!=null&&HSF[k]!==''?+HSF[k]:auto[k];
+ const inp=(k,v,w)=>`<input type="number" step="any" value="${v}" data-hk="${k}" oninput="HSF['${k}']=this.value;hsLive()" style="${h4Ip};width:${w||100}px;text-align:right;${HSF[k]!=null&&HSF[k]!==''?'background:#fef9c3':''}">${HSF[k]!=null&&HSF[k]!==''?`<a title="回到自動計算" style="cursor:pointer;margin-left:4px" onclick="delete HSF['${k}'];hsDraw()">↺</a>`:''}`;
+ const row=(name,base,k,note)=>`<tr><td><b>${name}</b></td><td style="font-size:13px">${base}</td><td style="text-align:right">${inp(k,amt(k),110)}</td></tr><tr><td></td><td colspan="2" class="muted" style="font-size:11px;padding-top:0">${h4E(note)}</td></tr>`;
+ const tot=['sev','notice','al','co'].reduce((s,k)=>s+(+amt(k)||0),0)+HSX.reduce((s,x)=>s+(x.t==='加'?1:-1)*(+x.amt||0),0);
+ document.getElementById('hsBody').innerHTML=`<div class="card" style="padding:10px 12px;margin-bottom:8px;font-size:13px;line-height:1.9">
+   到職 ${e.hire_date||'未填'}．年資 <b>${c.sen.y} 年 ${c.sen.m} 月 ${c.sen.d} 日</b>${+e.seniority_adj?`（含調整 ${e.seniority_adj} 天）`:''}<br>
+   月平均工資 ${inp('avgM',hsV('avgM'))} <span class="muted" style="font-size:11px">${h4E(c.notes.avgM)}</span><br>
+   日薪 ${inp('dayWage',hsV('dayWage'),90)} <span class="muted" style="font-size:11px">${h4E(c.notes.dayWage)}</span></div>
+  <table style="width:100%;font-size:14px"><thead><tr><th style="width:110px">項目</th><th>計算</th><th style="text-align:right">金額</th></tr></thead><tbody>
+   ${row('資遣費',HS_SEV(hsR.value)?`${c.sevMul} 個月 × ${h5N(avgM)}`:'—','sev',c.notes.sev)}
+   ${row('預告工資',HS_NOTICE(hsR.value)?`${inp('noticeDays',hsV('noticeDays'),60)} 天 × ${h5N(dw)}`:'—','notice',c.notes.notice)}
+   ${row('特休結算',`${inp('alDays',hsV('alDays'),70)} 天 × ${h5N(dw)}`,'al',c.notes.al)}
+   ${row('補休結算',`${inp('coH',hsV('coH'),60)} 小時 × ${inp('coRate',hsV('coRate'),80)} × 1.34`,'co',c.notes.co)}
+   ${HSX.map((x,k)=>`<tr><td><input value="${h4E(x.name)}" oninput="HSX[${k}].name=this.value" style="${h4Ip};width:100px"></td><td><select onchange="HSX[${k}].t=this.value;hsLive()" style="${h4Ip}"><option ${x.t==='加'?'selected':''}>加</option><option ${x.t==='減'?'selected':''}>減</option></select> <input value="${h4E(x.note||'')}" placeholder="說明" oninput="HSX[${k}].note=this.value" style="${h4Ip};width:180px"> <a style="cursor:pointer;color:var(--bad);font-size:12px" onclick="HSX.splice(${k},1);hsDraw()">移除</a></td><td style="text-align:right"><input type="number" value="${x.amt}" oninput="HSX[${k}].amt=+this.value;hsLive()" style="${h4Ip};width:110px;text-align:right"></td></tr>`).join('')}
+   <tr><td colspan="3"><a style="cursor:pointer;color:var(--pri);font-size:13px" onclick="HSX.push({t:'加',name:'',amt:0,extra:true});hsDraw()">＋ 其他項目（例：代墊款、借支扣回）</a></td></tr>
+   <tr style="font-weight:700"><td>合計</td><td class="muted" style="font-size:12px;font-weight:400">離職當月的出勤薪資照一般薪資結算另算；黃底＝手動改過</td><td style="text-align:right;font-size:16px" id="hsTot">${h5N(tot)}</td></tr></tbody></table>`;
+ HS.cur={amt,auto}}
+let hsT=null;function hsLive(){clearTimeout(hsT);hsT=setTimeout(()=>{const f=document.activeElement&&document.activeElement.dataset?document.activeElement.dataset.hk:null;hsDraw();if(f){const el=document.querySelector(`[data-hk="${f}"]`);if(el){el.focus();const v=el.value;el.value='';el.value=v}}},400)}
+async function hsSave(id,status){const e=HS.E.find(x=>x.id===+hsE.value);if(!e||!HSC)return;const a=HS.cur.amt;
+ const items=[['資遣費','sev'],['預告工資','notice'],['特休結算','al'],['補休結算','co']].filter(([,k])=>+a(k)>0).map(([n,k])=>({t:'加',name:n,amt:+a(k),note:HSC.notes[k]+(HSF[k]!=null&&HSF[k]!==''?'（手動調整）':'')}))
+  .concat(HSX.filter(x=>x.name&&+x.amt).map(x=>({...x,amt:+x.amt,extra:true})));
+ const row={emp_id:e.id,leave_date:hsD.value,reason:hsR.value,notice_given:+hsG.value||0,calc:HSC,fix:HSF,items,pay_ym:hsP.value,status,by_name:ME.name,at:new Date().toISOString()};
+ if(status==='已確認'&&!confirm(`確認 ${e.name} 的離職結算 ${h5N(items.reduce((s,i)=>s+(i.t==='加'?1:-1)*i.amt,0))} 元，併入 ${row.pay_ym} 薪資？`))return;
+ const {error}=id?await sb.from('hr_settlements').update(row).eq('id',id):await sb.from('hr_settlements').upsert(row,{onConflict:'emp_id,leave_date'});if(error)return toast(error.message);
+ const upd=document.getElementById('hsUpd');if(upd&&upd.checked){await sb.from('hr_employees').update({status:'離職',leave_date:hsD.value,leave_reason:hsR.value}).eq('id',e.id);
+  await sb.from('hr_changes').insert({emp_id:e.id,field:'status',old_val:e.status,new_val:'離職（'+hsR.value+'）',eff_date:hsD.value,by_name:ME.name}).then(()=>{},()=>{})}
+ if(typeof logChange==='function')logChange(null,'人資：離職結算'+status,e.name+' '+hsD.value);
+ const {data:run}=await sb.from('hr_payruns').select('status').eq('ym',row.pay_ym).eq('kind','薪資').maybeSingle();
+ toast(status==='已確認'?(run?(run.status==='草稿'?`已確認，請到 ${row.pay_ym} 薪資按「🔄 重新計算」帶入`:`注意：${row.pay_ym} 薪資已${run.status}，要先解除鎖定再重新計算才會帶入`):`已確認，結算 ${row.pay_ym} 薪資時會自動帶入`)+'；記得到勞健保頁辦退保':'已存草稿');hsList()}
+async function hsDel(id){if(!confirm('刪除這筆離職結算？'))return;const {error}=await sb.from('hr_settlements').delete().eq('id',id);if(error)return toast(error.message);toast('已刪除');hsList()}
+function hsPrint(id){const s=HS.L.find(x=>x.id===id),e=HS.E.find(x=>x.id===s.emp_id)||{},c=s.calc||{},sen=c.sen||{};const tot=(s.items||[]).reduce((a,i)=>a+(i.t==='加'?1:-1)*i.amt,0);const w=window.open('','_blank');
+ w.document.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>離職結算單 ${h4E(e.name)}</title><style>body{font-family:"Noto Sans TC","Microsoft JhengHei",sans-serif;padding:14mm;font-size:13px;color:#111}table{width:100%;border-collapse:collapse;margin:10px 0}td,th{border:1px solid #999;padding:6px 8px;text-align:left}td.r{text-align:right}.n{font-size:11px;color:#555}h2{margin:0 0 4px}</style></head><body>
+ <h2>宇河子有限公司　離職結算單</h2><div>${s.status==='已確認'?'':'（草稿）'}</div>
+ <table><tr><th>員工</th><td>${h4E(e.emp_no+' '+e.name)}</td><th>到職日</th><td>${e.hire_date||''}</td><th>離職日</th><td>${s.leave_date}</td></tr><tr><th>離職原因</th><td colspan="3">${h4E(s.reason)}</td><th>年資</th><td>${sen.y||0} 年 ${sen.m||0} 月 ${sen.d||0} 日</td></tr>
+ <tr><th>月平均工資</th><td>${h5N(s.fix.avgM||c.avgM)}</td><th>日薪</th><td>${h5N(s.fix.dayWage||c.dayWage)}</td><th>併入薪資</th><td>${s.pay_ym}</td></tr></table>
+ <table><tr><th>項目</th><th style="text-align:right">金額</th><th>計算說明</th></tr>${(s.items||[]).map(i=>`<tr><td>${h4E(i.name)}</td><td class="r">${i.t==='減'?'-':''}${h5N(i.amt)}</td><td class="n">${h4E(i.note||'')}</td></tr>`).join('')}<tr><th>合計</th><th style="text-align:right">${h5N(tot)}</th><td class="n">另加離職當月出勤薪資，依一般薪資結算</td></tr></table>
+ <div class="n">依據：勞基法 16 條（預告工資）、38 條（未休特休工資）、32-1 條（補休）、勞工退休金條例 12 條（資遣費）。資遣費屬退職所得，不併薪資扣繳。</div>
+ <div style="display:flex;justify-content:space-between;margin-top:40px"><span>經辦：＿＿＿＿＿＿</span><span>主管：＿＿＿＿＿＿</span><span>員工簽收：＿＿＿＿＿＿　日期：＿＿＿＿</span></div><script>setTimeout(()=>print(),300)<\/script></body></html>`);w.document.close()}
+// ── 薪資結算時併入已確認的離職結算 ──
+async function hsMerge(run,rows){if(run.kind!=='薪資')return rows;const {data:L}=await sb.from('hr_settlements').select('*').eq('status','已確認').eq('pay_ym',run.ym);if(!(L||[]).length)return rows;
+ rows=rows.map(r=>({...r,items:(r.items||[]).filter(i=>!i.settle)}));
+ for(const s of L){let r=rows.find(x=>x.emp_id===s.emp_id);if(!r){r={run_id:run.id,emp_id:s.emp_id,info:{settleOnly:true},items:[],note:null,upd_by:ME.name,upd_at:new Date().toISOString()};rows.push(r)}
+  r.items=r.items.concat((s.items||[]).map(i=>({t:i.t,name:i.name,amt:+i.amt,auto:true,settle:true,note:'離職結算：'+(i.note||'')})))}
+ return rows}
+
 async function fetchAll(t,cols,order){let out=[],from=0;for(;;){const {data,error}=await sb.from(t).select(cols).order(order).range(from,from+999);if(error)throw error;out=out.concat(data);if(data.length<1000)break;from+=1000}return out}
 async function sbLogin(){lgErr.textContent='';lgBtn.disabled=true;lgBtn.textContent='登入中…';
  const {error}=await sb.auth.signInWithPassword({email:lgEmail.value.trim(),password:lgPw.value});
@@ -4406,7 +4514,7 @@ async function boot(){
   meName.textContent=me.name;meRole.textContent=me.role;
   applyUserOverrides();applyHomeOverrides();applyPoOverrides();applyInvOverrides();applyHrOverrides();applyHr2Overrides();applyHr3Overrides();applyHr4Overrides();applyHr5Overrides();applyPosOverrides();applySalesOverrides();applyRptOverrides();applyStockQOverrides();applyMobileOverrides();applyDlOverrides();applyLoanOverrides();applyEcpayOverrides();applyArOverrides();applyCtOverrides();applyTblFOverrides();applyImpOverrides();applyPosWindow();
   const REAL=['home','products','detail','stores','store','users','acct','shop','sales','reports','stockq','mobile','import','dealer','loan','ecpay','ar','hr','hrsch','hratt','hrreq','hrset','hrpay'];let curPg='home';const tag=()=>{demoTag.style.display=REAL.includes(curPg)||curPg==='inv'?'none':''};
-  const _go=go;go=function(p){_go(p);curPg=p;tag();if(p==='acct'&&!acctFrame.src)acctFrame.src='acct.html?v=12102139'};const _di=drawInv;drawInv=function(){_di();tag()};
+  const _go=go;go=function(p){_go(p);curPg=p;tag();if(p==='acct'&&!acctFrame.src)acctFrame.src='acct.html?v=12102152'};const _di=drawInv;drawInv=function(){_di();tag()};
   login.style.display='none';window.__booted=1;window.__booting=0;
  }catch(e){window.__booting=0;console.error(e);login.style.display='flex';lgErr.textContent='讀取資料失敗：'+(e.message||e)}
 }
