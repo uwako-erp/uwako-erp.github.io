@@ -3527,6 +3527,237 @@ function hrExport(){const L=hrRows();if(!L.length)return toast('沒有資料');
  const csv='﻿'+rows.map(r=>r.map(c=>{const s=String(c);return /[",\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s}).join(',')).join('\r\n');
  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download='宇河子_員工資料_'+TODAY()+'.csv';a.click()}
 
+// ===== 人資考勤計算（12/10）：ERP 與打卡頁共用 =====
+// 每人每天：班別、上下班卡、遲到、早退、工時、超時（加班）、請假、狀態
+const HC_OFF={'休':'休息日','例':'例假日','國':'國定假日'};
+const hcD=d=>{const x=new Date(d);return x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0')};
+const hcHM=t=>{if(!t)return '';const x=new Date(t);return String(x.getHours()).padStart(2,'0')+':'+String(x.getMinutes()).padStart(2,'0')};
+const hcAt=(d,t)=>new Date(d+'T'+String(t).slice(0,5)+':00');
+const hcMin=m=>{m=Math.round(m||0);if(!m)return '';const h=Math.floor(m/60),r=m%60;return (h?h+' 小時':'')+(r?(h?' ':'')+r+' 分':'')};
+const hcDays=(a,b)=>{const r=[];for(let d=new Date(a+'T00:00:00');hcD(d)<=b;d.setDate(d.getDate()+1))r.push(hcD(d));return r};
+function hcSet(S){const g=k=>+((S||[]).find(x=>x.k===k)||{}).v;return {grace:isNaN(g('late_grace_min'))?5:g('late_grace_min'),unit:g('ot_min_unit')||30,after:isNaN(g('ot_start_after_min'))?30:g('ot_start_after_min')}}
+// 排班當天的上下班時間（沒排班回 null）
+function hcShiftOf(code,SH){return (SH||[]).find(s=>s.code===code)||null}
+// 請假時數：每天跟該日班別重疊的時間（扣休息：重疊超過 5 小時扣班別休息）；沒排班的日子用「總公司」班（9–18）估
+function hcLeaveHours(st,en,schedOf,SH){const a=new Date(st),b=new Date(en);if(!(b>a))return 0;let m=0;
+ for(const d of hcDays(hcD(a),hcD(b))){let code=schedOf?schedOf(d):null;if(code&&HC_OFF[code])continue;
+  const s=hcShiftOf(code,SH)||hcShiftOf('H',SH)||{start_t:'09:00',end_t:'18:00',break_min:60};
+  const s0=hcAt(d,s.start_t),s1=hcAt(d,s.end_t),o=Math.max(0,(Math.min(+s1,+b)-Math.max(+s0,+a))/6e4);m+=o>300?o-(+s.break_min||0):o}
+ return Math.round(m/30)/2}
+// 一天的考勤
+function hcDay(d,code,P,R,SH,cfg){const s=code&&!HC_OFF[code]?hcShiftOf(code,SH):null,off=!!HC_OFF[code];
+ const ins=P.filter(p=>p.kind==='上班').map(p=>new Date(p.ts)).sort((x,y)=>x-y),outs=P.filter(p=>p.kind==='下班').map(p=>new Date(p.ts)).sort((x,y)=>x-y);
+ const tin=ins[0]||null,tout=outs.length?outs[outs.length-1]:null;
+ const lv=R.filter(r=>r.kind==='請假'&&r.status==='核准'&&hcD(r.start_ts)<=d&&hcD(r.end_ts)>=d);
+ const lvH=lv.reduce((a,r)=>a+hcLeaveHours(Math.max(+new Date(r.start_ts),+new Date(d+'T00:00:00')),Math.min(+new Date(r.end_ts),+new Date(d+'T23:59:59')),()=>code,SH),0);
+ const o={d,code,shift:s,off,in:tin,out:tout,late:0,early:0,work:0,ot:0,otOff:false,leave:lvH,leaveTypes:[...new Set(lv.map(r=>r.leave_type))],st:[]};
+ if(tin&&tout&&tout>tin){const span=(tout-tin)/6e4;o.work=Math.max(0,span-(span>300?(s?+s.break_min:60):0))}
+ if(s){const s0=hcAt(d,s.start_t),s1=hcAt(d,s.end_t),need=Math.max(0,(s1-s0)/6e4-(+s.break_min||0));
+  if(tin&&tin>s0){const m=(tin-s0)/6e4;if(m>cfg.grace)o.late=Math.round(m)}
+  if(tout&&tout<s1){o.early=Math.round((s1-tout)/6e4)}
+  if(tout&&(tout-s1)/6e4>=cfg.after)o.ot=Math.floor((tout-s1)/6e4/cfg.unit)*cfg.unit;
+  // 有請假時，請假時段內的遲到早退不算
+  if(lvH*60>=need-1){o.late=0;o.early=0}
+  if(!P.length)o.st.push(lvH*60>=need-1?'請假':lvH?'請假＋曠職':'曠職');
+  else{if(!tin||!tout)o.st.push('缺卡');if(o.late)o.st.push('遲到');if(o.early&&lvH*60<need-1)o.st.push('早退');if(lvH)o.st.push('請假')}
+ }else if(P.length){if(off){o.otOff=true;o.ot=Math.floor(o.work/cfg.unit)*cfg.unit;o.st.push(HC_OFF[code]+'出勤')}else o.st.push('未排班');if(!tin||!tout)o.st.push('缺卡')}
+ else o.st.push(off?HC_OFF[code]:'—');
+ if(!o.st.length)o.st.push('正常');return o}
+// 一段期間、多位員工：回傳每人每天
+function hcRange(emps,a,b,SCH,PUN,REQ,SH,cfg){const out=[];const days=hcDays(a,b);
+ for(const e of emps){const sch={};SCH.filter(x=>x.emp_id===e.id).forEach(x=>sch[x.d]=x.shift);
+  const P=PUN.filter(p=>p.emp_id===e.id),R=REQ.filter(r=>r.emp_id===e.id);
+  for(const d of days){const pp=P.filter(p=>hcD(p.ts)===d);out.push(Object.assign(hcDay(d,sch[d]||null,pp,R,SH,cfg),{emp:e,punches:pp}))}}
+ return out}
+// 特休（勞基法第 38 條，週年制）：回傳本期天數與起訖
+function hcAnnual(hire,asOf){if(!hire)return null;const h=new Date(hire+'T00:00:00'),t=new Date((asOf||hcD(new Date()))+'T00:00:00');
+ const add=(m)=>{const x=new Date(h);x.setMonth(x.getMonth()+m);return x};let m=(t.getFullYear()-h.getFullYear())*12+t.getMonth()-h.getMonth();if(t.getDate()<h.getDate())m--;
+ if(m<6)return {days:0,from:null,to:null,next:hcD(add(6)),nextDays:3};
+ if(m<12)return {days:3,from:hcD(add(6)),to:hcD(new Date(add(12)-864e5)),next:hcD(add(12)),nextDays:7};
+ const y=Math.floor(m/12),tab=y=>y<2?7:y<3?10:y<5?14:y<10?15:Math.min(30,15+(y-9));
+ return {days:tab(y),from:hcD(add(y*12)),to:hcD(new Date(add((y+1)*12)-864e5)),next:hcD(add((y+1)*12)),nextDays:tab(y+1)}}
+
+// ===== 人資第 2 段（12/10）：排班、出勤紀錄、請假加班簽核、考勤設定、LINE 綁定碼 =====
+const HR_LIFF='__LIFF__';
+let H2={staff:[],sh:[],sites:[],lt:[],set:[],cfg:null,sch:[],pun:[],req:[],line:[],from:'',to:''};
+const h2Adm=()=>!!ME&&['系統管理員','會計'].includes(ME.role);
+const h2Can=()=>h2Adm()||(!!ME&&ME.role==='店長');
+const h2Sys=()=>!!H2.appr;   // 是不是簽核人（考勤設定可改，12/10 設蔡旻君）
+const h2E=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const h2Ip='border:1px solid var(--line);border-radius:6px;padding:6px 8px;font-family:inherit;font-size:14px';
+const H2P={hrsch:'排班',hratt:'出勤紀錄',hrreq:'請假加班簽核',hrset:'考勤設定'};
+function applyHr2Overrides(){if(document.getElementById('p-hrsch')||!h2Can())return;const nav=document.getElementById('nav');if(!nav)return;
+ let g=nav.querySelector('.grp-hr');if(!g){g=document.createElement('div');g.className='grp grp-hr';g.textContent='人資管理';nav.appendChild(g)}
+ const items=[['hrsch','🗓 排班'],['hratt','⏱ 出勤紀錄'],['hrreq','✅ 請假加班簽核']].concat(h2Adm()?[['hrset','⚙ 考勤設定']]:[]);
+ const place=()=>{let ref=nav.querySelector('a[data-p="hr"]')||g;items.forEach(([p])=>{const a=nav.querySelector(`a[data-p="${p}"]`);if(a){ref.after(a);ref=a}})};
+ items.forEach(([p,t])=>{const a=document.createElement('a');a.dataset.p=p;a.textContent=t;a.onclick=()=>go(p);nav.appendChild(a)});
+ setTimeout(()=>{const m=[...nav.querySelectorAll('.grp')].find(x=>x.textContent.trim()==='主檔');if(m&&!nav.querySelector('a[data-p="hr"]'))nav.insertBefore(g,m);place()},5);
+ const pg=document.getElementById('p-acct');
+ Object.keys(H2P).forEach(p=>{if(p==='hrset'&&!h2Adm())return;const s=document.createElement('section');s.className='page';s.id='p-'+p;s.innerHTML='<div class="muted">讀取中…</div>';pg.parentNode.insertBefore(s,pg.nextSibling)});
+ const _g=go;go=function(p){_g(p);if(H2P[p]){ttl.textContent=H2P[p];document.querySelectorAll('#nav a[data-p]').forEach(x=>x.classList.toggle('on',x.dataset.p===p));if(typeof demoTag!=='undefined')demoTag.style.display='none';h2Show(p)}}}
+async function h2Base(){const R=await Promise.all([sb.rpc('hr_staff'),sb.from('hr_shifts').select('*').order('sort'),sb.from('hr_sites').select('*').order('code'),sb.from('hr_leave_types').select('*').order('sort'),sb.from('hr_settings').select('*')]);
+ for(const r of R)if(r.error)throw r.error;[H2.staff,H2.sh,H2.sites,H2.lt,H2.set]=R.map(r=>r.data||[]);H2.cfg=hcSet(H2.set);H2.appr=(await sb.rpc('hr_is_sys')).data===true}
+async function h2Range(a,b){const ids=H2.staff.map(s=>s.id);if(!ids.length){H2.sch=H2.pun=H2.req=[];return}
+ const pa=new Date(a+'T00:00:00');pa.setDate(pa.getDate()-1);
+ const R=await Promise.all([sb.from('hr_schedule').select('*').in('emp_id',ids).gte('d',a).lte('d',b),sb.from('hr_punches').select('*').in('emp_id',ids).gte('ts',a+'T00:00:00+08:00').lte('ts',b+'T23:59:59+08:00').order('ts'),
+  sb.from('hr_requests').select('*').in('emp_id',ids).or(`and(start_ts.lte.${b}T23:59:59+08:00,end_ts.gte.${a}T00:00:00+08:00),ot_date.gte.${a},status.in.(待店長,待管理員)`).order('created_at',{ascending:false})]);
+ for(const r of R)if(r.error)throw r.error;[H2.sch,H2.pun,H2.req]=R.map(r=>r.data||[]);H2.from=a;H2.to=b}
+async function h2Show(p){const el=document.getElementById('p-'+p);try{await h2Base();({hrsch:schDraw,hratt:attDraw,hrreq:reqDraw,hrset:setDraw})[p]()}catch(e){el.innerHTML=`<div style="color:var(--bad)">讀取失敗：${h2E(e.message||e)}</div>`}}
+const h2Name=id=>(H2.staff.find(s=>s.id===id)||{}).name||'';
+const h2Store=c=>c?((typeof stName==='function'&&stName(c))||c):'總公司';
+const h2Act=()=>H2.staff.filter(s=>s.status!=='離職');
+const h2M=d=>hcD(d).slice(0,7);
+const h2MEnd=m=>{const [y,mm]=m.split('-').map(Number);return hcD(new Date(y,mm,0))};
+const h2Shift=(m,n)=>{const [y,mm]=m.split('-').map(Number);return h2M(new Date(y,mm-1+n,1))};
+
+// ════════ 排班 ════════
+let SCM=null,SCSTORE='*',SCPEN=null,SCQ=[],SCT=null;
+async function schDraw(){SCM=SCM||h2M(new Date());const a=SCM+'-01',b=h2MEnd(SCM);await h2Range(a,b);
+ const stores=[...new Set(h2Act().map(s=>s.store||''))];const E=h2Act().filter(s=>SCSTORE==='*'||(s.store||'')===SCSTORE);const days=hcDays(a,b),wk='日一二三四五六';
+ if(SCPEN==null)SCPEN=(H2.sh[0]||{}).code||'休';
+ const pal=H2.sh.filter(s=>s.active).map(s=>[s.code,s.name,s.color,String(s.start_t).slice(0,5)+'–'+String(s.end_t).slice(0,5)]).concat([['休','休息日','#9ca3af',''],['例','例假日','#6b7280',''],['國','國定假日','#ef4444',''],['','清除','#fff','']]);
+ const cell=(e,d)=>{const c=(H2.sch.find(x=>x.emp_id===e.id&&x.d===d)||{}).shift||'';const p=pal.find(x=>x[0]===c);return `<td data-e="${e.id}" data-d="${d}" onmousedown="schPaint(this,1)" onmouseenter="if(event.buttons===1)schPaint(this)" style="cursor:pointer;text-align:center;padding:4px 2px;min-width:30px;${c?`background:${p?p[2]:'#ddd'};color:#fff;font-weight:600`:''}">${c?h2E(c):''}</td>`};
+ const tot=e=>{const L=H2.sch.filter(x=>x.emp_id===e.id&&H2.sh.some(s=>s.code===x.shift));const m=L.reduce((s,x)=>{const t=H2.sh.find(s=>s.code===x.shift);return s+((hcAt('2000-01-01',t.end_t)-hcAt('2000-01-01',t.start_t))/6e4-t.break_min)},0);return `${L.length} 天<br><span class="muted" style="font-size:11px">${Math.round(m/6)/10} 時</span>`};
+ document.getElementById('p-hrsch').innerHTML=`<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px">
+   <button class="btn sm" onclick="SCM=h2Shift(SCM,-1);schDraw()">‹</button><b style="font-size:16px">${SCM.replace('-',' 年 ')} 月</b><button class="btn sm" onclick="SCM=h2Shift(SCM,1);schDraw()">›</button>
+   <select style="${h2Ip}" onchange="SCSTORE=this.value;schDraw()"><option value="*">全部店倉</option>${stores.map(s=>`<option value="${s}" ${SCSTORE===s?'selected':''}>${h2E(h2Store(s))}</option>`).join('')}</select>
+   <span style="flex:1"></span><span id="schSv" class="muted" style="font-size:12px"></span><button class="btn sm" onclick="schWeek()">📅 依星期套用</button><button class="btn sm" onclick="schCopy()">⧉ 複製上個月</button></div>
+  <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;align-items:center"><span class="muted" style="font-size:13px">選班別後點格子（可按住拖曳）：</span>${pal.map(p=>`<button class="btn sm" onclick="SCPEN='${p[0]}';schDraw()" style="${SCPEN===p[0]?'outline:3px solid var(--pri);':''}background:${p[2]};color:${p[0]?'#fff':'#333'};border-color:${p[2]==='#fff'?'var(--line)':p[2]}">${p[0]?h2E(p[0])+' ':''}${h2E(p[1])}${p[3]?' <span style="opacity:.8;font-size:11px">'+p[3]+'</span>':''}</button>`).join('')}</div>
+  <div class="card" style="padding:0;overflow:auto;user-select:none"><table style="font-size:13px"><thead><tr><th style="position:sticky;left:0;background:#fff;z-index:3">員工</th>${days.map(d=>{const w=new Date(d+'T00:00:00').getDay();return `<th style="text-align:center;padding:4px 2px;${w%6===0?'color:var(--bad)':''}">${+d.slice(8)}<br>${wk[w]}</th>`}).join('')}<th>合計</th></tr></thead>
+  <tbody>${E.length?E.map(e=>`<tr><td style="position:sticky;left:0;background:#fff;white-space:nowrap;z-index:1"><b>${h2E(e.name)}</b><br><span class="muted" style="font-size:11px">${h2E(h2Store(e.store))}．${h2E(e.title||'')}</span></td>${days.map(d=>cell(e,d)).join('')}<td style="white-space:nowrap">${tot(e)}</td></tr>`).join(''):`<tr><td colspan="${days.length+2}" class="muted">沒有員工</td></tr>`}</tbody></table></div>
+  <div class="muted" style="font-size:12px;margin-top:6px">改了會自動存。班別時間在「考勤設定」改。店長只能排自己店的人。</div>`}
+function schPaint(td,first){const c=SCPEN,e=+td.dataset.e,d=td.dataset.d,i=H2.sch.findIndex(x=>x.emp_id===e&&x.d===d);
+ if(i>=0){if(!c)H2.sch.splice(i,1);else H2.sch[i].shift=c}else if(c)H2.sch.push({emp_id:e,d,shift:c});
+ const p=H2.sh.find(s=>s.code===c),col=p?p.color:{'休':'#9ca3af','例':'#6b7280','國':'#ef4444'}[c];td.textContent=c;td.style.background=c?col:'';td.style.color=c?'#fff':'';td.style.fontWeight=c?'600':'';
+ SCQ=SCQ.filter(x=>!(x.e===e&&x.d===d));SCQ.push({e,d,c});clearTimeout(SCT);SCT=setTimeout(schSave,600);document.getElementById('schSv').textContent='儲存中…'}
+async function schSave(){const q=SCQ;SCQ=[];const up=q.filter(x=>x.c).map(x=>({emp_id:x.e,d:x.d,shift:x.c,store:(H2.staff.find(s=>s.id===x.e)||{}).store||null,by_name:ME.name,at:new Date().toISOString()})),del=q.filter(x=>!x.c);
+ let err=null;if(up.length){const {error}=await sb.from('hr_schedule').upsert(up);err=err||error}
+ for(const x of del){const {error}=await sb.from('hr_schedule').delete().eq('emp_id',x.e).eq('d',x.d);err=err||error}
+ const el=document.getElementById('schSv');if(el)el.innerHTML=err?`<span style="color:var(--bad)">儲存失敗：${h2E(err.message)}</span>`:'✓ 已儲存 '+new Date().toLocaleTimeString('zh-TW',{hour12:false})}
+function schWeek(){const E=h2Act().filter(s=>SCSTORE==='*'||(s.store||'')===SCSTORE);const opts=['<option value="">（不動）</option>'].concat(H2.sh.filter(s=>s.active).map(s=>`<option value="${s.code}">${h2E(s.code+' '+s.name)}</option>`),['休','例','國'].map(c=>`<option value="${c}">${c} ${HC_OFF[c]}</option>`)).join('');
+ h2Modal(`依星期套用（${SCM}）`,`<div class="muted" style="font-size:13px;margin-bottom:8px">固定班表的人：設定每個星期幾上什麼班，一次填滿整個月（已排的格子會被覆蓋，選「不動」的保留）。</div>
+  <div style="margin-bottom:8px">員工 <select id="swE" style="${h2Ip}">${E.map(e=>`<option value="${e.id}">${h2E(e.name)}</option>`).join('')}</select></div>
+  <table><tr>${'一二三四五六日'.split('').map(w=>`<th style="text-align:center">${w}</th>`).join('')}</tr><tr>${[1,2,3,4,5,6,0].map(w=>`<td><select class="swD" data-w="${w}" style="${h2Ip};width:100%">${opts}</select></td>`).join('')}</tr></table>`,
+  async()=>{const e=+document.getElementById('swE').value,m={};document.querySelectorAll('.swD').forEach(s=>m[s.dataset.w]=s.value);
+   const st=(H2.staff.find(s=>s.id===e)||{}).store||null,rows=hcDays(SCM+'-01',h2MEnd(SCM)).map(d=>({d,c:m[new Date(d+'T00:00:00').getDay()]})).filter(x=>x.c).map(x=>({emp_id:e,d:x.d,shift:x.c,store:st,by_name:ME.name}));
+   if(!rows.length)return '每一天都選「不動」';const {error}=await sb.from('hr_schedule').upsert(rows);if(error)return error.message;toast(`已排 ${rows.length} 天`);schDraw()})}
+async function schCopy(){const prev=h2Shift(SCM,-1),E=h2Act().filter(s=>SCSTORE==='*'||(s.store||'')===SCSTORE).map(s=>s.id);if(!E.length)return;
+ const {data,error}=await sb.from('hr_schedule').select('*').in('emp_id',E).gte('d',prev+'-01').lte('d',h2MEnd(prev));if(error)return toast(error.message);if(!data.length)return toast('上個月沒有班表');
+ if(!confirm(`把 ${prev} 的班表依「第幾週的星期幾」複製到 ${SCM}？已排的格子會被覆蓋。`))return;
+ const key=d=>{const x=new Date(d+'T00:00:00');return Math.ceil(x.getDate()/7)+'-'+x.getDay()};const src={};data.forEach(r=>src[r.emp_id+'|'+key(r.d)]=r);
+ const rows=[];E.forEach(e=>hcDays(SCM+'-01',h2MEnd(SCM)).forEach(d=>{let r=src[e+'|'+key(d)];if(!r){const k=key(d).split('-');r=src[e+'|'+(k[0]-1)+'-'+k[1]]}if(r)rows.push({emp_id:e,d,shift:r.shift,store:r.store,by_name:ME.name})}));
+ const {error:e2}=await sb.from('hr_schedule').upsert(rows);if(e2)return toast(e2.message);toast(`已複製 ${rows.length} 格`);schDraw()}
+
+// ════════ 出勤紀錄 ════════
+let ATA=null,ATB=null,ATE='',ATBAD=false;
+async function attDraw(){if(!ATA){const m=h2M(new Date());ATA=m+'-01';ATB=hcD(new Date())}await h2Range(ATA,ATB);
+ const E=H2.staff.filter(s=>!ATE||s.id===+ATE);let L=hcRange(E,ATA,ATB,H2.sch,H2.pun,H2.req,H2.sh,H2.cfg).filter(o=>!(o.st.length===1&&(o.st[0]==='—'||HC_OFF[o.code]===o.st[0])));
+ if(ATBAD)L=L.filter(o=>o.st.some(s=>/曠職|缺卡|遲到|早退|未排班/.test(s)));
+ const sum={};hcRange(E,ATA,ATB,H2.sch,H2.pun,H2.req,H2.sh,H2.cfg).forEach(o=>{const s=sum[o.emp.id]=sum[o.emp.id]||{e:o.emp,days:0,work:0,late:0,lateN:0,early:0,miss:0,abs:0,leave:0,ot:0};
+  if(o.in||o.out)s.days++;s.work+=o.work;if(o.late){s.lateN++;s.late+=o.late}s.early+=o.early;if(o.st.includes('缺卡'))s.miss++;if(o.st.some(x=>/曠職/.test(x)))s.abs++;s.leave+=o.leave;s.ot+=o.ot});
+ window._AT=L;const wk='日一二三四五六';
+ const pill=st=>st.map(s=>`<span class="pill ${/正常/.test(s)?'p-ok':/曠職|缺卡|遲到|早退/.test(s)?'p-bad':'p-warn'}">${s}</span>`).join(' ');
+ document.getElementById('p-hratt').innerHTML=`<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px">
+   <input type="date" value="${ATA}" style="${h2Ip}" onchange="ATA=this.value;attDraw()"> ～ <input type="date" value="${ATB}" style="${h2Ip}" onchange="ATB=this.value;attDraw()">
+   <button class="btn sm" onclick="const m=h2M(new Date());ATA=m+'-01';ATB=h2MEnd(m);attDraw()">本月</button><button class="btn sm" onclick="const m=h2Shift(h2M(new Date()),-1);ATA=m+'-01';ATB=h2MEnd(m);attDraw()">上月</button>
+   <select style="${h2Ip}" onchange="ATE=this.value;attDraw()"><option value="">全部員工</option>${H2.staff.map(s=>`<option value="${s.id}" ${+ATE===s.id?'selected':''}>${h2E(s.emp_no+' '+s.name)}</option>`).join('')}</select>
+   <label style="font-size:13px"><input type="checkbox" ${ATBAD?'checked':''} onchange="ATBAD=this.checked;attDraw()"> 只看異常</label><span style="flex:1"></span>
+   ${h2Adm()?'<button class="btn sm" onclick="attPunch()">＋ 補登打卡</button>':''}<button class="btn sm" onclick="attExport()">⬇ 匯出 Excel</button></div>
+  <h3 style="margin:4px 0 8px">彙總</h3><div class="card" style="padding:0;overflow:auto;margin-bottom:14px"><table><thead><tr><th>員工</th><th style="text-align:right">出勤天數</th><th style="text-align:right">實際工時</th><th style="text-align:right">遲到</th><th style="text-align:right">早退</th><th style="text-align:right">缺卡</th><th style="text-align:right">曠職</th><th style="text-align:right">請假</th><th style="text-align:right">超時</th></tr></thead>
+  <tbody>${Object.values(sum).map(s=>`<tr><td><b>${h2E(s.e.name)}</b> <span class="muted">${h2E(s.e.emp_no)}</span></td><td style="text-align:right">${s.days}</td><td style="text-align:right">${Math.round(s.work/6)/10} 時</td><td style="text-align:right">${s.lateN?s.lateN+' 次／'+s.late+' 分':''}</td><td style="text-align:right">${s.early?s.early+' 分':''}</td><td style="text-align:right;${s.miss?'color:var(--bad)':''}">${s.miss||''}</td><td style="text-align:right;${s.abs?'color:var(--bad)':''}">${s.abs||''}</td><td style="text-align:right">${s.leave?s.leave+' 時':''}</td><td style="text-align:right">${s.ot?Math.round(s.ot/6)/10+' 時':''}</td></tr>`).join('')||'<tr><td colspan="9" class="muted">沒有資料</td></tr>'}</tbody></table></div>
+  <h3 style="margin:4px 0 8px">每日明細</h3><div class="card" style="padding:0;overflow:auto"><table id="attT"><thead><tr><th>日期</th><th>員工</th><th>班別</th><th>上班</th><th>下班</th><th style="text-align:right">工時</th><th style="text-align:right">遲到</th><th style="text-align:right">早退</th><th style="text-align:right">超時</th><th style="text-align:right">請假</th><th>狀態</th><th></th></tr></thead>
+  <tbody>${L.map((o,i)=>`<tr><td>${o.d}（${wk[new Date(o.d+'T00:00:00').getDay()]}）</td><td>${h2E(o.emp.name)}</td><td>${o.shift?h2E(o.shift.name):o.code?HC_OFF[o.code]||o.code:'<span class="muted">未排班</span>'}</td><td>${hcHM(o.in)}</td><td>${hcHM(o.out)}</td><td style="text-align:right">${o.work?Math.round(o.work/6)/10:''}</td><td style="text-align:right">${o.late||''}</td><td style="text-align:right">${o.early||''}</td><td style="text-align:right">${o.ot?Math.round(o.ot/6)/10:''}</td><td style="text-align:right">${o.leave||''}</td><td>${pill(o.st)}</td><td><a style="cursor:pointer;color:var(--pri);font-size:12px" onclick="attDay(${i})">明細</a></td></tr>`).join('')||'<tr><td colspan="12" class="muted">沒有資料</td></tr>'}</tbody></table></div>
+  <div class="muted" style="font-size:12px;margin-top:6px">工時、遲到、早退單位：小時／分鐘。遲到寬限 ${H2.cfg.grace} 分鐘；超時＝下班卡超過班別結束 ${H2.cfg.after} 分鐘以上，以 ${H2.cfg.unit} 分鐘為單位。</div>`;
+ if(typeof tblF==='function')tblF(document.getElementById('attT'),'hratt',{skip:th=>!th.textContent.trim()})}
+function attDay(i){const o=window._AT[i];const R=H2.req.filter(r=>r.emp_id===o.emp.id&&(r.ot_date===o.d||(r.start_ts&&hcD(r.start_ts)<=o.d&&hcD(r.end_ts)>=o.d)));
+ h2Modal(`${o.emp.name}　${o.d}`,`<div>班別：${o.shift?h2E(o.shift.name)+' '+String(o.shift.start_t).slice(0,5)+'–'+String(o.shift.end_t).slice(0,5):o.code?HC_OFF[o.code]||o.code:'未排班'}</div>
+  <h4>打卡</h4>${o.punches.length?`<table><tbody>${o.punches.map(p=>`<tr><td>${p.kind}</td><td><b>${hcHM(p.ts)}</b></td><td class="muted">${h2E(p.src)}${p.site?'．'+h2E((H2.sites.find(s=>s.code===p.site)||{}).name||p.site):''}${p.dist_m!=null?'．'+p.dist_m+' 公尺':''}${p.note?'．'+h2E(p.note):''}</td><td>${h2Adm()?`<a style="cursor:pointer;color:var(--bad);font-size:12px" onclick="attDel(${p.id})">刪除</a>`:''}</td></tr>`).join('')}</tbody></table>`:'<div class="muted">沒有打卡</div>'}
+  <h4>相關申請</h4>${R.length?R.map(r=>`<div>${h2E(r.kind)} ${r.leave_type?h2E((H2.lt.find(x=>x.code===r.leave_type)||{}).name||''):''} ${r.hours} 時．${r.status}</div>`).join(''):'<div class="muted">沒有</div>'}`,null)}
+async function attDel(id){if(!confirm('刪除這筆打卡？'))return;const {error}=await sb.from('hr_punches').delete().eq('id',id);if(error)return toast(error.message);if(typeof logChange==='function')logChange(null,'人資：刪除打卡','#'+id);closeH2();attDraw()}
+function attPunch(){h2Modal('補登打卡',`<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px"><div>員工<br><select id="apE" style="${h2Ip};width:100%">${h2Act().map(s=>`<option value="${s.id}">${h2E(s.emp_no+' '+s.name)}</option>`).join('')}</select></div>
+  <div>種類<br><select id="apK" style="${h2Ip};width:100%"><option>上班</option><option>下班</option></select></div><div>時間<br><input type="datetime-local" id="apT" style="${h2Ip};width:100%"></div><div>原因<br><input id="apN" style="${h2Ip};width:100%" placeholder="例：忘記打卡"></div></div>`,
+  async()=>{const t=document.getElementById('apT').value;if(!t)return '請填時間';const n=document.getElementById('apN').value.trim();if(!n)return '請填原因';
+   const {error}=await sb.from('hr_punches').insert({emp_id:+document.getElementById('apE').value,kind:document.getElementById('apK').value,ts:new Date(t).toISOString(),src:'補登',note:n,by_name:ME.name});if(error)return error.message;
+   if(typeof logChange==='function')logChange(null,'人資：補登打卡',h2Name(+document.getElementById('apE').value)+' '+t);toast('已補登');attDraw()})}
+function attExport(){const L=window._AT||[];const rows=[['日期','工號','員工','班別','上班','下班','工時(時)','遲到(分)','早退(分)','超時(時)','請假(時)','狀態']].concat(L.map(o=>[o.d,o.emp.emp_no,o.emp.name,o.shift?o.shift.name:o.code||'',hcHM(o.in),hcHM(o.out),o.work?Math.round(o.work/6)/10:'',o.late||'',o.early||'',o.ot?Math.round(o.ot/6)/10:'',o.leave||'',o.st.join('、')]));
+ h2Csv(rows,'宇河子_出勤紀錄_'+ATA+'_'+ATB+'.csv')}
+
+// ════════ 請假加班簽核 ════════
+let RQT='todo';
+async function reqDraw(){const t=new Date(),a=new Date();a.setDate(a.getDate()-60);const b=new Date(t.getFullYear(),t.getMonth()+2,0);await h2Range(hcD(a),hcD(b));
+ const mine=r=>h2Sys()||(r.status==='待店長'&&(H2.staff.find(s=>s.id===r.emp_id)||{}).is_mgr);
+ const todo=H2.req.filter(r=>['待店長','待管理員'].includes(r.status)&&mine(r));
+ const yd=new Date();yd.setDate(yd.getDate()-1);const ot=hcRange(h2Act().filter(s=>h2Sys()||s.is_mgr),hcD(a),hcD(yd),H2.sch,H2.pun,H2.req,H2.sh,H2.cfg).filter(o=>o.ot>0&&!H2.req.some(r=>r.emp_id===o.emp.id&&r.kind==='加班'&&r.ot_date===o.d&&!['退回','取消'].includes(r.status)));window._OT=ot;
+ const lt=c=>(H2.lt.find(x=>x.code===c)||{}).name||c||'';const f=t=>t?hcD(t).slice(5)+' '+hcHM(t):'';
+ const desc=r=>r.kind==='請假'?`<b>${h2E(lt(r.leave_type))}</b> ${r.hours} 時<br><span class="muted" style="font-size:12px">${f(r.start_ts)} ～ ${f(r.end_ts)}</span>`:r.kind==='補打卡'?`<b>補打卡</b> ${r.punch_kind} ${f(r.start_ts)}`:`<b>加班</b> ${r.hours} 時（${r.ot_comp}）<br><span class="muted" style="font-size:12px">${r.ot_date||''} ${f(r.start_ts)}～${hcHM(r.end_ts)}${r.auto?'．打卡超時':''}</span>`;
+ const st=s=>`<span class="pill ${s==='核准'?'p-ok':s==='退回'?'p-bad':s==='取消'?'':'p-warn'}">${s}</span>`;
+ const T=[['todo',`待我簽核（${todo.length}）`],['ot',`打卡超時待確認（${ot.length}）`],['all','全部紀錄']];
+ let body='';
+ if(RQT==='todo')body=`<table><thead><tr><th>員工</th><th>申請內容</th><th>事由</th><th>狀態</th><th>送出</th><th></th></tr></thead><tbody>${todo.map(r=>`<tr><td>${h2E(h2Name(r.emp_id))}</td><td>${desc(r)}</td><td style="font-size:13px">${h2E(r.reason||'')}</td><td>${st(r.status)}</td><td style="font-size:12px">${h2E(r.created_by||'')}<br>${String(r.created_at).slice(5,16).replace('T',' ')}</td><td style="white-space:nowrap"><button class="btn sm pri" onclick="rqAct(${r.id},'approve')">${h2Sys()?'核准':'同意'}</button> <button class="btn sm" onclick="rqRej(${r.id})">退回</button></td></tr>`).join('')||'<tr><td colspan="6" class="muted">沒有待簽的申請</td></tr>'}</tbody></table>`;
+ else if(RQT==='ot')body=`<table><thead><tr><th>員工</th><th>日期</th><th>班別</th><th>下班卡</th><th style="text-align:right">超時</th><th>換算</th><th></th></tr></thead><tbody>${ot.map((o,i)=>`<tr><td>${h2E(o.emp.name)}</td><td>${o.d}</td><td>${o.otOff?HC_OFF[o.code]+'出勤':h2E(o.shift.name)+' 到 '+String(o.shift.end_t).slice(0,5)}</td><td>${hcHM(o.out)}</td><td style="text-align:right">${hcMin(o.ot)}</td><td><select id="otc${i}" style="${h2Ip}"><option>加班費</option><option>補休</option></select></td><td style="white-space:nowrap"><button class="btn sm pri" onclick="otConfirm(${i})">確認加班</button></td></tr>`).join('')||'<tr><td colspan="7" class="muted">近 60 天沒有超時</td></tr>'}</tbody></table>`;
+ else body=`<table id="rqAll"><thead><tr><th>員工</th><th>種類</th><th>申請內容</th><th>事由</th><th>狀態</th><th>簽核紀錄</th><th></th></tr></thead><tbody>${H2.req.map(r=>`<tr><td>${h2E(h2Name(r.emp_id))}</td><td>${r.kind}</td><td>${desc(r)}</td><td style="font-size:13px">${h2E(r.reason||'')}</td><td>${st(r.status)}</td><td style="font-size:12px">${(r.log||[]).map(l=>`${String(l.at).slice(5,16).replace('T',' ')} ${h2E(l.by)} ${h2E(l.act)}${l.note?'：'+h2E(l.note):''}`).join('<br>')}</td><td>${h2Sys()&&r.status!=='取消'?`<a style="cursor:pointer;color:var(--bad);font-size:12px" onclick="rqCancel(${r.id})">取消</a>`:''}</td></tr>`).join('')||'<tr><td colspan="7" class="muted">沒有紀錄</td></tr>'}</tbody></table>`;
+ document.getElementById('p-hrreq').innerHTML=`<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px">${T.map(([k,n])=>`<button class="btn sm ${RQT===k?'pri':''}" onclick="RQT='${k}';reqDraw()">${n}</button>`).join('')}<span style="flex:1"></span><button class="btn sm" onclick="rqNew()">＋ 代填申請</button><button class="btn sm" onclick="reqDraw()">↻ 重新讀取</button></div>
+  <div class="muted" style="font-size:12px;margin-bottom:8px">流程：員工從 LINE 打卡頁送出 → 店長同意 → 系統管理員核准。系統管理員可以直接核准任何一關。${RQT==='all'?'顯示近 60 天。':''}</div><div class="card" style="padding:0;overflow:auto">${body}</div>`;
+ if(RQT==='all'&&typeof tblF==='function')tblF(document.getElementById('rqAll'),'hrreq',{skip:th=>!th.textContent.trim()})}
+async function rqAct(id,act,note){const {data,error}=await sb.rpc('hr_req_act',{p_id:id,p_act:act,p_note:note||null});if(error)return toast(error.message);
+ if(typeof logChange==='function')logChange(null,'人資：簽核',`#${id} → ${data}`);toast('已處理：'+data);reqDraw()}
+function rqRej(id){const n=prompt('退回原因');if(n===null)return;rqAct(id,'reject',n)}
+function rqCancel(id){if(!confirm('取消這張申請？（補打卡會一併刪掉補的卡）'))return;rqAct(id,'cancel')}
+async function otConfirm(i){const o=window._OT[i],st=o.otOff?o.in:hcAt(o.d,o.shift.end_t);
+ const {error}=await sb.rpc('hr_req_new',{p:{emp_id:o.emp.id,kind:'加班',ot_date:o.d,hours:o.ot/60,auto:true,ot_comp:document.getElementById('otc'+i).value,start_ts:new Date(st).toISOString(),end_ts:new Date(o.out).toISOString(),reason:o.otOff?'休息日出勤（打卡）':'打卡超時'}});
+ if(error)return toast(error.message);toast(h2Sys()?'已核准加班':'已確認，送管理員核准');reqDraw()}
+function rqNew(){h2Modal('代填申請',`<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+  <div>員工<br><select id="rnE" style="${h2Ip};width:100%">${h2Act().map(s=>`<option value="${s.id}">${h2E(s.emp_no+' '+s.name)}</option>`).join('')}</select></div>
+  <div>種類<br><select id="rnK" style="${h2Ip};width:100%" onchange="document.getElementById('rnLtW').style.display=this.value==='請假'?'':'none'"><option>請假</option><option>加班</option></select></div>
+  <div id="rnLtW">假別<br><select id="rnL" style="${h2Ip};width:100%">${H2.lt.filter(x=>x.active).map(x=>`<option value="${x.code}">${h2E(x.name)}</option>`).join('')}</select></div>
+  <div>時數<br><input id="rnH" style="${h2Ip};width:100%" inputmode="decimal" placeholder="不填就依班表自動算"></div>
+  <div>開始<br><input type="datetime-local" id="rnS" style="${h2Ip};width:100%"></div><div>結束<br><input type="datetime-local" id="rnT" style="${h2Ip};width:100%"></div>
+  <div style="grid-column:span 2">事由<br><input id="rnR" style="${h2Ip};width:100%"></div></div><div class="muted" style="font-size:12px;margin-top:6px">系統管理員代填會直接核准；其他人代填照一般流程簽核。加班一律記「加班費」，要補休請員工自己申請或在全部紀錄取消重填。</div>`,
+  async()=>{const e=+document.getElementById('rnE').value,k=document.getElementById('rnK').value,s=document.getElementById('rnS').value,t=document.getElementById('rnT').value;if(!s||!t)return '請填開始、結束';if(!(new Date(t)>new Date(s)))return '結束要晚於開始';
+   let h=+document.getElementById('rnH').value;if(!h)h=k==='請假'?hcLeaveHours(s,t,d=>(H2.sch.find(x=>x.emp_id===e&&x.d===d)||{}).shift||null,H2.sh):Math.round((new Date(t)-new Date(s))/18e5)/2;
+   const p={emp_id:e,kind:k,start_ts:new Date(s).toISOString(),end_ts:new Date(t).toISOString(),hours:h,reason:document.getElementById('rnR').value.trim()};if(k==='請假')p.leave_type=document.getElementById('rnL').value;else p.ot_date=s.slice(0,10);
+   const {error}=await sb.rpc('hr_req_new',{p});if(error)return error.message;toast('已送出');reqDraw()})}
+
+// ════════ 考勤設定 ════════
+async function setDraw(){const {data:ln}=await sb.from('hr_line').select('*');H2.line=ln||[];const {data:emps}=await sb.from('hr_employees').select('id,emp_no,name,status,bind_code,bind_exp');
+ const g=k=>((H2.set.find(x=>x.k===k)||{}).v)||'';const {data:pf}=await sb.from('profiles').select('id,emp_no,name,role,active').in('role',['系統管理員','會計']).eq('active',true).order('emp_no');const ap=g('approvers').split(',').filter(Boolean);const I=(cls,v,w,ph)=>`<input class="${cls}" value="${h2E(v??'')}" style="${h2Ip};width:${w||'100%'}" placeholder="${ph||''}">`;
+ document.getElementById('p-hrset').innerHTML=`<h3 style="margin:0 0 8px">📍 打卡地點</h3><div class="muted" style="font-size:12px;margin-bottom:6px">員工手機定位要在半徑內才能打卡。人在現場時按「用我現在的位置」最準。</div>
+  <div class="card" style="padding:0;overflow:auto"><table id="stT"><thead><tr><th>代號</th><th>名稱</th><th>緯度</th><th>經度</th><th>半徑(公尺)</th><th>地址／說明</th><th>啟用</th><th></th></tr></thead><tbody>${H2.sites.map(s=>`<tr data-code="${h2E(s.code)}"><td>${I('sC',s.code,'70px')}</td><td>${I('sN',s.name)}</td><td>${I('sLa',s.lat,'110px')}</td><td>${I('sLn',s.lng,'110px')}</td><td>${I('sR',s.radius_m,'70px')}</td><td>${I('sA',s.address)}</td><td><input type="checkbox" class="sAc" ${s.active?'checked':''}></td><td style="white-space:nowrap"><button class="btn sm" onclick="setHere(this)">📍 用我現在的位置</button>${s.lat?` <a href="https://maps.google.com/?q=${s.lat},${s.lng}" target="_blank" style="font-size:12px">地圖</a>`:''}</td></tr>`).join('')}</tbody></table></div>
+  <div style="margin:6px 0 18px"><button class="btn sm" onclick="setAddSite()">＋ 新增地點</button> <button class="btn sm pri" onclick="setSaveSites()">儲存打卡地點</button></div>
+  <h3 style="margin:0 0 8px">🕘 班別</h3><div class="card" style="padding:0;overflow:auto"><table id="shT"><thead><tr><th>代號</th><th>名稱</th><th>上班</th><th>下班</th><th>休息(分)</th><th>顏色</th><th>啟用</th></tr></thead><tbody>${H2.sh.map(s=>`<tr><td>${I('hC',s.code,'60px')}</td><td>${I('hN',s.name)}</td><td><input type="time" class="hS" value="${String(s.start_t).slice(0,5)}" style="${h2Ip}"></td><td><input type="time" class="hE" value="${String(s.end_t).slice(0,5)}" style="${h2Ip}"></td><td>${I('hB',s.break_min,'70px')}</td><td><input type="color" class="hK" value="${s.color||'#4f7cff'}"></td><td><input type="checkbox" class="hA" ${s.active?'checked':''}></td></tr>`).join('')}</tbody></table></div>
+  <div style="margin:6px 0 18px"><button class="btn sm" onclick="setAddShift()">＋ 新增班別</button> <button class="btn sm pri" onclick="setSaveShifts()">儲存班別</button></div>
+  <h3 style="margin:0 0 8px">📏 規則</h3><div class="card" style="display:flex;gap:16px;flex-wrap:wrap;align-items:center">遲到寬限 ${I('cG',g('late_grace_min'),'60px')} 分鐘　下班超過班別 ${I('cA',g('ot_start_after_min'),'60px')} 分鐘才算加班　加班以 ${I('cU',g('ot_min_unit'),'60px')} 分鐘為單位 <button class="btn sm pri" onclick="setSaveRules()">儲存規則</button></div>
+  <h3 style="margin:18px 0 8px">✍️ 請假加班簽核人</h3><div class="card" style="display:flex;gap:16px;flex-wrap:wrap;align-items:center">${(pf||[]).map(p=>`<label style="font-size:14px"><input type="checkbox" class="apC" value="${p.id}" ${ap.includes(p.id)?'checked':''}> ${h2E(p.name)} <span class="muted" style="font-size:12px">${h2E(p.role)}</span></label>`).join('')}<button class="btn sm pri" onclick="setSaveAppr()">儲存簽核人</button><span class="muted" style="font-size:12px">勾選的人可以核准；都不勾＝所有系統管理員。目前沒有店長，申請直接送這裡。</span></div>
+  <h3 style="margin:18px 0 8px">🌴 假別</h3><div class="card" style="padding:0;overflow:auto"><table><thead><tr><th>代號</th><th>假別</th><th>給薪比例</th><th>每年上限(天)</th><th>說明</th><th>啟用</th></tr></thead><tbody>${H2.lt.map(x=>`<tr data-lt="${x.code}"><td>${x.code}</td><td>${I('lN',x.name)}</td><td>${I('lP',x.pay,'60px')}</td><td>${I('lQ',x.quota_days,'70px')}</td><td>${I('lT',x.note)}</td><td><input type="checkbox" class="lA" ${x.active?'checked':''}></td></tr>`).join('')}</tbody></table></div>
+  <div style="margin:6px 0 18px"><button class="btn sm pri" onclick="setSaveLt()">儲存假別</button> <span class="muted" style="font-size:12px">給薪比例：1＝全薪、0.5＝半薪、0＝不給薪（第 3 段薪資結算會用）</span></div>
+  <h3 style="margin:0 0 8px">💬 LINE 打卡綁定</h3><div class="muted" style="font-size:12px;margin-bottom:6px">打卡連結：${HR_LIFF&&!HR_LIFF.startsWith('__')?`<b>https://liff.line.me/${HR_LIFF}</b>（丟到員工 LINE 群組）`:'<span style="color:var(--bad)">LINE 頻道還沒設定好</span>'}．也可以用瀏覽器開 https://uwako-erp.github.io/punch.html 以 ERP 帳號登入</div>
+  <div class="card" style="padding:0;overflow:auto"><table><thead><tr><th>員工</th><th>LINE</th><th>綁定時間</th><th>綁定碼</th><th></th></tr></thead><tbody>${(emps||[]).filter(e=>e.status!=='離職').map(e=>{const l=H2.line.find(x=>x.emp_id===e.id),ok=e.bind_code&&new Date(e.bind_exp)>new Date();
+   return `<tr><td>${h2E(e.emp_no+' '+e.name)}</td><td>${l?'✅ '+h2E(l.line_name||''):'<span class="muted">未綁定</span>'}</td><td>${l?String(l.bound_at).slice(0,16).replace('T',' '):''}</td><td>${ok?`<b style="font-size:16px;letter-spacing:2px">${e.bind_code}</b> <span class="muted" style="font-size:11px">到 ${String(e.bind_exp).slice(5,16).replace('T',' ')}</span>`:''}</td>
+   <td style="white-space:nowrap"><button class="btn sm" onclick="setBind(${e.id})">${l?'重新綁定':'產生綁定碼'}</button>${l?` <a style="cursor:pointer;color:var(--bad);font-size:12px" onclick="setUnbind('${h2E(l.line_uid)}')">解除</a>`:''}</td></tr>`}).join('')}</tbody></table></div>`}
+function setHere(b){const tr=b.closest('tr');b.textContent='定位中…';navigator.geolocation.getCurrentPosition(p=>{tr.querySelector('.sLa').value=p.coords.latitude.toFixed(6);tr.querySelector('.sLn').value=p.coords.longitude.toFixed(6);b.textContent=`✓ 誤差約 ${Math.round(p.coords.accuracy)} 公尺，記得儲存`},e=>{b.textContent='📍 用我現在的位置';toast('抓不到定位：'+e.message)},{enableHighAccuracy:true,timeout:20000})}
+function setAddSite(){document.querySelector('#stT tbody').insertAdjacentHTML('beforeend',`<tr><td><input class="sC" style="${h2Ip};width:70px"></td><td><input class="sN" style="${h2Ip};width:100%"></td><td><input class="sLa" style="${h2Ip};width:110px"></td><td><input class="sLn" style="${h2Ip};width:110px"></td><td><input class="sR" value="150" style="${h2Ip};width:70px"></td><td><input class="sA" style="${h2Ip};width:100%"></td><td><input type="checkbox" class="sAc" checked></td><td><button class="btn sm" onclick="setHere(this)">📍 用我現在的位置</button></td></tr>`)}
+async function setSaveSites(){const rows=[...document.querySelectorAll('#stT tbody tr')].map(tr=>({code:tr.querySelector('.sC').value.trim(),name:tr.querySelector('.sN').value.trim(),lat:+tr.querySelector('.sLa').value||null,lng:+tr.querySelector('.sLn').value||null,radius_m:+tr.querySelector('.sR').value||150,address:tr.querySelector('.sA').value.trim()||null,active:tr.querySelector('.sAc').checked})).filter(r=>r.code&&r.name);
+ const {error}=await sb.from('hr_sites').upsert(rows);if(error)return toast('儲存失敗：'+error.message);if(typeof logChange==='function')logChange(null,'人資：打卡地點',rows.map(r=>r.name).join('、'));toast('已儲存打卡地點');h2Show('hrset')}
+function setAddShift(){document.querySelector('#shT tbody').insertAdjacentHTML('beforeend',`<tr><td><input class="hC" style="${h2Ip};width:60px"></td><td><input class="hN" style="${h2Ip};width:100%"></td><td><input type="time" class="hS" style="${h2Ip}"></td><td><input type="time" class="hE" style="${h2Ip}"></td><td><input class="hB" value="60" style="${h2Ip};width:70px"></td><td><input type="color" class="hK" value="#4f7cff"></td><td><input type="checkbox" class="hA" checked></td></tr>`)}
+async function setSaveShifts(){const rows=[...document.querySelectorAll('#shT tbody tr')].map((tr,i)=>({code:tr.querySelector('.hC').value.trim(),name:tr.querySelector('.hN').value.trim(),start_t:tr.querySelector('.hS').value,end_t:tr.querySelector('.hE').value,break_min:+tr.querySelector('.hB').value||0,color:tr.querySelector('.hK').value,active:tr.querySelector('.hA').checked,sort:i+1})).filter(r=>r.code&&r.name);
+ if(rows.some(r=>!r.start_t||!r.end_t||r.end_t<=r.start_t))return toast('班別的上下班時間不對（不支援跨夜班）');if(rows.some(r=>['休','例','國'].includes(r.code)))return toast('班別代號不能用 休／例／國');
+ const {error}=await sb.from('hr_shifts').upsert(rows);if(error)return toast('儲存失敗：'+error.message);toast('已儲存班別');h2Show('hrset')}
+async function setSaveRules(){const v=c=>document.querySelector('.'+c).value.trim();const {error}=await sb.from('hr_settings').upsert([{k:'late_grace_min',v:v('cG')},{k:'ot_start_after_min',v:v('cA')},{k:'ot_min_unit',v:v('cU')}]);if(error)return toast(error.message);toast('已儲存規則');h2Show('hrset')}
+async function setSaveAppr(){const v=[...document.querySelectorAll('.apC:checked')].map(x=>x.value).join(',');const {error}=await sb.from('hr_settings').upsert({k:'approvers',v});if(error)return toast(error.message);if(typeof logChange==='function')logChange(null,'人資：簽核人',v?document.querySelectorAll('.apC:checked').length+' 人':'所有系統管理員');toast('已儲存簽核人');h2Show('hrset')}
+async function setSaveLt(){const rows=[...document.querySelectorAll('tr[data-lt]')].map(tr=>({code:tr.dataset.lt,name:tr.querySelector('.lN').value.trim(),pay:+tr.querySelector('.lP').value||0,quota_days:tr.querySelector('.lQ').value===''?null:+tr.querySelector('.lQ').value,note:tr.querySelector('.lT').value.trim()||null,active:tr.querySelector('.lA').checked}));
+ const {error}=await sb.from('hr_leave_types').upsert(rows);if(error)return toast(error.message);toast('已儲存假別');h2Show('hrset')}
+async function setBind(id){const code=String(Math.floor(100000+Math.random()*900000)),exp=new Date(Date.now()+3*864e5).toISOString();
+ const {error}=await sb.from('hr_employees').update({bind_code:code,bind_exp:exp}).eq('id',id);if(error)return toast(error.message);toast('綁定碼 '+code+'（3 天內有效）');h2Show('hrset')}
+async function setUnbind(uid){if(!confirm('解除這個 LINE 綁定？員工要重新輸入綁定碼才能打卡'))return;const {error}=await sb.from('hr_line').delete().eq('line_uid',uid);if(error)return toast(error.message);toast('已解除');h2Show('hrset')}
+
+// ── 共用 ──
+function h2Modal(title,body,onOk){let w=document.getElementById('h2Win');if(!w){w=document.createElement('div');w.id='h2Win';w.className='modal-bg';w.onclick=e=>{if(e.target===w)closeH2()};document.body.appendChild(w)}
+ w.innerHTML=`<div class="modal" style="width:720px;max-width:96vw;max-height:92vh;overflow:auto"><div style="display:flex;align-items:center"><h3 style="margin:0">${h2E(title)}</h3><span style="flex:1"></span><button class="btn sm" onclick="closeH2()">✕</button></div><div style="margin-top:12px">${body}</div>
+  <div id="h2Err" style="color:var(--bad);font-size:13px;min-height:18px;margin-top:8px"></div>${onOk?`<div style="display:flex;justify-content:flex-end;gap:10px"><button class="btn" onclick="closeH2()">取消</button><button class="btn pri" id="h2Ok">確定</button></div>`:''}</div>`;
+ w.classList.add('on');if(onOk)document.getElementById('h2Ok').onclick=async()=>{const b=document.getElementById('h2Ok');b.disabled=true;const r=await onOk();b.disabled=false;if(r)document.getElementById('h2Err').textContent=r;else closeH2()}}
+function closeH2(){const w=document.getElementById('h2Win');if(w)w.classList.remove('on')}
+function h2Csv(rows,fn){const csv='﻿'+rows.map(r=>r.map(c=>{const s=String(c??'');return /[",\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s}).join(',')).join('\r\n');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download=fn;a.click()}
+
 async function fetchAll(t,cols,order){let out=[],from=0;for(;;){const {data,error}=await sb.from(t).select(cols).order(order).range(from,from+999);if(error)throw error;out=out.concat(data);if(data.length<1000)break;from+=1000}return out}
 async function sbLogin(){lgErr.textContent='';lgBtn.disabled=true;lgBtn.textContent='登入中…';
  const {error}=await sb.auth.signInWithPassword({email:lgEmail.value.trim(),password:lgPw.value});
@@ -3564,9 +3795,9 @@ async function boot(){
    STOCK={};stk0.forEach(x=>{(STOCK[x.store_code]=STOCK[x.store_code]||{})[x.barcode]=x.qty})}
   if(!window.__appjs)document.querySelectorAll('script.appjs').forEach(s=>{window.__appjs=1;const n=document.createElement('script');n.textContent=s.textContent;document.body.appendChild(n)});
   meName.textContent=me.name;meRole.textContent=me.role;
-  applyUserOverrides();applyHomeOverrides();applyPoOverrides();applyInvOverrides();applyHrOverrides();applyPosOverrides();applySalesOverrides();applyRptOverrides();applyStockQOverrides();applyMobileOverrides();applyDlOverrides();applyLoanOverrides();applyEcpayOverrides();applyArOverrides();applyCtOverrides();applyTblFOverrides();applyImpOverrides();applyPosWindow();
-  const REAL=['home','products','detail','stores','store','users','acct','shop','sales','reports','stockq','mobile','import','dealer','loan','ecpay','ar','hr'];let curPg='home';const tag=()=>{demoTag.style.display=REAL.includes(curPg)||curPg==='inv'?'none':''};
-  const _go=go;go=function(p){_go(p);curPg=p;tag();if(p==='acct'&&!acctFrame.src)acctFrame.src='acct.html?v=12101706'};const _di=drawInv;drawInv=function(){_di();tag()};
+  applyUserOverrides();applyHomeOverrides();applyPoOverrides();applyInvOverrides();applyHrOverrides();applyHr2Overrides();applyPosOverrides();applySalesOverrides();applyRptOverrides();applyStockQOverrides();applyMobileOverrides();applyDlOverrides();applyLoanOverrides();applyEcpayOverrides();applyArOverrides();applyCtOverrides();applyTblFOverrides();applyImpOverrides();applyPosWindow();
+  const REAL=['home','products','detail','stores','store','users','acct','shop','sales','reports','stockq','mobile','import','dealer','loan','ecpay','ar','hr','hrsch','hratt','hrreq','hrset'];let curPg='home';const tag=()=>{demoTag.style.display=REAL.includes(curPg)||curPg==='inv'?'none':''};
+  const _go=go;go=function(p){_go(p);curPg=p;tag();if(p==='acct'&&!acctFrame.src)acctFrame.src='acct.html?v=12101818'};const _di=drawInv;drawInv=function(){_di();tag()};
   login.style.display='none';window.__booted=1;window.__booting=0;
  }catch(e){window.__booting=0;console.error(e);login.style.display='flex';lgErr.textContent='讀取資料失敗：'+(e.message||e)}
 }
