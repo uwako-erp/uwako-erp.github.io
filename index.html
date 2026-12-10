@@ -3613,36 +3613,57 @@ const h2Shift=(m,n)=>{const [y,mm]=m.split('-').map(Number);return h2M(new Date(
 
 // ════════ 排班 ════════
 let SCM=null,SCSTORE='*',SCPEN=null,SCQ=[],SCT=null;
-async function schDraw(){SCM=SCM||h2M(new Date());const a=SCM+'-01',b=h2MEnd(SCM);await h2Range(a,b);
+async function schDraw(){SCM=SCM||h2M(new Date());const a=SCM+'-01',b=h2MEnd(SCM);SCQ=[];await h2Range(a,b);H2.schm=(await sb.from('hr_sch_month').select('*').eq('ym',SCM)).data||[];
  const stores=[...new Set(h2Act().map(s=>s.store||''))];const E=h2Act().filter(s=>SCSTORE==='*'||(s.store||'')===SCSTORE);const days=hcDays(a,b),wk='日一二三四五六';
  if(SCPEN==null)SCPEN=(H2.sh[0]||{}).code||'休';
  const pal=H2.sh.filter(s=>s.active).map(s=>[s.code,s.name,s.color,String(s.start_t).slice(0,5)+'–'+String(s.end_t).slice(0,5)]).concat([['休','休息日','#9ca3af',''],['例','例假日','#6b7280',''],['國','國定假日','#ef4444',''],['','清除','#fff','']]);
  const cell=(e,d)=>{const c=(H2.sch.find(x=>x.emp_id===e.id&&x.d===d)||{}).shift||'';const p=pal.find(x=>x[0]===c);return `<td data-e="${e.id}" data-d="${d}" onmousedown="schPaint(this,1)" onmouseenter="if(event.buttons===1)schPaint(this)" style="cursor:pointer;text-align:center;padding:4px 2px;min-width:30px;${c?`background:${p?p[2]:'#ddd'};color:#fff;font-weight:600`:''}">${c?h2E(c):''}</td>`};
  const tot=e=>{const L=H2.sch.filter(x=>x.emp_id===e.id&&H2.sh.some(s=>s.code===x.shift));const m=L.reduce((s,x)=>{const t=H2.sh.find(s=>s.code===x.shift);return s+((hcAt('2000-01-01',t.end_t)-hcAt('2000-01-01',t.start_t))/6e4-t.break_min)},0);return `${L.length} 天<br><span class="muted" style="font-size:11px">${Math.round(m/6)/10} 時</span>`};
  document.getElementById('p-hrsch').innerHTML=`<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px">
-   <button class="btn sm" onclick="SCM=h2Shift(SCM,-1);schDraw()">‹</button><b style="font-size:16px">${SCM.replace('-',' 年 ')} 月</b><button class="btn sm" onclick="SCM=h2Shift(SCM,1);schDraw()">›</button>
-   <select style="${h2Ip}" onchange="SCSTORE=this.value;schDraw()"><option value="*">全部店倉</option>${stores.map(s=>`<option value="${s}" ${SCSTORE===s?'selected':''}>${h2E(h2Store(s))}</option>`).join('')}</select>
-   <span style="flex:1"></span><span id="schSv" class="muted" style="font-size:12px"></span><button class="btn sm" onclick="schWeek()">📅 依星期套用</button><button class="btn sm" onclick="schCopy()">⧉ 複製上個月</button></div>
-  <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;align-items:center"><span class="muted" style="font-size:13px">選班別後點格子（可按住拖曳）：</span>${pal.map(p=>`<button class="btn sm" onclick="SCPEN='${p[0]}';schDraw()" style="${SCPEN===p[0]?'outline:3px solid var(--pri);':''}background:${p[2]};color:${p[0]?'#fff':'#333'};border-color:${p[2]==='#fff'?'var(--line)':p[2]}">${p[0]?h2E(p[0])+' ':''}${h2E(p[1])}${p[3]?' <span style="opacity:.8;font-size:11px">'+p[3]+'</span>':''}</button>`).join('')}</div>
-  <div class="card" style="padding:0;overflow:auto;user-select:none"><table style="font-size:13px"><thead><tr><th style="position:sticky;left:0;background:#fff;z-index:3">員工</th>${days.map(d=>{const w=new Date(d+'T00:00:00').getDay();return `<th style="text-align:center;padding:4px 2px;${w%6===0?'color:var(--bad)':''}">${+d.slice(8)}<br>${wk[w]}</th>`}).join('')}<th>合計</th></tr></thead>
+   <button class="btn sm" onclick="if(schLeave()){SCM=h2Shift(SCM,-1);schDraw()}">‹</button><b style="font-size:16px">${SCM.replace('-',' 年 ')} 月</b><button class="btn sm" onclick="if(schLeave()){SCM=h2Shift(SCM,1);schDraw()}">›</button>
+   <select style="${h2Ip}" onchange="if(schLeave()){SCSTORE=this.value;schDraw()}else this.value=SCSTORE"><option value="*">全部店倉</option>${stores.map(s=>`<option value="${s}" ${SCSTORE===s?'selected':''}>${h2E(h2Store(s))}</option>`).join('')}</select>
+   <span style="flex:1"></span><span id="schSv" class="muted" style="font-size:12px"></span><button class="btn sm pri" id="schBtn" onclick="schSave()" disabled>💾 儲存</button><button class="btn sm" onclick="schWeek()">📅 依星期套用</button><button class="btn sm" onclick="schCopy()">⧉ 複製上個月</button></div>
+  <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;align-items:center"><span class="muted" style="font-size:13px">選班別後點格子（可按住拖曳）：</span>${pal.map(p=>`<button class="btn sm" onclick="SCPEN='${p[0]}';schPen(this)" style="${SCPEN===p[0]?'outline:3px solid var(--pri);':''}background:${p[2]};color:${p[0]?'#fff':'#333'};border-color:${p[2]==='#fff'?'var(--line)':p[2]}">${p[0]?h2E(p[0])+' ':''}${h2E(p[1])}${p[3]?' <span style="opacity:.8;font-size:11px">'+p[3]+'</span>':''}</button>`).join('')}</div>
+  ${schStatusBar(stores,E)}<div class="card" style="padding:0;overflow:auto;user-select:none"><table style="font-size:13px"><thead><tr><th style="position:sticky;left:0;background:#fff;z-index:3">員工</th>${days.map(d=>{const w=new Date(d+'T00:00:00').getDay();return `<th style="text-align:center;padding:4px 2px;${w%6===0?'color:var(--bad)':''}">${+d.slice(8)}<br>${wk[w]}</th>`}).join('')}<th>合計</th></tr></thead>
   <tbody>${E.length?E.map(e=>`<tr><td style="position:sticky;left:0;background:#fff;white-space:nowrap;z-index:1"><b>${h2E(e.name)}</b><br><span class="muted" style="font-size:11px">${h2E(h2Store(e.store))}．${h2E(e.title||'')}</span></td>${days.map(d=>cell(e,d)).join('')}<td style="white-space:nowrap">${tot(e)}</td></tr>`).join(''):`<tr><td colspan="${days.length+2}" class="muted">沒有員工</td></tr>`}</tbody></table></div>
-  <div class="muted" style="font-size:12px;margin-top:6px">改了會自動存。班別時間在「考勤設定」改。店長只能排自己店的人。</div>`}
+  <div class="muted" style="font-size:12px;margin-top:6px">排好按「💾 儲存」；整月排完按「📤 送出審核」給簽核人核准。送審中或已核准的月份會鎖住，要改請簽核人「退回」或「解除鎖定」。班別時間在「考勤設定」改。店長只能排自己店的人。</div>`}
 function schPaint(td,first){const c=SCPEN,e=+td.dataset.e,d=td.dataset.d,i=H2.sch.findIndex(x=>x.emp_id===e&&x.d===d);
+ const lk=schLock((H2.staff.find(s=>s.id===e)||{}).store);if(lk){if(first)toast(`這個月班表${lk}，要先退回或解除鎖定才能改`);return}
  if(i>=0){if(!c)H2.sch.splice(i,1);else H2.sch[i].shift=c}else if(c)H2.sch.push({emp_id:e,d,shift:c});
  const p=H2.sh.find(s=>s.code===c),col=p?p.color:{'休':'#9ca3af','例':'#6b7280','國':'#ef4444'}[c];td.textContent=c;td.style.background=c?col:'';td.style.color=c?'#fff':'';td.style.fontWeight=c?'600':'';
- SCQ=SCQ.filter(x=>!(x.e===e&&x.d===d));SCQ.push({e,d,c});clearTimeout(SCT);SCT=setTimeout(schSave,600);document.getElementById('schSv').textContent='儲存中…'}
-async function schSave(){const q=SCQ;SCQ=[];const up=q.filter(x=>x.c).map(x=>({emp_id:x.e,d:x.d,shift:x.c,store:(H2.staff.find(s=>s.id===x.e)||{}).store||null,by_name:ME.name,at:new Date().toISOString()})),del=q.filter(x=>!x.c);
+ SCQ=SCQ.filter(x=>!(x.e===e&&x.d===d));SCQ.push({e,d,c});schDirty()}
+async function schSave(){if(!SCQ.length)return true;const q=SCQ;SCQ=[];const bt=document.getElementById('schBtn');if(bt)bt.disabled=true;const up=q.filter(x=>x.c).map(x=>({emp_id:x.e,d:x.d,shift:x.c,store:(H2.staff.find(s=>s.id===x.e)||{}).store||null,by_name:ME.name,at:new Date().toISOString()})),del=q.filter(x=>!x.c);
  let err=null;if(up.length){const {error}=await sb.from('hr_schedule').upsert(up);err=err||error}
  for(const x of del){const {error}=await sb.from('hr_schedule').delete().eq('emp_id',x.e).eq('d',x.d);err=err||error}
- const el=document.getElementById('schSv');if(el)el.innerHTML=err?`<span style="color:var(--bad)">儲存失敗：${h2E(err.message)}</span>`:'✓ 已儲存 '+new Date().toLocaleTimeString('zh-TW',{hour12:false})}
-function schWeek(){const E=h2Act().filter(s=>SCSTORE==='*'||(s.store||'')===SCSTORE);const opts=['<option value="">（不動）</option>'].concat(H2.sh.filter(s=>s.active).map(s=>`<option value="${s.code}">${h2E(s.code+' '+s.name)}</option>`),['休','例','國'].map(c=>`<option value="${c}">${c} ${HC_OFF[c]}</option>`)).join('');
+ const el=document.getElementById('schSv');if(err){SCQ=q.concat(SCQ);schDirty();if(el)el.innerHTML=`<span style="color:var(--bad)">儲存失敗：${h2E(err.message)}</span>`;return false}
+ if(el)el.textContent='✓ 已儲存 '+new Date().toLocaleTimeString('zh-TW',{hour12:false});if(typeof logChange==='function')logChange(null,'人資：排班',SCM+' 修改 '+q.length+' 格');return true}
+// 12/10 Henry：排班改成按儲存＋整月送審
+function schDirty(){const el=document.getElementById('schSv'),bt=document.getElementById('schBtn');if(bt)bt.disabled=!SCQ.length;if(el)el.innerHTML=SCQ.length?`<span style="color:#b45309;font-weight:600">有 ${SCQ.length} 格還沒儲存</span>`:''}
+function schLeave(){return !SCQ.length||confirm(`有 ${SCQ.length} 格還沒儲存，確定不存就離開？`)}
+window.addEventListener('beforeunload',e=>{if(SCQ.length){e.preventDefault();e.returnValue=''}});
+function schPen(b){b.parentNode.querySelectorAll('button').forEach(x=>x.style.outline='');b.style.outline='3px solid var(--pri)'}
+const schSt=s=>(H2.schm||[]).find(x=>x.store===(s||''))||{status:'草稿'};
+function schLock(s){const st=schSt(s).status;return st==='待審核'?'已送審':st==='已核准'?'已核准':''}
+function schStatusBar(stores,E){const L=(SCSTORE==='*'?stores:[SCSTORE]).filter(s=>E.some(e=>(e.store||'')===s));if(!L.length)return '';
+ const col={'草稿':'#6b7280','待審核':'#b45309','已核准':'#15803d'};
+ return `<div class="card" style="padding:8px 12px;margin-bottom:8px;display:flex;flex-direction:column;gap:6px">${L.map(s=>{const m=schSt(s),st=m.status;
+  const who=st==='待審核'?`${h2E(m.sub_by||'')} ${h2T(m.sub_at).slice(5)} 送出`:st==='已核准'?`${h2E(m.appr_by||'')} ${h2T(m.appr_at).slice(5)} 核准`:(m.note?`退回原因：${h2E(m.note)}`:'排好後送出審核');
+  const bts=st==='草稿'?`<button class="btn sm pri" onclick="schAct('${s}','submit')">📤 送出審核</button>`:st==='待審核'?(h2Sys()?`<button class="btn sm pri" onclick="schAct('${s}','approve')">✔ 核准</button> <button class="btn sm" onclick="schAct('${s}','reject')">↩ 退回</button>`:'<span class="muted" style="font-size:12px">等簽核人審核</span>'):(h2Sys()?`<button class="btn sm" onclick="schAct('${s}','unlock')">🔓 解除鎖定修改</button>`:'');
+  return `<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><b style="min-width:90px">${h2E(h2Store(s))}</b><span style="background:${col[st]};color:#fff;border-radius:10px;padding:1px 10px;font-size:12px">${st}</span><span class="muted" style="font-size:12px">${who}</span><span style="flex:1"></span>${bts}</div>`}).join('')}</div>`}
+async function schAct(s,act){if(SCQ.length&&!(await schSave()))return;let note=null;
+ if(act==='submit'&&!confirm(`把 ${h2Store(s)} ${SCM} 的班表送出審核？送出後會鎖住不能改，等簽核人核准。`))return;
+ if(act==='reject'){note=prompt('退回原因（會顯示給排班的人看）','');if(note==null)return}
+ if(act==='unlock'&&!confirm('解除鎖定後班表回到「草稿」，改完要重新送審。確定？'))return;
+ const {data,error}=await sb.rpc('hr_sch_act',{p_ym:SCM,p_store:s,p_act:act,p_note:note});if(error)return toast(error.message);
+ if(typeof logChange==='function')logChange(null,'人資：班表'+({submit:'送審',approve:'核准',reject:'退回',unlock:'解除鎖定'})[act],h2Store(s)+' '+SCM);toast(h2Store(s)+' '+SCM+' 班表：'+data);schDraw()}
+async function schWeek(){if(!(await schSave()))return;const E=h2Act().filter(s=>SCSTORE==='*'||(s.store||'')===SCSTORE);const opts=['<option value="">（不動）</option>'].concat(H2.sh.filter(s=>s.active).map(s=>`<option value="${s.code}">${h2E(s.code+' '+s.name)}</option>`),['休','例','國'].map(c=>`<option value="${c}">${c} ${HC_OFF[c]}</option>`)).join('');
  h2Modal(`依星期套用（${SCM}）`,`<div class="muted" style="font-size:13px;margin-bottom:8px">固定班表的人：設定每個星期幾上什麼班，一次填滿整個月（已排的格子會被覆蓋，選「不動」的保留）。</div>
   <div style="margin-bottom:8px">員工 <select id="swE" style="${h2Ip}">${E.map(e=>`<option value="${e.id}">${h2E(e.name)}</option>`).join('')}</select></div>
   <table><tr>${'一二三四五六日'.split('').map(w=>`<th style="text-align:center">${w}</th>`).join('')}</tr><tr>${[1,2,3,4,5,6,0].map(w=>`<td><select class="swD" data-w="${w}" style="${h2Ip};width:100%">${opts}</select></td>`).join('')}</tr></table>`,
   async()=>{const e=+document.getElementById('swE').value,m={};document.querySelectorAll('.swD').forEach(s=>m[s.dataset.w]=s.value);
    const st=(H2.staff.find(s=>s.id===e)||{}).store||null,rows=hcDays(SCM+'-01',h2MEnd(SCM)).map(d=>({d,c:m[new Date(d+'T00:00:00').getDay()]})).filter(x=>x.c).map(x=>({emp_id:e,d:x.d,shift:x.c,store:st,by_name:ME.name}));
    if(!rows.length)return '每一天都選「不動」';const {error}=await sb.from('hr_schedule').upsert(rows);if(error)return error.message;toast(`已排 ${rows.length} 天`);schDraw()})}
-async function schCopy(){const prev=h2Shift(SCM,-1),E=h2Act().filter(s=>SCSTORE==='*'||(s.store||'')===SCSTORE).map(s=>s.id);if(!E.length)return;
+async function schCopy(){if(!(await schSave()))return;const prev=h2Shift(SCM,-1),E=h2Act().filter(s=>SCSTORE==='*'||(s.store||'')===SCSTORE).map(s=>s.id);if(!E.length)return;
  const {data,error}=await sb.from('hr_schedule').select('*').in('emp_id',E).gte('d',prev+'-01').lte('d',h2MEnd(prev));if(error)return toast(error.message);if(!data.length)return toast('上個月沒有班表');
  if(!confirm(`把 ${prev} 的班表依「第幾週的星期幾」複製到 ${SCM}？已排的格子會被覆蓋。`))return;
  const key=d=>{const x=new Date(d+'T00:00:00');return Math.ceil(x.getDate()/7)+'-'+x.getDay()};const src={};data.forEach(r=>src[r.emp_id+'|'+key(r.d)]=r);
@@ -3819,7 +3840,7 @@ async function boot(){
   meName.textContent=me.name;meRole.textContent=me.role;
   applyUserOverrides();applyHomeOverrides();applyPoOverrides();applyInvOverrides();applyHrOverrides();applyHr2Overrides();applyPosOverrides();applySalesOverrides();applyRptOverrides();applyStockQOverrides();applyMobileOverrides();applyDlOverrides();applyLoanOverrides();applyEcpayOverrides();applyArOverrides();applyCtOverrides();applyTblFOverrides();applyImpOverrides();applyPosWindow();
   const REAL=['home','products','detail','stores','store','users','acct','shop','sales','reports','stockq','mobile','import','dealer','loan','ecpay','ar','hr','hrsch','hratt','hrreq','hrset'];let curPg='home';const tag=()=>{demoTag.style.display=REAL.includes(curPg)||curPg==='inv'?'none':''};
-  const _go=go;go=function(p){_go(p);curPg=p;tag();if(p==='acct'&&!acctFrame.src)acctFrame.src='acct.html?v=12101914'};const _di=drawInv;drawInv=function(){_di();tag()};
+  const _go=go;go=function(p){_go(p);curPg=p;tag();if(p==='acct'&&!acctFrame.src)acctFrame.src='acct.html?v=12101917'};const _di=drawInv;drawInv=function(){_di();tag()};
   login.style.display='none';window.__booted=1;window.__booting=0;
  }catch(e){window.__booting=0;console.error(e);login.style.display='flex';lgErr.textContent='讀取資料失敗：'+(e.message||e)}
 }
