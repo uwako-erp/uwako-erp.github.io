@@ -4651,6 +4651,114 @@ function tgPrint(L){L=L||tgPick_();if(!L.length){tgSay('沒有勾選要列印的
  const w=window.open('','tgPrint','width=420,height=640');if(!w){tgSay('瀏覽器擋住了列印視窗，請允許這個網站的彈出視窗',1);return false}
  w.document.open();w.document.write(tgDoc1(L,true));w.document.close()}
 
+// ===== 庫存管理 › 庫存報表（12/10，Henry 照日曜「庫存資料」：簡單進銷存、貨品可用庫存、貨品歷史庫存、庫存結構分析）=====
+// 四張報表都掛在報表中心的引擎（RB2／drawRpt2）上：表頭 ▾ 篩選、排序、匯出 Excel、列印、⭐ 我的報表都共用。
+// 從左側「庫存管理」點進來時，把報表中心右半邊（#rpX）搬到獨立頁 #p-invrpt 顯示；回報表中心再搬回去。
+const IVR=[['ivpsi','📊 簡單進銷存'],['ivavail','📦 貨品可用庫存'],['ivhist','🕘 貨品歷史庫存'],['ivstruct','🧩 庫存結構分析']];
+const IVD=[['store','店倉'],['brand','品牌'],['ys','年份季節'],['series','系列'],['cat','類別'],['code','貨號'],['color','顏色'],['size','尺碼']];
+let IVCUR='',IVKEEP=null;
+
+// 分組勾選（每張報表各自記，存在 RO 裡，⭐ 我的報表也會一起存）
+const ivDims=k=>(RO['g_'+k]??'code').split(',').filter(Boolean);
+function ivDimSet(k,d,on){const a=ivDims(k).filter(x=>x!==d);if(on)a.push(d);a.sort((x,y)=>IVD.findIndex(z=>z[0]===x)-IVD.findIndex(z=>z[0]===y));RO['g_'+k]=a.join(',');drawRpt()}
+const ivDimUI=k=>`<div style="font-size:13px;line-height:2;margin-top:8px"><span class="muted">分組：</span>${IVD.map(([d,l])=>`<label style="margin-right:10px;white-space:nowrap"><input type="checkbox" ${ivDims(k).includes(d)?'checked':''} onchange="ivDimSet('${k}','${d}',this.checked)"> ${l}</label>`).join('')}<span class="muted">（都不勾＝全部合成一列）</span></div>`;
+// 一個「店倉＋條碼」→ 分組欄位值
+function ivInfo(st,bc){const b=RD.BC[bc];if(!b)return null;const p=RD.PB[b.code]||{};
+ return {st,bc,code:b.code,name:p.name||'',color:b.color,size:b.size,brand:p.brand||'',ys:p.ys||'',series:p.series||'',cat:p.cat||'',price:+p.price||0,cost:+p.cost||0}}
+const ivKv=(x,d)=>d==='store'?SN(x.st):x[d];
+function ivCols(dims){const C=[];dims.forEach(d=>{C.push(IVD.find(z=>z[0]===d)[1]);if(d==='code')C.push('品名')});return C}
+function ivVals(x,dims){const V=[];dims.forEach(d=>{V.push(ivKv(x,d)||'');if(d==='code')V.push(x.name)});return V}
+// 店倉範圍：有選店倉＝那一個；沒選＝自營店倉（不含經銷櫃點），或勾「含經銷櫃點」
+const ivStOk=(st,k)=>RF.st?st===RF.st:(RO['dl_'+k]==='1'||rpOwn(st));
+const ivDlUI=k=>RF.st?'':`<label style="white-space:nowrap"><input type="checkbox" ${RO['dl_'+k]==='1'?'checked':''} onchange="RO['dl_${k}']=this.checked?'1':'';drawRpt()"> 含經銷櫃點</label>`;
+const ivBrOk=x=>!RF.br||x.brand===RF.br;
+// 通用彙總：rows＝[{x,vals:{欄:數}}]，依分組合併
+function ivAgg(list,dims,fields){const o={};list.forEach(({x,v})=>{const kk=dims.map(d=>ivKv(x,d)).join('\u0001');
+ const a=o[kk]=o[kk]||{x,v:Object.fromEntries(fields.map(f=>[f,0])),sk:new Set(),cc:new Set(),c:new Set()};fields.forEach(f=>a.v[f]+=v[f]||0);a.sk.add(x.bc);a.cc.add(x.code+'|'+x.color);a.c.add(x.code)});
+ return Object.values(o).sort((a,b)=>dims.map(d=>String(ivKv(a.x,d)).localeCompare(String(ivKv(b.x,d)),'zh-Hant',{numeric:true})).find(z=>z)||0)}
+const ivEnd=()=>RF.t||rpToday();
+// 在途：已出貨、還沒點收的調撥單（調入方），出貨日 ≤ 截止日
+function ivTransit(end){const o={};(window.DOCS||DOCS||[]).forEach(d=>{if(d.type!=='調撥'||d.st!==1||(end&&d.date>end))return;d.lines.forEach(l=>{if(!l.bc||!l.q)return;const k=d.to+'|'+l.bc;o[k]=(o[k]||0)+(+l.q||0)})});return o}
+// 占用：還沒審核的調撥出貨、出庫單（調出方）
+function ivHold(){const o={};(window.DOCS||DOCS||[]).forEach(d=>{if(d.st!==0)return;const st=d.type==='調撥'?d.from:d.type==='出庫'?d.wh:null;if(!st)return;
+ d.lines.forEach(l=>{if(!l.bc||!l.q)return;const k=st+'|'+l.bc;o[k]=(o[k]||0)+(+l.q||0)})});return o}
+
+function ivRB(k){const adm=rpCost(),dims=ivDims(k),n=ivCols(dims).length;
+ const sum=(R,i)=>R.reduce((s,r)=>s+(typeof r[i]==='number'?r[i]:(r[i]&&typeof r[i].v==='number'?r[i].v:0)),0);
+ const footOf=(R,from,to)=>[...Array(n).fill('').map((x,i)=>i?'':'合計'),...Array.from({length:to-from},(_,j)=>sum(R,from+j))];
+ switch(k){
+ case 'ivpsi':{const end=ivEnd(),cat=t=>/^收貨/.test(t)?'pr':t==='入庫'?'in':t==='調撥點收'?'ti':t==='調撥出貨'?'to':t==='銷售'?'s':t==='經銷出貨'?'dl':t==='出庫'?'out':'o';
+  const o={};const add=(st,bc,f,q)=>{const kk=st+'|'+bc;const a=o[kk]=o[kk]||{st,bc,b:0,pr:0,in:0,ti:0,to:0,s:0,dl:0,out:0,o:0,e:0,tr:0};a[f]+=q};
+  RD.M.forEach(m=>{if(!ivStOk(m.st,k)||m.date>end)return;if(RF.f&&m.date<RF.f){add(m.st,m.bc,'b',m.q);add(m.st,m.bc,'e',m.q)}else{add(m.st,m.bc,cat(m.t),m.q);add(m.st,m.bc,'e',m.q)}});
+  const TR=ivTransit(end);Object.entries(TR).forEach(([kk,q])=>{const [st,bc]=kk.split('|');if(ivStOk(st,k))add(st,bc,'tr',q)});
+  const L=[];Object.values(o).forEach(a=>{const x=ivInfo(a.st,a.bc);if(!x||!ivBrOk(x))return;
+   L.push({x,v:{b:a.b,bp:a.b*x.price,bc:a.b*x.cost,pr:a.pr,in:a.in,ti:a.ti,to:-a.to,s:-a.s,dl:-a.dl,out:-(a.out+a.o),e:a.e,tr:a.tr,et:a.e+a.tr,ep:(a.e+a.tr)*x.price,ec:(a.e+a.tr)*x.cost}})});
+  const F=['b','bp',...(adm?['bc']:[]),'pr','in','ti','to','s','dl','out','e','tr','et','ep',...(adm?['ec']:[])];
+  const R=ivAgg(L,dims,F).filter(a=>F.some(f=>Math.round(a.v[f]))).map(a=>[...ivVals(a.x,dims),...F.map(f=>Math.round(a.v[f]))]);
+  return {t:'簡單進銷存（含在途）',d:`${RF.st?SN(RF.st):RO.dl_ivpsi==='1'?'全部店倉（含經銷櫃點）':'自營店倉合計（不含經銷櫃點）'}，${RF.f||'最早'}～${end}：期初＋採購收貨＋入庫＋調入－調出－銷售－經銷出貨－出庫＝期末；在途＝已出貨、調入方還沒點收的調撥單（算在調入店倉）。採購收貨已扣掉反審核。全部店倉時，店倉之間互調會同時出現在調入、調出。`+(adm?'成本＝目前移動平均成本。':''),
+   f:ivDlUI(k),extra:ivDimUI(k),
+   C:[...ivCols(dims),'期初數','期初吊牌額',...(adm?['期初成本額']:[]),'採購收貨數','入庫數','調入數','調出數','銷售數','經銷出貨數','出庫／其他','期末數','在途數','期末＋在途','期末吊牌額',...(adm?['期末成本額']:[])],R,
+   foot:footOf(R,n,n+F.length)}}
+ case 'ivavail':{const NS=rpNowStock(),TR=ivTransit(''),HD=ivHold(),keys=new Set([...Object.keys(NS),...Object.keys(TR),...Object.keys(HD)]),L=[],only=RO.av||'';
+  keys.forEach(kk=>{const [st,bc]=kk.split('|');if(!ivStOk(st,k))return;const x=ivInfo(st,bc);if(!x||!ivBrOk(x))return;
+   const a=NS[kk]||0,h=HD[kk]||0,t=TR[kk]||0,av=a-h;L.push({x,v:{a,h,av,t,ex:av+t,p:av*x.price,c:av*x.cost}})});
+  const F=['a','h','av','t','ex','p',...(adm?['c']:[])];
+  let R=ivAgg(L,dims,F).filter(a=>a.v.a||a.v.h||a.v.t);
+  if(only==='pos')R=R.filter(a=>a.v.av>0);else if(only==='neg')R=R.filter(a=>a.v.a<0||a.v.av<0);
+  R=R.map(a=>[...ivVals(a.x,dims),...F.map(f=>f==='av'&&a.v.av<0?H(`<b style="color:var(--bad)">${Math.round(a.v.av).toLocaleString()}</b>`,Math.round(a.v.av)):Math.round(a.v[f]))]);
+  return {t:'貨品可用庫存',d:`目前即時庫存（日期篩選不影響這張）。可用＝實際庫存－占用；占用＝還沒審核的調撥單（調出店倉）、出庫單；在途＝已出貨、還沒點收的調撥單（算調入店倉）；預計可用＝可用＋在途。${RF.st?'':'沒選店倉時'+(RO.dl_ivavail==='1'?'含經銷櫃點。':'不含經銷櫃點。')}`,
+   f:rpOS('av',[['','全部'],['pos','只看可用 > 0'],['neg','只看負庫存']],'')+ivDlUI(k),extra:ivDimUI(k),
+   C:[...ivCols(dims),'實際庫存','占用','可用庫存','在途','預計可用','可用吊牌額',...(adm?['可用成本額']:[])],R,foot:footOf(R,n,n+F.length)}}
+ case 'ivhist':{const end=ivEnd(),S=rpStockAt(end),pv=RO.hx==='1',L=[];
+  Object.entries(S).forEach(([kk,q])=>{if(!q)return;const [st,bc]=kk.split('|');if(!ivStOk(st,k))return;const x=ivInfo(st,bc);if(!x||!ivBrOk(x))return;L.push({x,v:{q,p:q*x.price,c:q*x.cost,['s:'+st]:q}})});
+  const sts=pv?[...new Set(L.map(l=>l.x.st))].sort((a,b)=>(rpOwn(a)?0:1)-(rpOwn(b)?0:1)||a.localeCompare(b)):[];
+  const d2=pv?dims.filter(d=>d!=='store'):dims,n2=ivCols(d2).length;
+  const F=[...sts.map(s=>'s:'+s),'q','p',...(adm?['c']:[])];
+  const R=ivAgg(L,d2,F).filter(a=>a.v.q).map(a=>[...ivVals(a.x,d2),...F.map(f=>Math.round(a.v[f]))]);
+  return {t:'貨品歷史庫存',d:`${end} 當天結束時的庫存（用庫存異動往回推算）。改右上的「結束日」就能看任何一天；開始日不影響這張。${RF.st?'':RO.dl_ivhist==='1'?'含經銷櫃點。':'不含經銷櫃點。'}`+(adm?'成本＝目前移動平均成本。':''),
+   f:rpOS('hx',[['','店倉直排'],['1','店倉橫排']],'')+ivDlUI(k),extra:ivDimUI(k),
+   C:[...ivCols(d2),...sts.map(SN),'庫存數','吊牌額',...(adm?['成本額']:[])],R,
+   foot:[...Array(n2).fill('').map((x,i)=>i?'':'合計'),...F.map((f,j)=>sum(R,n2+j))]}}
+ case 'ivstruct':{const end=ivEnd(),S=RF.t?rpStockAt(end):rpNowStock(),by=RO.sd||'brand',f30=rpAdd(end,-29);
+  const first={};RD.M.forEach(m=>{if(/^收貨$|^入庫$/.test(m.t)&&m.q>0&&(!first[m.bc]||m.date<first[m.bc]))first[m.bc]=m.date});
+  const age=bc=>{const d=first[bc];if(!d)return '（無進貨紀錄）';const n=rpDays(d,end)-1;return n<=30?'1. 30 天內':n<=90?'2. 31～90 天':n<=180?'3. 91～180 天':n<=365?'4. 181～365 天':'5. 一年以上'};
+  const band=p=>p<1000?'1. 999 以下':p<2000?'2. 1,000～1,999':p<3000?'3. 2,000～2,999':p<5000?'4. 3,000～4,999':'5. 5,000 以上';
+  const DIM={brand:['品牌',x=>x.brand],ys:['年份季節',x=>x.ys],series:['系列',x=>x.series],cat:['類別',x=>x.cat],store:['店倉',x=>SN(x.st)],size:['尺碼',x=>x.size],age:['庫齡',x=>age(x.bc)],price:['吊牌價帶',x=>band(x.price)]};
+  const kf=DIM[by][1],o={};let T={q:0,p:0,c:0};
+  Object.entries(S).forEach(([kk,q])=>{if(!q)return;const [st,bc]=kk.split('|');if(!ivStOk(st,k))return;const x=ivInfo(st,bc);if(!x||!ivBrOk(x))return;
+   const g=kf(x)||'（空白）';const a=o[g]=o[g]||{q:0,p:0,c:0,s:0,c1:new Set(),c2:new Set(),c3:new Set()};a.q+=q;a.p+=q*x.price;a.c+=q*x.cost;a.c1.add(x.code);a.c2.add(x.code+'|'+x.color);a.c3.add(bc);T.q+=q;T.p+=q*x.price;T.c+=q*x.cost});
+  // 近 30 天銷量（同樣的店倉範圍）
+  RD.L.forEach(l=>{if(l.fee||l.date<f30||l.date>end||!ivStOk(l.store,k))return;const x=l.bc&&ivInfo(l.store,l.bc);if(!x||!ivBrOk(x))return;const g=kf(x)||'（空白）';if(o[g])o[g].s+=l.q});
+  const R=Object.entries(o).sort((a,b)=>by==='age'||by==='price'?a[0].localeCompare(b[0]):b[1].q-a[1].q).map(([g,a])=>{const tv=a.s>0?Math.round(a.q/(a.s/30)):null;
+   return [g,a.c1.size,a.c2.size,a.c3.size,a.q,H(bar(T.q?a.q/T.q*100:0)+` <span class="muted">${rpPct(a.q,T.q)}</span>`,T.q?a.q/T.q:0),Math.round(a.p),rpPct(a.p,T.p),...(adm?[Math.round(a.c),rpPct(a.c,T.c)]:[]),a.s,tv==null?H('<span style="color:var(--bad)">30 天沒賣</span>',1e9):H(rpN(tv)+' 天',tv)]});
+  return {t:'庫存結構分析',d:`${RF.t?end+' 當天結束時':'目前'}的庫存，依「${DIM[by][0]}」看結構：件數、金額佔比，配上近 30 天（${f30}～${end}）銷量算週轉天數（庫存 ÷ 日均銷量）。庫齡＝該條碼第一次收貨／入庫到今天的天數。${RF.st?'':RO.dl_ivstruct==='1'?'含經銷櫃點。':'不含經銷櫃點。'}`,
+   f:rpSel('',Object.entries(DIM).map(([a,[b]])=>[a,'依'+b]),by,"RO.sd=this.value;drawRpt()")+ivDlUI(k),
+   C:[DIM[by][0],'款數','款色數','SKU 數','庫存件數','件數佔比','吊牌額','吊牌額佔比',...(adm?['成本額','成本佔比']:[]),'近 30 天銷量','週轉天數'],R,
+   foot:['合計','','','',T.q,'',Math.round(T.p),'',...(adm?[Math.round(T.c),'']:[]),R.reduce((s,r)=>s+r[adm?10:8],0),''],nosort:by==='age'||by==='price'?1:0}}
+ }return null}
+
+function ivMove(to){const x=document.getElementById('rpX');if(!x)return;const box=x.parentNode;if(!box)return;
+ if(to==='inv'){const s=document.getElementById('p-invrpt');if(box.parentNode!==s)s.appendChild(box)}
+ else{const home=document.querySelector('#p-reports .row');if(home&&box.parentNode!==home)home.appendChild(box)}}
+function applyInvRptOverrides(){if(document.getElementById('p-invrpt')||typeof RB2!=='function')return;const nav=document.getElementById('nav');if(!nav)return;
+ // 報表引擎：先看是不是庫存報表，不是才交給原本的
+ const _rb=RB2;RB2=function(k){return ivRB(k)||_rb(k)};RB=RB2;
+ // 報表中心左邊的報表清單也放一份（D 進銷存與庫存）
+ const _sn=rpSetupNav;rpSetupNav=function(){_sn();const g=RPT.find(x=>/^D /.test(x[0]));if(g)IVR.forEach(([k,n])=>{if(!g[1].some(z=>z[0]===k))g[1].push([k,n.replace(/^\S+ /,'')])})};rpSetupNav();
+ // 左側選單：放在「庫存管理」組最後（「日常作業」上面）
+ const gd=[...nav.querySelectorAll('.grp')].find(g=>g.textContent.trim()==='日常作業');
+ IVR.forEach(([k,n])=>{const a=document.createElement('a');a.dataset.p=k;a.textContent=n;a.onclick=()=>go(k);if(gd)nav.insertBefore(a,gd);else nav.appendChild(a)});
+ const pg=document.getElementById('p-reports'),s=document.createElement('section');s.className='page';s.id='p-invrpt';pg.parentNode.insertBefore(s,pg.nextSibling);
+ const _g=go;go=function(p){
+  if(IVR.some(z=>z[0]===p)){if(!IVCUR)IVKEEP=rpCur;IVCUR=p;_g('invrpt');ivMove('inv');
+   document.querySelectorAll('#nav a[data-p]').forEach(x=>x.classList.toggle('on',x.dataset.p===p));ttl.textContent=IVR.find(z=>z[0]===p)[1].replace(/^\S+ /,'');
+   if(typeof demoTag!=='undefined')demoTag.style.display='none';
+   if(!RF.f&&!RF.t&&p==='ivpsi'){const td=rpToday();RF.f=td.slice(0,8)+'01';RF.t=td}   // 進銷存預設本月（同日曜）
+   rpCur=p;drawRpt();return}
+  if(IVCUR){IVCUR='';ivMove('rpt');if(IVKEEP&&!IVR.some(z=>z[0]===IVKEEP))rpCur=IVKEEP}
+  _g(p)};
+}
+
 // ===== 📖 使用說明（12/10）：整合 LINE 打卡、排班簽核、薪資→會計、採購收貨→會計、銷售經銷→會計、權限 =====
 const HELP_PUNCH_URL='https://liff.line.me/2013111420-QRz729IS';
 const HELP_LINE_TEXT=`【宇河子 員工打卡說明】
@@ -4797,9 +4905,9 @@ async function boot(){
    STOCK={};stk0.forEach(x=>{(STOCK[x.store_code]=STOCK[x.store_code]||{})[x.barcode]=x.qty})}
   if(!window.__appjs)document.querySelectorAll('script.appjs').forEach(s=>{window.__appjs=1;const n=document.createElement('script');n.textContent=s.textContent;document.body.appendChild(n)});
   meName.textContent=me.name;meRole.textContent=me.role;
-  applyUserOverrides();applyHomeOverrides();applyPoOverrides();applyInvOverrides();applyHrOverrides();applyHr2Overrides();applyHr3Overrides();applyHr4Overrides();applyHr5Overrides();applyPosOverrides();applySalesOverrides();applyRptOverrides();applyStockQOverrides();applyMobileOverrides();applyDlOverrides();applyLoanOverrides();applyEcpayOverrides();applyArOverrides();applyCtOverrides();applyTblFOverrides();applyImpOverrides();applyTagOverrides();applyHelpOverrides();applyPosWindow();
+  applyUserOverrides();applyHomeOverrides();applyPoOverrides();applyInvOverrides();applyHrOverrides();applyHr2Overrides();applyHr3Overrides();applyHr4Overrides();applyHr5Overrides();applyPosOverrides();applySalesOverrides();applyRptOverrides();applyStockQOverrides();applyMobileOverrides();applyDlOverrides();applyLoanOverrides();applyEcpayOverrides();applyArOverrides();applyCtOverrides();applyTblFOverrides();applyImpOverrides();applyTagOverrides();applyInvRptOverrides();applyHelpOverrides();applyPosWindow();
   const REAL=['home','products','detail','stores','store','users','acct','shop','sales','reports','stockq','mobile','import','dealer','loan','ecpay','ar','hr','hrsch','hratt','hrreq','hrset','hrpay','tag'];let curPg='home';const tag=()=>{demoTag.style.display=REAL.includes(curPg)||curPg==='inv'?'none':''};
-  const _go=go;go=function(p){_go(p);curPg=p;tag();if(p==='acct'&&!acctFrame.src)acctFrame.src='acct.html?v=12102245'};const _di=drawInv;drawInv=function(){_di();tag()};
+  const _go=go;go=function(p){_go(p);curPg=p;tag();if(p==='acct'&&!acctFrame.src)acctFrame.src='acct.html?v=12102254'};const _di=drawInv;drawInv=function(){_di();tag()};
   login.style.display='none';window.__booted=1;window.__booting=0;
  }catch(e){window.__booting=0;console.error(e);login.style.display='flex';lgErr.textContent='讀取資料失敗：'+(e.message||e)}
 }
