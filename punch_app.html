@@ -204,7 +204,7 @@ function punch(kind){const st=$('pst');$('bIn').disabled=$('bOut').disabled=true
  if(!navigator.geolocation){st.innerHTML='<span class="bad">這支手機不支援定位</span>';$('bIn').disabled=$('bOut').disabled=false;return}
  navigator.geolocation.getCurrentPosition(async p=>{const {data,error}=await sb.rpc('hr_punch',{p_kind:kind,p_lat:p.coords.latitude,p_lng:p.coords.longitude,p_acc:p.coords.accuracy});
    $('bIn').disabled=$('bOut').disabled=false;
-   if(error){st.innerHTML=`<span class="bad">${E(error.message)}</span>`;return}
+   if(error){st.innerHTML=`<span class="bad">${E(error.message)}</span>`;sb.rpc('hr_punch_fail',{p_kind:kind,p_lat:p.coords.latitude,p_lng:p.coords.longitude,p_acc:p.coords.accuracy,p_reason:error.message,p_src:LINE_TOKEN?'LINE':'網頁'});return}
    msg(`✅ ${kind}打卡成功 ${hcHM(data.ts)}（${data.site}）`,5000);await load();pgPunch()},
   e=>{$('bIn').disabled=$('bOut').disabled=false;st.innerHTML=`<span class="bad">${e.code===1?'沒有定位權限：請在 LINE／瀏覽器設定允許使用位置資訊，再重新打開':'抓不到定位，請到窗邊或稍後再試'}</span>`},
   {enableHighAccuracy:true,timeout:20000,maximumAge:0})}
