@@ -245,7 +245,7 @@ nav a .cnt{display:inline-block;min-width:18px;padding:0 5px;margin-left:6px;bor
   table.grid th{position:static}
 }
 </style>
-<style>input.auto{background:#e8f6ec;transition:background .3s}</style><style>table.master select{min-width:96px}#pr-items select{min-width:70px}#pr-items td:nth-child(9) select{min-width:58px}.tablewrap{max-height:calc(100vh - 190px)}.tablewrap table.grid th{top:0;z-index:3;box-shadow:0 1px 0 var(--line)}@media print{.tablewrap{max-height:none;overflow:visible}}</style></head>
+<style>input.auto{background:#e8f6ec;transition:background .3s}</style><style>.pv td table th{width:auto;white-space:normal;padding:2px 4px;background:#f7f7f7;font-weight:600}.pv td table td{padding:2px 4px}.pv td:has(> table){padding:3px}.pv.cmp td table th,.pv.cmp td table td{padding:1px 3px}</style><style>table.master select{min-width:96px}#pr-items select{min-width:70px}#pr-items td:nth-child(9) select{min-width:58px}.tablewrap{max-height:calc(100vh - 190px)}.tablewrap table.grid th{top:0;z-index:3;box-shadow:0 1px 0 var(--line)}@media print{.tablewrap{max-height:none;overflow:visible}}</style></head>
 <body>
 <header class="top">
   <span class="logo">宇河子會計帳</span><span class="co" id="co"></span>
@@ -2078,7 +2078,7 @@ function printPRs(nos){
 function prLayout(){
   const pa = $('#printArea'), keep = pa.style.cssText;
   pa.style.cssText = 'display:block;position:absolute;left:-10000px;top:0';
-  const vs = [...pa.querySelectorAll('.pv')], over = v => v.scrollHeight > v.clientHeight + 1;
+  const vs = [...pa.querySelectorAll('.pv')], over = v => { const l = v.lastElementChild, pb = parseFloat(getComputedStyle(v).paddingBottom) || 0; return l.offsetTop + l.offsetHeight + pb > v.clientHeight - 30; };
   vs.forEach(v => { if (over(v)){ v.classList.add('cmp'); if (over(v)){ v.classList.remove('cmp'); v.classList.add('full'); } } });
   pa.style.cssText = keep;
   let top = false;
