@@ -1314,7 +1314,7 @@ function openP(code){cur=P.find(p=>p.code===code);curC=0;drawP();go('detail')}
 function drawP(){const p=cur,c=p.colors[curC];
  dImg.innerHTML=p.st==='nophoto'?'<div class="muted" style="text-align:center">尚無照片<br><button class="btn sm" style="margin-top:8px">上傳照片</button></div>':picOf(p,curC,1);
  dCode.textContent=p.code;dStatus.innerHTML=STATUS[p.st];dName.textContent=p.name+(p.en?'　'+p.en:'');
- dKv.innerHTML=`<div class="k">品牌</div><div>${p.brand}</div><div class="k">類別</div><div>${p.cat}</div><div class="k">性別</div><div>${p.g}</div><div class="k">年份季節</div><div>${p.ys}</div><div class="k">吊牌價</div><div>${p.st==='noprice'?'<span class="pill p-warn">待補</span>':'NT$ '+p.price.toLocaleString()}</div><div class="k">成本價</div><div>${p.cost?'NT$ '+p.cost.toLocaleString():'—'} <span class="muted" style="font-size:11px">（僅管理者／會計可見）</span></div><div class="k">尺碼組</div><div>${p.sizes.join('-')}</div><div class="k">系列</div><div>${p.series||'—'}</div><div class="k">款式</div><div>${p.cat2||'—'}</div>${p.note?`<div class="k">備註</div><div><span class="pill ${/待確認/.test(p.note)?'p-warn':'p-gray'}">${esc(p.note)}</span></div>`:''}`;
+ dKv.innerHTML=`<div class="k">品牌</div><div>${p.brand}</div><div class="k">類別</div><div>${p.cat}</div><div class="k">性別</div><div>${p.g}</div><div class="k">年份季節</div><div>${p.ys}</div><div class="k">吊牌價</div><div>${p.st==='noprice'?'<span class="pill p-warn">待補</span>':'NT$ '+p.price.toLocaleString()}</div><div class="k">成本價</div><div>${p.cost?'NT$ '+p.cost.toLocaleString():'—'} <span class="muted" style="font-size:11px">（僅管理者／會計可見）</span></div><div class="k">尺碼組</div><div>${p.sizes.join('-')}</div><div class="k">系列</div><div>${p.series||'—'}</div><div class="k">款式</div><div>${p.cat2||'—'}</div><div class="k">材質成分</div><div style="white-space:pre-wrap">${esc(p.mat||'')||'—'}</div>${p.note?`<div class="k">備註</div><div><span class="pill ${/待確認/.test(p.note)?'p-warn':'p-gray'}">${esc(p.note)}</span></div>`:''}`;
  dSw.innerHTML=p.colors.map((x,i)=>`<div class="sw ${i===curC?'on':''}" onclick="curC=${i};drawP()"><span class="dot" style="background:${x[2]}"></span><span class="mono">${x[0]}</span> ${x[1]}</div>`).join('');
  dColorName.textContent=c[0]+' '+c[1];
  dSku.innerHTML=p.sizes.map((s,i)=>bc(p,curC,i)?`<tr><td class="mono">${bc(p,curC,i)}</td><td class="mono">${String(i+3).padStart(2,'0')}</td><td>${s}</td><td style="text-align:right">${p.st==='noprice'?'—':p.price.toLocaleString()}</td><td style="text-align:right">${p.cost?p.cost.toLocaleString():'—'}</td><td><span class="pill p-ok">一致</span></td><td class="muted">第 2 段</td><td><button class="btn sm">🖨</button></td></tr>`:'').join('');
@@ -1734,7 +1734,7 @@ function mapP(p,L,cost){const sk=z=>{const n=+z;return isNaN(n)?1e9:n};
  const cols=[...new Map(L.slice().sort((a,b)=>a.color_code.localeCompare(b.color_code)).map(k=>[k.color_code,k.color_name])).entries()];
  const b=cols.map(([c])=>sizes.map(z=>(L.find(k=>k.color_code===c&&k.size===z)||{}).barcode||null));
  return {code:p.code,name:p.name,en:p.name_en||'',brand:p.brand,cat:p.cat,cat2:p.cat2,g:p.gender,ys:p.year_season,series:p.series,price:p.price,cost:cost||0,
-  st:!p.price&&p.code!=='TAION-ECOBAG'?'noprice':(p.has_photo||p.code==='TAION-ECOBAG'?'ok':'nophoto'),img:p.has_photo?'y':'',note:p.note||'',colors:cols.map(([c,n])=>[c,n,hex(n)]),sizes,b}}
+  st:!p.price&&p.code!=='TAION-ECOBAG'?'noprice':(p.has_photo||p.code==='TAION-ECOBAG'?'ok':'nophoto'),img:p.has_photo?'y':'',note:p.note||'',mat:p.material||'',colors:cols.map(([c,n])=>[c,n,hex(n)]),sizes,b}}
 const TODAY=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
 // ===== 商品新增／修改（寫入 Supabase）=====
 const canEdit=()=>['系統管理員','倉管／採購'].includes(ME.role);
@@ -1762,6 +1762,7 @@ function pmFields(p){p=p||{};return `<div style="display:grid;grid-template-colu
  ${fI('pmName','品名（中文）*',p.name,'',2)}${fI('pmEn','英文品名',p.en,'',2)}
  ${fS('pmCat','1級款式',CATS,p.cat||'上身類')}${fI('pmCat2','2級款式',p.cat2,'JKT、VEST…')}${fS('pmG','性別',GENS,p.g||'中性')}${fS('pmYs','年份季節',ysOpts(p.ys),p.ys||'2026 秋冬')}
  ${fI('pmSeries','系列',p.series,'',2)}${canCost()?fI('pmCost','成本價（只有管理員／會計看得到）',p.cost||'','',1,'number'):''}<div style="grid-column:span ${canCost()?1:2}"><label>有照片</label><select id="pmPhoto"><option value="1" ${p.img?'selected':''}>有</option><option value="0" ${p.img?'':'selected'}>沒有</option></select></div>
+ ${fI('pmMat','材質成分',p.mat,'例：表布：100%尼龍 裡布：100%尼龍 填充物：90%羽絨、10%羽毛',4)}
  ${fI('pmNote','備註',p.note,'',4)}</div>`}
 function pmOpen(code){if(!canEdit())return alertBox('你的角色不能修改商品，請找系統管理員或倉管');
  const p=code?P.find(x=>x.code===code):null;PM.mode=p?'edit':'new';PM.code=code||'';
@@ -1786,7 +1787,7 @@ async function pmSave(){pmErr.textContent='';const ok=document.getElementById('p
   if(!code)throw new Error('貨號必填');if(!pmName.value.trim())throw new Error('品名必填');if(price<0)throw new Error('吊牌價不對');
   if(PM.mode==='new'&&P.find(x=>x.code===code))throw new Error('這個貨號已經有了，請直接修改');
   ok.disabled=true;ok.textContent='存檔中…';
-  const row={code,brand:pmBrand.value,name:pmName.value.trim(),name_en:pmEn.value.trim(),cat:pmCat.value,cat2:pmCat2.value.trim(),gender:pmG.value,year_season:pmYs.value,series:pmSeries.value.trim(),price,has_photo:pmPhoto.value==='1',note:pmNote.value.trim(),updated_at:new Date().toISOString()};
+  const row={code,brand:pmBrand.value,name:pmName.value.trim(),name_en:pmEn.value.trim(),cat:pmCat.value,cat2:pmCat2.value.trim(),gender:pmG.value,year_season:pmYs.value,series:pmSeries.value.trim(),price,has_photo:pmPhoto.value==='1',note:pmNote.value.trim(),material:pmMat.value.trim(),updated_at:new Date().toISOString()};
   let skus=[];if(PM.mode==='new'){if(!PM.cols)throw new Error('先按「產生條碼表」');skus=await collectSkus(code,PM.cols,PM.sizes);if(!skus.length)throw new Error('至少要有一個條碼')}
   const {error:e1}=await sb.from('products').upsert(row);if(e1)throw e1;
   if(canCost()&&pmCost.value!==''){const {error:e2}=await sb.from('product_costs').upsert({code,cost:+pmCost.value,updated_at:new Date().toISOString()});if(e2)throw e2}
@@ -1795,6 +1796,7 @@ async function pmSave(){pmErr.textContent='';const ok=document.getElementById('p
   else{const o=P.find(x=>x.code===code)||{},d=[];
    if(o.price!==price)d.push(`吊牌價 ${(o.price||0).toLocaleString()}→${price.toLocaleString()}`);
    [['name','品名'],['cat','1級款式'],['cat2','2級款式'],['g','性別'],['ys','年份季節'],['series','系列']].forEach(([k,l])=>{const nv={name:row.name,cat:row.cat,cat2:row.cat2,g:row.gender,ys:row.year_season,series:row.series}[k];if((o[k]||'')!==(nv||''))d.push(`${l} ${o[k]||'—'}→${nv||'—'}`)});
+   if((o.mat||'')!==row.material)d.push('材質成分');
    if(!!o.img!==row.has_photo)d.push(row.has_photo?'補照片':'標記沒照片');
    if(canCost()&&pmCost.value!==''&&+pmCost.value!==+(o.cost||0))d.push('改成本');
    if(d.length)await logChange(code,d.length===1&&/^吊牌價/.test(d[0])?'改售價':'修改商品',d.join('、'))}
@@ -2870,9 +2872,9 @@ function mqStop(){if(MQS){MQS.getTracks().forEach(t=>t.stop());MQS=null}if(windo
 // 支援：日曜「商品條碼」匯出（一條碼一列，有色號）、日曜「貨品資料」匯出（一款一列：品名、吊牌價、成本價、系列…）、本系統範本（一條碼一列、全部欄位）
 // 可以一次丟多個檔（例：條碼檔＋貨品資料檔），系統依貨號合併
 let IMP=null;
-const IMP_COLS=['貨號','品名','英文品名','品牌','吊牌價','成本價','1級款式','2級款式','性別','年份季節','系列','備註','色號','顏色','尺碼','條碼'];
+const IMP_COLS=['貨號','品名','英文品名','品牌','吊牌價','成本價','1級款式','2級款式','性別','年份季節','系列','材質成分','備註','色號','顏色','尺碼','條碼'];
 const IMP_AL={code:['貨號','商品貨號','款號'],name:['品名','中文品名','商品名稱','副品名'],en:['英文品名'],brand:['品牌'],price:['吊牌價','售價','零售價'],cost:['成本價'],
- cat:['1級款式','一級款式'],cat2:['2級款式','二級款式'],g:['性別'],ys:['年份季節'],year:['年份'],season:['季節'],series:['系列'],note:['備註','貨品備註'],
+ cat:['1級款式','一級款式'],cat2:['2級款式','二級款式'],g:['性別'],ys:['年份季節'],year:['年份'],season:['季節'],series:['系列'],mat:['材質成分','材質成份','貨品成分','貨品成份','成分','成份','材質'],note:['備註','貨品備註'],
  cc:['色號','顏色代號'],cn:['顏色','顏色名稱','顏色名'],size:['尺碼','尺寸'],szc:['碼號'],bc:['條碼','國際條碼','商品條碼']};
 function impLoadLib(){return window.XLSX?Promise.resolve():new Promise((ok,no)=>{const s=document.createElement('script');s.src='https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js';s.onload=ok;s.onerror=()=>no(new Error('Excel 讀取元件載入失敗，請檢查網路'));document.head.appendChild(s)})}
 function applyImpOverrides(){const sec=document.getElementById('p-import');if(!sec)return;
@@ -2886,7 +2888,7 @@ function applyImpOverrides(){const sec=document.getElementById('p-import');if(!s
    <div style="margin-top:14px;font-size:13px;line-height:1.9">
     <div><b>支援格式</b>（看表頭自動辨識）</div>
     <div class="muted">· 日曜「商品條碼」匯出：建條碼（色號、顏色、尺碼）</div>
-    <div class="muted">· 日曜「貨品資料」匯出：品名、吊牌價、成本價、系列等</div>
+    <div class="muted">· 日曜「貨品資料」匯出：品名、吊牌價、成本價、系列、材質成分等</div>
     <div class="muted">· 本系統範本：一個條碼一列，全部欄位都在</div>
     <div class="muted">新款要同時有條碼和品名／吊牌價：用日曜檔的話兩個一起丟</div>
     <div class="muted">TAION 貨號沒有「TAION-」開頭的，會自動補上</div>
@@ -2900,7 +2902,7 @@ function applyImpOverrides(){const sec=document.getElementById('p-import');if(!s
  const d=document.getElementById('impDrop');d.ondragover=e=>{e.preventDefault();d.style.background='#eef3ff'};d.ondragleave=()=>d.style.background='';
  d.ondrop=e=>{e.preventDefault();d.style.background='';impFiles(e.dataTransfer.files)}}
 function impStep(n){[1,2,3].forEach(i=>{const e=document.getElementById('impS'+i);if(e)e.className='step'+(i<n?' done':i===n?' on':'')})}
-async function impTpl(){await impLoadLib();const ws=XLSX.utils.aoa_to_sheet([IMP_COLS,['TAION-001ZML-1','範例品名','EXAMPLE','TAION',2980,'','上身類','JKT','中性','2026 秋冬','INNER DOWN','','C001','BLACK','M','4573693000000']]);
+async function impTpl(){await impLoadLib();const ws=XLSX.utils.aoa_to_sheet([IMP_COLS,['TAION-001ZML-1','範例品名','EXAMPLE','TAION',2980,'','上身類','JKT','中性','2026 秋冬','INNER DOWN','表布：100%尼龍 裡布：100%尼龍 填充物：90%羽絨、10%羽毛','','C001','BLACK','M','4573693000000']]);
  const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'商品');XLSX.writeFile(wb,'商品匯入範本.xlsx')}
 const impG=v=>{v=String(v||'').trim().toUpperCase();return {UNISEX:'中性','不限':'中性',MEN:'男',MENS:'男',WOMEN:'女',WOMENS:'女',KIDS:'童',KID:'童'}[v]||(['中性','男','女','童'].includes(v)?v:'')};
 function impCode(c,brand){c=String(c||'').trim().toUpperCase();if(c&&(brand||'TAION').toUpperCase()==='TAION'&&!c.startsWith('TAION-'))c='TAION-'+c;return c}
@@ -2916,7 +2918,7 @@ async function impFiles(files){if(!canEdit())return alertBox('你的角色不能
    const kd=ix.cc!==undefined&&ix.name!==undefined?'範本':kind==='條碼'?'日曜商品條碼':'日曜貨品資料';let n=0;
    A.slice(hi+1).forEach((r,j)=>{const g=k=>ix[k]===undefined?'':String(r[ix[k]]??'').trim();if(!g('code')&&!g('bc'))return;n++;
     const brand=g('brand')||'TAION';rows.push({f:f.name,row:hi+j+2,kind,code:impCode(g('code'),brand),brand,name:g('name'),en:g('en'),price:g('price'),cost:g('cost'),cat:g('cat'),cat2:g('cat2'),g:impG(g('g')),
-     ys:g('ys')||(g('year')&&g('season')?g('year')+' '+g('season'):''),series:g('series'),note:g('note'),cc:g('cc').toUpperCase(),cn:g('cn').toUpperCase(),size:g('size').toUpperCase(),szc:g('szc'),bc:g('bc').replace(/\s/g,'')})});
+     ys:g('ys')||(g('year')&&g('season')?g('year')+' '+g('season'):''),series:g('series'),mat:g('mat'),note:g('note'),cc:g('cc').toUpperCase(),cn:g('cn').toUpperCase(),size:g('size').toUpperCase(),szc:g('szc'),bc:g('bc').replace(/\s/g,'')})});
    fl.push(`✔ ${esc(f.name)}：${n.toLocaleString()} 列，辨識為「${kd}」`)}
   document.getElementById('impFl').innerHTML=fl.join('<br>');await impCheck(rows)}
  catch(e){console.error(e);res.innerHTML=`<span style="color:var(--bad)">讀檔失敗：${esc(e.message||e)}</span>`}}
@@ -2924,7 +2926,7 @@ async function impCheck(rows){
  const have={},hk={};P.forEach(p=>p.colors.forEach((c,ci)=>p.sizes.forEach((s,si)=>{const b=p.b[ci][si];if(b){have[b]={code:p.code,cc:c[0],size:s};hk[p.code+'|'+c[0]+'|'+s]=b}})));
  const PB=Object.fromEntries(P.map(p=>[p.code,p])),info={},iss=[],skus=[],seen={};
  // 款式資料：同貨號多列取第一個有值的
- rows.forEach(r=>{if(!r.code)return;const o=info[r.code]=info[r.code]||{code:r.code,brand:r.brand};['name','en','price','cost','cat','cat2','g','ys','series','note'].forEach(k=>{if(r[k]&&!o[k])o[k]=r[k]})});
+ rows.forEach(r=>{if(!r.code)return;const o=info[r.code]=info[r.code]||{code:r.code,brand:r.brand};['name','en','price','cost','cat','cat2','g','ys','series','mat','note'].forEach(k=>{if(r[k]&&!o[k])o[k]=r[k]})});
  // 現有條碼的尺碼代號（新尺碼接在後面）
  const codes=[...new Set(rows.filter(r=>r.kind==='條碼').map(r=>r.code))].filter(c=>PB[c]),SZ={};
  for(let i=0;i<codes.length;i+=200){const {data,error}=await sb.from('skus').select('code,size,size_code').in('code',codes.slice(i,i+200));if(error)throw error;data.forEach(k=>{(SZ[k.code]=SZ[k.code]||{})[k.size]=k.size_code})}
@@ -2948,7 +2950,7 @@ async function impCheck(rows){
  Object.values(info).forEach(o=>{const p=PB[o.code];if(!p)return;const d=[],num=v=>Math.round(+String(v).replace(/,/g,'')||0);
   if(o.name&&o.name!==p.name)d.push(['name','品名',p.name,o.name]);if(o.en&&o.en!==p.en)d.push(['name_en','英文品名',p.en,o.en]);
   if(o.price&&num(o.price)!==p.price)d.push(['price','吊牌價',p.price,num(o.price)]);
-  [['cat','cat','1級款式'],['cat2','cat2','2級款式'],['gender','g','性別'],['year_season','ys','年份季節'],['series','series','系列']].forEach(([db,k,l])=>{if(o[k]&&o[k]!==(p[k]||''))d.push([db,l,p[k]||'',o[k]])});
+  [['cat','cat','1級款式'],['cat2','cat2','2級款式'],['gender','g','性別'],['year_season','ys','年份季節'],['series','series','系列'],['material','mat','材質成分']].forEach(([db,k,l])=>{if(o[k]&&o[k]!==(p[k]||''))d.push([db,l,p[k]||'',o[k]])});
   // 年份季節不同的多半是春夏／秋冬共用貨號（春夏版是 -SS），預設不勾
   if(d.length){const ysd=d.some(x=>x[0]==='year_season');UPD.push({code:o.code,d,on:!ysd,ysd})}});
  const bcCodes=new Set(rows.filter(r=>r.kind==='條碼').map(r=>r.code));
@@ -2975,7 +2977,7 @@ async function impWrite(){const {skus,NEW,UPD}=IMP,btn=document.getElementById('
  btn.disabled=true;impStep(3);const now=new Date().toISOString(),num=v=>Math.round(+String(v||'').replace(/,/g,'')||0);
  try{
   const G=v=>['中性','男','女','童'].includes(v)?v:'中性',C=v=>['上身類','下身類','配件類','內衣類'].includes(v)?v:(v||'上身類');
-  const prods=ok.map(n=>({code:n.code,brand:n.brand||'TAION',name:n.name||n.code,name_en:n.en||'',cat:C(n.cat),cat2:n.cat2||'',gender:G(n.g),year_season:n.ys||'',series:n.series||'',price:num(n.price),has_photo:false,note:n.miss.length?'匯入時缺'+n.miss.join('、')+'，待補':(n.note||''),updated_at:now}));
+  const prods=ok.map(n=>({code:n.code,brand:n.brand||'TAION',name:n.name||n.code,name_en:n.en||'',cat:C(n.cat),cat2:n.cat2||'',gender:G(n.g),year_season:n.ys||'',series:n.series||'',material:n.mat||'',price:num(n.price),has_photo:false,note:n.miss.length?'匯入時缺'+n.miss.join('、')+'，待補':(n.note||''),updated_at:now}));
   for(let i=0;i<prods.length;i+=200){btn.textContent=`寫入商品 ${i}/${prods.length}…`;const {error}=await sb.from('products').insert(prods.slice(i,i+200));if(error)throw error}
   if(canCost()){const cs=ok.filter(n=>num(n.cost)>0).map(n=>({code:n.code,cost:num(n.cost),updated_at:now}));if(cs.length){const {error}=await sb.from('product_costs').upsert(cs);if(error)throw error}}
   const L=sk.map(r=>({code:r.code,color_code:r.cc,color_name:r.cn||r.cc,size:r.size,size_code:r.size_code,barcode:r.bc}));
