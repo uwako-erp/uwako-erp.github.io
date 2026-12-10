@@ -568,7 +568,9 @@ const SBAPI = (() => {
       invNo, invDate: String(p.invDate || ''), invFmt: String(p.invFmt || ''), sellerTaxId, items });
     await writePR_(o);
     log_(p.no ? '修改支付憑單' : '新增支付憑單', o.no, payee + ' ' + amount + ' ' + purpose);
-    notify_(await adminEmails_(U.email), '支付憑單待核准 ' + o.no + '：' + payee + ' ' + fmtN_(amount) + ' 元', (p.no ? '已修改後重新送出' : '新的付款申請') + '，請核准或退回。\n\n' + prText_(o));
+    // 系統設定「核准通知收件人」有填（逗號分隔）就只寄給他們；空白＝寄給所有管理者
+    const apTo = String((await settings_())['核准通知收件人'] || '').split(/[,，;\s]+/).map(x => x.trim()).filter(Boolean);
+    notify_(apTo.length ? apTo : await adminEmails_(U.email), '支付憑單待核准 ' + o.no + '：' + payee + ' ' + fmtN_(amount) + ' 元', (p.no ? '已修改後重新送出' : '新的付款申請') + '，請核准或退回。\n\n' + prText_(o));
     return o;
   }
   async function approvePayReq(no) {
