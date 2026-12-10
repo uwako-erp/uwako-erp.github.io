@@ -4254,8 +4254,8 @@ function applyHr5Overrides(){if(document.getElementById('p-hrins')||!h2Adm())ret
  setTimeout(()=>{const r=nav.querySelector('a[data-p="hrpay"]');if(r)r.after(a)},50);
  const pg=document.getElementById('p-acct'),s=document.createElement('section');s.className='page';s.id='p-hrins';s.innerHTML='<div class="muted">讀取中…</div>';pg.parentNode.insertBefore(s,pg.nextSibling);
  const _g=go;go=function(p){_g(p);if(p==='hrins'){ttl.textContent='勞健保／所得稅';document.querySelectorAll('#nav a[data-p]').forEach(x=>x.classList.toggle('on',x.dataset.p===p));if(typeof demoTag!=='undefined')demoTag.style.display='none';h5Show()}}}
-async function h5Show(){const el=document.getElementById('p-hrins');el.innerHTML=`<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px">${['投保名單','加退保紀錄','保費明細','所得稅','級距表','投保單位與費率'].map(t=>`<button class="btn sm ${t===H5.tab?'pri':''}" onclick="H5.tab='${t}';h5Show()">${t}</button>`).join('')}</div><div id="h5B" class="muted">讀取中…</div>`;
- try{await h2Base();H5.G=[];await h5LoadG();const B=document.getElementById('h5B');B.className='';B.innerHTML=await ({'投保名單':h5Roster,'加退保紀錄':h5Changes,'保費明細':h5Prem,'所得稅':h5Tax,'級距表':h5GradeView,'投保單位與費率':h5Unit})[H5.tab]()}catch(e){document.getElementById('h5B').innerHTML=`<div style="color:var(--bad)">讀取失敗：${h4E(e.message||e)}</div>`}}
+async function h5Show(){const el=document.getElementById('p-hrins');el.innerHTML=`<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px">${['投保名單','加退保紀錄','保費明細','繳費紀錄','所得稅','級距表','投保單位與費率'].map(t=>`<button class="btn sm ${t===H5.tab?'pri':''}" onclick="H5.tab='${t}';h5Show()">${t}</button>`).join('')}</div><div id="h5B" class="muted">讀取中…</div>`;
+ try{await h2Base();H5.G=[];await h5LoadG();const B=document.getElementById('h5B');B.className='';B.innerHTML=await ({'投保名單':h5Roster,'加退保紀錄':h5Changes,'保費明細':h5Prem,'繳費紀錄':h5Pays,'所得稅':h5Tax,'級距表':h5GradeView,'投保單位與費率':h5Unit})[H5.tab]()}catch(e){document.getElementById('h5B').innerHTML=`<div style="color:var(--bad)">讀取失敗：${h4E(e.message||e)}</div>`}}
 const h5Td=(v,st)=>`<td style="text-align:right;${st||''}">${v}</td>`;
 async function h5Roster(){const [{data:E},{data:TT}]=await Promise.all([sb.from('hr_employees').select('*').neq('status','離職').order('emp_no'),sb.from('hr_titles').select('*')]);H5.E=E||[];H5.TT=TT||[];
  const rows=H5.E.map(e=>{const s=h5Sug(e,H5.TT);const none=!+e.ins_labor&&!+e.ins_health&&!+e.ins_pension;const bad=[];
@@ -4331,6 +4331,42 @@ async function h5UnitSave(){const u={};document.querySelectorAll('#h5U [data-k]'
  const {data:all}=await sb.from('hr_employees').select('id,occ_rate');const diff=(all||[]).filter(e=>+e.occ_rate!==u.occ_rate);if(diff.length&&confirm(`把所有員工的職災費率改成 ${u.occ_rate}%？`))await sb.from('hr_employees').update({occ_rate:u.occ_rate}).neq('id',0);
  if(typeof logChange==='function')logChange(null,'人資：投保單位與費率','更新');toast('已儲存');h5Show()}
 
+// ── 繳費紀錄（繳勞保／勞退／健保／二代健保／所得稅 → 自動開支出傳票）──
+const H5_PK=['勞保','勞退','健保','二代健保','所得稅'];
+async function h5Due(ym,kind){const q=kind==='所得稅'?sb.from('hr_payruns').select('*').gte('pay_date',ym+'-01').lte('pay_date',h2MEnd(ym)):sb.from('hr_payruns').select('*').eq('ym',ym);
+ const {data:runs}=await q;const R=(runs||[]).filter(r=>r.status!=='草稿');const ids=R.map(r=>r.id);if(!ids.length)return {emp:0,co:0,runs:0,draft:(runs||[]).length};
+ const {data:sl}=await sb.from('hr_payslips').select('*').in('run_id',ids);const nm={勞保:'勞保費',勞退:'勞退自提',健保:'健保費',二代健保:'二代健保補充保費',所得稅:'所得稅'}[kind];
+ const ck={勞保:['勞保','就保','職災保險','工資墊償'],勞退:['勞退提繳'],健保:['健保'],二代健保:[],所得稅:[]}[kind];let emp=0,co=0,sal=0,ins=0;
+ const {data:E}=await sb.from('hr_employees').select('id,health_ins,ins_health');
+ (sl||[]).forEach(s=>{(s.items||[]).forEach(i=>{if(i.t==='減'&&i.name===nm)emp+=+i.amt||0});ck.forEach(k=>co+=+((s.info||{}).co||{})[k]||0);const run=R.find(r=>r.id===s.run_id);
+  if(run.kind==='薪資'){sal+=+((s.info||{}).taxable||{}).fixed||0;const e=(E||[]).find(x=>x.id===s.emp_id);if(e&&e.health_ins)ins+=+e.ins_health||0}});
+ if(kind==='二代健保')co=Math.max(0,h5R((sal-ins)*h5S('rate_nhi2',2.11)/100));return {emp,co,runs:R.length,draft:(runs||[]).length-R.length}}
+async function h5Pays(){const [{data:P},{data:A}]=await Promise.all([sb.from('hr_ins_pays').select('*').order('pay_date',{ascending:false}).limit(200),sb.from('acct_accounts').select('code,name').like('code','111%').eq('active',true).order('code')]);H5.P=P||[];H5.bank=A||[];
+ const {data:V}=await sb.from('acct_vouchers').select('no,src').like('src','自動:繳費:%');const vno=id=>((V||[]).find(v=>v.src==='自動:繳費:'+id)||{}).no||'';
+ const last=h2Shift(h2M(new Date()),-1);const done=k=>H5.P.some(p=>p.ym===last&&p.kind===k);
+ return `<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px"><span style="font-size:13px">${last} 繳費進度：</span>${H5_PK.map(k=>`<span style="font-size:12px;border-radius:10px;padding:2px 8px;background:${done(k)?'#dcfce7;color:#166534':'#f3f4f6;color:#6b7280'}">${done(k)?'✓':'○'} ${k}</span>`).join('')}<span style="flex:1"></span><button class="btn sm pri" onclick="h5PayNew()">＋ 登記繳費</button></div>
+ <div class="muted" style="font-size:12px;margin-bottom:8px">登記後自動開支出傳票：借 2202 代扣款（員工自付）＋2161 應付費用（公司負擔），貸銀行。實繳跟系統算的有差額，差額記到勞保／健保／勞退費用。勞保、勞退、健保看「費用月份」；所得稅看「發薪月份」（次月 10 日前繳）。</div>
+ <div class="card" style="padding:0;overflow:auto"><table style="font-size:13px"><thead><tr><th>繳費日</th><th>費用月份</th><th>項目</th><th style="text-align:right">實繳</th><th style="text-align:right">員工自付</th><th style="text-align:right">公司負擔</th><th style="text-align:right">差額</th><th>付款</th><th>會計傳票</th><th>備註</th><th></th></tr></thead><tbody>${H5.P.map(p=>{const d=+p.amt-p.emp_amt-p.co_amt;return `<tr><td>${p.pay_date}</td><td>${p.ym}</td><td>${h4E(p.kind)}</td>${h5Td(h5N(p.amt))}${h5Td(h5N(p.emp_amt))}${h5Td(h5N(p.co_amt))}${h5Td(d?`<span style="color:#b45309">${h5N(d)}</span>`:'')}<td>${h4E((H5.bank.find(a=>a.code===p.bank)||{}).name||p.bank)}</td><td>${vno(p.id)||'<span class="muted">（已關帳或未產生）</span>'}</td><td>${h4E(p.note||'')}</td><td><a style="cursor:pointer;color:var(--bad);font-size:12px" onclick="h5PayDel(${p.id})">刪除</a></td></tr>`}).join('')||'<tr><td colspan="11" class="muted">還沒有繳費紀錄</td></tr>'}</tbody></table></div>`}
+function h5PayNew(){const last=h2Shift(h2M(new Date()),-1);
+ h2Modal('登記繳費',`<div style="display:grid;grid-template-columns:repeat(2,1fr);gap:10px;font-size:13px">
+  <label>項目<br><select id="ipK" style="${h4Ip};width:100%" onchange="h5PayCalc()">${H5_PK.map(k=>`<option>${k}</option>`).join('')}</select></label>
+  <label>費用月份<br><input type="month" id="ipM" value="${last}" style="${h4Ip};width:100%" onchange="h5PayCalc()"></label>
+  <label>繳費日<br><input type="date" id="ipD" value="${hcD(new Date())}" style="${h4Ip};width:100%"></label>
+  <label>付款科目<br><select id="ipB" style="${h4Ip};width:100%">${H5.bank.map(a=>`<option value="${a.code}" ${a.code===(H5.P[0]||{}).bank||(!H5.P.length&&a.code==='1113')?'selected':''}>${a.code} ${h4E(a.name)}</option>`).join('')}</select></label>
+  <label>員工自付（系統算）<br><input type="number" id="ipE" style="${h4Ip};width:100%" oninput="h5PayDiff()"></label>
+  <label>公司負擔（系統算）<br><input type="number" id="ipC" style="${h4Ip};width:100%" oninput="h5PayDiff()"></label>
+  <label>實繳金額（照繳款單）<br><input type="number" id="ipA" style="${h4Ip};width:100%;font-weight:700" oninput="h5PayDiff()"></label>
+  <label>備註<br><input id="ipN" style="${h4Ip};width:100%" placeholder="例：自動扣繳"></label></div>
+  <div id="ipInfo" class="muted" style="font-size:12px;margin-top:8px"></div>`,async()=>{
+  const v=id=>+document.getElementById(id).value||0;const row={ym:ipM.value,kind:ipK.value,pay_date:ipD.value,amt:v('ipA'),emp_amt:v('ipE'),co_amt:v('ipC'),bank:ipB.value,note:ipN.value.trim()||null,by_name:ME.name};
+  if(!row.ym||!row.pay_date)return '請填月份與繳費日';if(row.amt<=0)return '請填實繳金額';
+  if(H5.P.some(p=>p.ym===row.ym&&p.kind===row.kind)&&!confirm(`${row.ym} ${row.kind} 已經登記過，還要再登記一筆？`))return '已取消';
+  const {error}=await sb.from('hr_ins_pays').insert(row);if(error)return error.message;if(typeof logChange==='function')logChange(null,'人資：登記繳費',`${row.ym} ${row.kind} ${row.amt}`);toast('已登記，會計傳票已自動產生');h5Show()});h5PayCalc()}
+async function h5PayCalc(){const k=ipK.value,m=ipM.value;if(!m)return;ipInfo.textContent='計算中…';const d=await h5Due(m,k);ipE.value=d.emp;ipC.value=d.co;ipA.value=d.emp+d.co;
+ ipInfo.textContent=(d.runs?`從 ${m} 已核准的 ${d.runs} 筆結算帶出。`:`${m} 還沒有已核准的薪資結算，請直接填繳款單金額。`)+(d.draft?`（另有 ${d.draft} 筆還在草稿，沒算進來）`:'')+(k==='勞保'?' 勞保局繳款單含勞保、就保、職災、工資墊償。':'')+(k==='所得稅'?' 所得稅以發薪日所在月份計。':'');h5PayDiff(true)}
+function h5PayDiff(keep){const d=(+ipA.value||0)-(+ipE.value||0)-(+ipC.value||0);const el=document.getElementById('ipInfo');if(!el)return;el.innerHTML=el.innerHTML.replace(/<b class="df">.*<\/b>/,'')+(d?`<b class="df" style="color:#b45309"> 差額 ${h5N(d)} 會記到費用科目。</b>`:'')}
+async function h5PayDel(id){if(!confirm('刪除這筆繳費紀錄？對應的會計傳票也會一起刪掉。'))return;const {error}=await sb.from('hr_ins_pays').delete().eq('id',id);if(error)return toast(error.message);toast('已刪除');h5Show()}
+
 async function fetchAll(t,cols,order){let out=[],from=0;for(;;){const {data,error}=await sb.from(t).select(cols).order(order).range(from,from+999);if(error)throw error;out=out.concat(data);if(data.length<1000)break;from+=1000}return out}
 async function sbLogin(){lgErr.textContent='';lgBtn.disabled=true;lgBtn.textContent='登入中…';
  const {error}=await sb.auth.signInWithPassword({email:lgEmail.value.trim(),password:lgPw.value});
@@ -4370,7 +4406,7 @@ async function boot(){
   meName.textContent=me.name;meRole.textContent=me.role;
   applyUserOverrides();applyHomeOverrides();applyPoOverrides();applyInvOverrides();applyHrOverrides();applyHr2Overrides();applyHr3Overrides();applyHr4Overrides();applyHr5Overrides();applyPosOverrides();applySalesOverrides();applyRptOverrides();applyStockQOverrides();applyMobileOverrides();applyDlOverrides();applyLoanOverrides();applyEcpayOverrides();applyArOverrides();applyCtOverrides();applyTblFOverrides();applyImpOverrides();applyPosWindow();
   const REAL=['home','products','detail','stores','store','users','acct','shop','sales','reports','stockq','mobile','import','dealer','loan','ecpay','ar','hr','hrsch','hratt','hrreq','hrset','hrpay'];let curPg='home';const tag=()=>{demoTag.style.display=REAL.includes(curPg)||curPg==='inv'?'none':''};
-  const _go=go;go=function(p){_go(p);curPg=p;tag();if(p==='acct'&&!acctFrame.src)acctFrame.src='acct.html?v=12102136'};const _di=drawInv;drawInv=function(){_di();tag()};
+  const _go=go;go=function(p){_go(p);curPg=p;tag();if(p==='acct'&&!acctFrame.src)acctFrame.src='acct.html?v=12102139'};const _di=drawInv;drawInv=function(){_di();tag()};
   login.style.display='none';window.__booted=1;window.__booting=0;
  }catch(e){window.__booting=0;console.error(e);login.style.display='flex';lgErr.textContent='讀取資料失敗：'+(e.message||e)}
 }
