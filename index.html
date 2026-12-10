@@ -3975,8 +3975,9 @@ async function hpRunDraw(id){HP.view=id;const run=HP.runs.find(r=>r.id===id);if(
  const {data,error}=await sb.from('hr_payslips').select('*').eq('run_id',id);if(error)return toast(error.message);HP.slips=(data||[]).sort((x,y)=>(hpEmp(x.emp_id).emp_no||'').localeCompare(hpEmp(y.emp_id).emp_no||''));
  const ed=run.status==='草稿',S=HP.slips,sys=h2Sys();
  const warn=s=>{const e=hpEmp(s.emp_id),w=[];if(!(+e.base_pay||+e.hourly))w.push('未設薪資');if(!e.bank_acc)w.push('缺薪轉帳號');if(run.kind==='薪資'&&e.labor_ins&&!+e.ins_labor)w.push('未填投保');if(s.net<0)w.push('實發為負');if((s.info||{}).otH>46)w.push('加班超過 46 時');return w.map(x=>`<span style="background:#fef3c7;color:#92400e;border-radius:8px;padding:0 6px;font-size:11px;margin-right:3px">${x}</span>`).join('')};
+ setTimeout(async()=>{const {data:V}=await sb.from('acct_vouchers').select('no,src').in('src',['自動:薪資:'+run.ym+':'+run.kind,'自動:薪資付款:'+run.ym+':'+run.kind]);const el=document.getElementById('hpVno');if(el)el.textContent=(V||[]).length?'📒 會計傳票 '+V.map(v=>v.no+(v.src.includes('付款')?'（付款）':'（費用）')).join('、'):(run.status==='草稿'?'核准後自動產生會計傳票':'')},50);
  document.getElementById('p-hrpay').innerHTML=`<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px">
-   <button class="btn sm" onclick="HP.view=null;hpShow()">‹ 返回</button><b style="font-size:17px">${run.ym.replace('-',' 年 ')} 月 ${run.kind==='獎金'?'業績獎金':'薪資'}</b>${hpPill(run.status)}
+   <button class="btn sm" onclick="HP.view=null;hpShow()">‹ 返回</button><b style="font-size:17px">${run.ym.replace('-',' 年 ')} 月 ${run.kind==='獎金'?'業績獎金':'薪資'}</b>${hpPill(run.status)}<span id="hpVno" class="muted" style="font-size:12px"></span>
    <span class="muted" style="font-size:13px">發放日 ${run.pay_date||'未設'}${run.appr_by?`．${h2E(run.appr_by)} ${h2T(run.appr_at).slice(5)} 核准`:''}</span><span style="flex:1"></span>
    ${ed?`<button class="btn sm" onclick="hpRecalc()">🔄 重新計算</button>`:''}
    ${ed&&sys?`<button class="btn sm pri" onclick="hpAct('approve')">✔ 核准</button>`:''}${ed&&!sys?'<span class="muted" style="font-size:12px">算好後請簽核人核准</span>':''}
@@ -4369,7 +4370,7 @@ async function boot(){
   meName.textContent=me.name;meRole.textContent=me.role;
   applyUserOverrides();applyHomeOverrides();applyPoOverrides();applyInvOverrides();applyHrOverrides();applyHr2Overrides();applyHr3Overrides();applyHr4Overrides();applyHr5Overrides();applyPosOverrides();applySalesOverrides();applyRptOverrides();applyStockQOverrides();applyMobileOverrides();applyDlOverrides();applyLoanOverrides();applyEcpayOverrides();applyArOverrides();applyCtOverrides();applyTblFOverrides();applyImpOverrides();applyPosWindow();
   const REAL=['home','products','detail','stores','store','users','acct','shop','sales','reports','stockq','mobile','import','dealer','loan','ecpay','ar','hr','hrsch','hratt','hrreq','hrset','hrpay'];let curPg='home';const tag=()=>{demoTag.style.display=REAL.includes(curPg)||curPg==='inv'?'none':''};
-  const _go=go;go=function(p){_go(p);curPg=p;tag();if(p==='acct'&&!acctFrame.src)acctFrame.src='acct.html?v=12102030'};const _di=drawInv;drawInv=function(){_di();tag()};
+  const _go=go;go=function(p){_go(p);curPg=p;tag();if(p==='acct'&&!acctFrame.src)acctFrame.src='acct.html?v=12102136'};const _di=drawInv;drawInv=function(){_di();tag()};
   login.style.display='none';window.__booted=1;window.__booting=0;
  }catch(e){window.__booting=0;console.error(e);login.style.display='flex';lgErr.textContent='讀取資料失敗：'+(e.message||e)}
 }
