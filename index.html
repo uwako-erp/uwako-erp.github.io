@@ -2314,10 +2314,12 @@ function shLayout(sc){
  if(!document.getElementById('shSplitCss')){const st=document.createElement('style');st.id='shSplitCss';st.textContent=`
   .shSplit{display:grid;grid-template-columns:minmax(440px,38%) 1fr;gap:14px;align-items:start}
   .shSplit>.shLeft{padding:0;overflow:auto;max-height:calc(100vh - 150px);margin:0}
-  .shSplit>.shLeft table th:nth-child(4),.shSplit>.shLeft table td:nth-child(4),
-  .shSplit>.shLeft table th:nth-child(7),.shSplit>.shLeft table td:nth-child(7),
-  .shSplit>.shLeft table th:nth-child(9),.shSplit>.shLeft table td:nth-child(9),
-  .shSplit>.shLeft table th:nth-child(10),.shSplit>.shLeft table td:nth-child(10){display:none}
+  .shSplit>.shLeft table th:nth-child(5),.shSplit>.shLeft table td:nth-child(5),
+  .shSplit>.shLeft table th:nth-child(8),.shSplit>.shLeft table td:nth-child(8),
+  .shSplit>.shLeft table th:nth-child(10),.shSplit>.shLeft table td:nth-child(10),
+  .shSplit>.shLeft table th:nth-child(11),.shSplit>.shLeft table td:nth-child(11){display:none}
+  .shSplit>.shLeft table th:first-child,.shSplit>.shLeft table td:first-child{width:28px;padding-right:0;text-align:center}
+  .shSplit .shRight td{overflow-wrap:anywhere}
   .shSplit>.shLeft thead th{position:sticky;top:0;z-index:2;background:#f3f5f9}
   .shSplit .shRight{position:sticky;top:8px;max-height:calc(100vh - 110px);overflow:auto}
   .shSplit .shRight>.card{margin-top:0!important}
@@ -2326,6 +2328,14 @@ function shLayout(sc){
   @media (max-width:1100px){.shSplit{grid-template-columns:1fr}.shSplit .shRight{position:static;max-height:none}}`;document.head.appendChild(st)}
  const list=[...shopBody.children].find(c=>c.classList.contains('card')&&c.querySelector('thead th')&&/^訂單/.test(c.querySelector('thead th').textContent.trim()));if(!list)return;
  const nx=list.nextElementSibling,det=nx&&nx.classList.contains('card')&&nx.querySelector('h3')?nx:null;
+ // 12/11 Henry：訂單前加勾選格（表頭全選）、匯入鈕旁加「匯出」
+ const tb=list.querySelector('table'),hr=tb.tHead.rows[0],ck='width:16px;height:16px;cursor:pointer';
+ hr.insertAdjacentHTML('afterbegin',`<th><input type="checkbox" id="shAll" title="全選（看得到的訂單）" style="${ck}" onchange="shAllCk(this.checked)"></th>`);
+ [...tb.tBodies[0].rows].forEach(r=>{const no=(r.cells[0]&&r.cells[0].innerText.trim())||'';
+  if(r.cells.length===1){r.cells[0].colSpan=(r.cells[0].colSpan||1)+1;return}
+  r.insertAdjacentHTML('afterbegin',`<td onclick="event.stopPropagation()"><input type="checkbox" class="shCk" value="${esc(no)}" ${SHSEL.has(no)?'checked':''} style="${ck}" onchange="shCk(this)"></td>`)});
+ shSyncAll();
+ const imp=shopBody.querySelector('.filters label.btn');if(imp&&!document.getElementById('shExpBtn'))imp.insertAdjacentHTML('afterend',`<button class="btn" id="shExpBtn" onclick="shExport()">⬇ 匯出${SHSEL.size?'勾選的 '+SHSEL.size+' 張':''}</button>`);
  const wrap=document.createElement('div');wrap.className='shSplit';list.before(wrap);list.classList.add('shLeft');wrap.appendChild(list);
  const right=document.createElement('div');right.className='shRight';wrap.appendChild(right);
  if(det){right.appendChild(det);const o=SHO.find(x=>x.no===SHCUR),h=det.querySelector('h3');
@@ -2334,6 +2344,18 @@ function shLayout(sc){
  else right.innerHTML='<div class="card muted" style="text-align:center;padding:40px">點左邊的訂單看明細</div>';
  if(sc){list.scrollTop=sc[0]||0}
  const on=list.querySelector('tbody tr[style*="pri-weak"]');if(on&&!sc?.[0])on.scrollIntoView({block:'nearest'})}
+const SHSEL=new Set();
+function shAllCk(on){document.querySelectorAll('.shCk').forEach(c=>{if(c.closest('tr').style.display==='none')return;c.checked=on;on?SHSEL.add(c.value):SHSEL.delete(c.value)});shSyncAll()}
+function shCk(c){c.checked?SHSEL.add(c.value):SHSEL.delete(c.value);shSyncAll()}
+function shSyncAll(){const a=document.getElementById('shAll');const V=[...document.querySelectorAll('.shCk')].filter(c=>c.closest('tr').style.display!=='none'),n=V.filter(c=>c.checked).length;
+ if(a){a.checked=V.length>0&&n===V.length;a.indeterminate=n>0&&n<V.length}const b=document.getElementById('shExpBtn');if(b)b.textContent='⬇ 匯出'+(SHSEL.size?'勾選的 '+SHSEL.size+' 張':'')}
+// 匯出：有勾選＝勾選的訂單；沒勾＝目前列表看得到的訂單。一個商品一列，訂單資料每列都帶
+function shExport(){const vis=[...document.querySelectorAll('.shCk')].filter(c=>c.closest('tr').style.display!=='none').map(c=>c.value);
+ const nos=SHSEL.size?[...SHSEL]:vis,O=SHO.filter(o=>nos.includes(o.no));if(!O.length)return alert('沒有可匯出的訂單');
+ const t=x=>x?String(x).replace('T',' ').slice(0,16):'',R=[['訂單','下單時間','客人','狀態','付款狀態','付款方式','付款時間','運送方式','物流單號','出貨時間','收貨人','手機','Email','郵遞區號','收貨地址','買家備註','商品小計','運費','折扣碼','折扣','訂單合計','已退款','SKU','條碼','品名','數量','單價','小計','庫存']];
+ O.forEach(o=>{const i=o.info||{},h=[o.no,o.date,o.cust,o.st,o.pay,i.pay_method||'',t(i.paid_at),i.ship_method||o.ship,o.tn||'',t(i.fulfilled_at),i.name||'',i.phone||'',i.email||'',i.zip||'',shAddr(i),i.note||'',i.subtotal??'',i.shipping??'',i.disc_code||'',i.disc||'',o.total,i.refunded||''];
+  (o.lines.length?o.lines:[{}]).forEach(l=>R.push([...h,l.sku||'',l.k?l.k.bc:'',l.name||'',l.q??'',l.price??'',l.q!=null?(+l.q||0)*(+l.price||0):'',l.nm?'非商品':!l.sku?'':o.ded.includes(l.sku)?'已扣':o.st==='已取消'||String(o.st).includes('退貨')?'已沖回':'保留中']))});
+ csvDown(`Shopify訂單_${new Date().toISOString().slice(0,10)}_${O.length}張.csv`,R)}
 function shRow(o,st){const c=String(o.date||'').match(/^(\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2})(:\d{2})?\s*([+-]\d{2})?:?(\d{2})?/);
  return {no:o.no,created:c?`${c[1]}T${c[2]}${c[3]||':00'}${c[4]||'+08'}:${c[5]||'00'}`:null,cust:o.cust,pay:o.pay,ful:o.ful,ship:o.ship,total:o.total,st,info:o.info||null,
   lines:o.lines.map(l=>({sku:l.sku,name:l.name,q:l.q,price:l.price,lf:l.lf,bc:l.k?l.k.bc:null}))}}
@@ -5346,7 +5368,7 @@ async function boot(){
   meName.textContent=me.name;meRole.textContent=me.role;
   applyUserOverrides();applyHomeOverrides();applyPoOverrides();applyInvOverrides();applyHrOverrides();applyHr2Overrides();applyHr3Overrides();applyHr4Overrides();applyHr5Overrides();applyPosOverrides();applySalesOverrides();applyRptOverrides();applyStockQOverrides();applyMobileOverrides();applyDlOverrides();applyLoanOverrides();applyEcpayOverrides();applyArOverrides();applyCtOverrides();applyTblFOverrides();applyImpOverrides();applyTagOverrides();applyInvRptOverrides();applyHelpOverrides();applyPosWindow();applyPromoOverrides();applyNavCollapse();
   const REAL=['home','products','detail','stores','store','users','acct','shop','sales','reports','stockq','mobile','import','dealer','loan','ecpay','ar','hr','hrsch','hratt','hrreq','hrset','hrpay','tag','invrpt','ivpsi','ivavail','ivhist','ivstruct','promo'];let curPg='home';const tag=()=>{demoTag.style.display=REAL.includes(curPg)||curPg==='inv'?'none':''};
-  const _go=go;go=function(p){_go(p);curPg=p;tag();if(p==='acct'&&!acctFrame.src)acctFrame.src='acct.html?v=12112038'};const _di=drawInv;drawInv=function(){_di();tag()};
+  const _go=go;go=function(p){_go(p);curPg=p;tag();if(p==='acct'&&!acctFrame.src)acctFrame.src='acct.html?v=12112041'};const _di=drawInv;drawInv=function(){_di();tag()};
   login.style.display='none';window.__booted=1;window.__booting=0;try{sessGuard()}catch(e){console.warn(e)}
  }catch(e){window.__booting=0;console.error(e);login.style.display='flex';lgErr.textContent='讀取資料失敗：'+(e.message||e)}
 }
