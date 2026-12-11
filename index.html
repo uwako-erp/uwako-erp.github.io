@@ -4884,14 +4884,20 @@ function ivRB(k){const adm=rpCost(),dims=ivDims(k),n=ivCols(dims).length;
    foot:footOf(R,n,n+F.length)}}
  case 'ivavail':{const NS=rpNowStock(),TR=ivTransit(''),HD=ivHold(),keys=new Set([...Object.keys(NS),...Object.keys(TR),...Object.keys(HD)]),L=[],only=RO.av||'';
   keys.forEach(kk=>{const [st,bc]=kk.split('|');if(!ivStOk(st,k))return;const x=ivInfo(st,bc);if(!x||!ivBrOk(x))return;
-   const a=NS[kk]||0,h=HD[kk]||0,t=TR[kk]||0,av=a-h;L.push({x,v:{a,h,av,t,ex:av+t,p:av*x.price,c:av*x.cost}})});
-  const F=['a','h','av','t','ex','p',...(adm?['c']:[])];
-  let R=ivAgg(L,dims,F).filter(a=>a.v.a||a.v.h||a.v.t);
-  if(only==='pos')R=R.filter(a=>a.v.av>0);else if(only==='neg')R=R.filter(a=>a.v.a<0||a.v.av<0);
-  R=R.map(a=>[...ivVals(a.x,dims),...F.map(f=>f==='av'&&a.v.av<0?H(`<b style="color:var(--bad)">${Math.round(a.v.av).toLocaleString()}</b>`,Math.round(a.v.av)):Math.round(a.v[f]))]);
+   const a=NS[kk]||0,h=HD[kk]||0,t=TR[kk]||0,av=a-h;L.push({x,v:{a,h,av,t,ex:av+t,p:av*x.price,c:av*x.cost,['s:'+st]:av}})});
+  // 12/11 Henry：勾「店倉」時預設店倉橫排（每個店倉一欄＝該店可用庫存），右邊接合計；可切回直排
+  const pv=dims.includes('store')&&RO.ax!=='v',sts=pv?[...new Set(L.map(l=>l.x.st))].sort((a,b)=>(rpOwn(a)?0:1)-(rpOwn(b)?0:1)||a.localeCompare(b)):[];
+  const d2=pv?dims.filter(d=>d!=='store'):dims,n2=ivCols(d2).length;
+  const F=[...sts.map(s=>'s:'+s),'a','h','av','t','ex','p',...(adm?['c']:[])];
+  let R=ivAgg(L,d2,F).filter(a=>a.v.a||a.v.h||a.v.t);
+  if(only==='pos')R=R.filter(a=>a.v.av>0);else if(only==='neg')R=R.filter(a=>a.v.a<0||a.v.av<0||sts.some(s=>a.v['s:'+s]<0));
+  const red=v=>H(`<b style="color:var(--bad)">${Math.round(v).toLocaleString()}</b>`,Math.round(v));
+  R=R.map(a=>[...ivVals(a.x,d2),...F.map(f=>(f==='av'||f.startsWith('s:'))&&a.v[f]<0?red(a.v[f]):Math.round(a.v[f]))]);
+  const ax=dims.includes('store')?rpOS('ax',[['','店倉橫排'],['v','店倉直排']],''):'';
   return {t:'貨品可用庫存',d:`目前即時庫存（日期篩選不影響這張）。可用＝實際庫存－占用；占用＝還沒審核的調撥單（調出店倉）、出庫單；在途＝已出貨、還沒點收的調撥單（算調入店倉）；預計可用＝可用＋在途。${RF.st?'':'沒選店倉時'+(RO.dl_ivavail!=='0'?'含經銷櫃點。':'不含經銷櫃點。')}`,
-   f:rpOS('av',[['','全部'],['pos','只看可用 > 0'],['neg','只看負庫存']],'')+ivDlUI(k),extra:ivDimUI(k),
-   C:[...ivCols(dims),'實際庫存','占用','可用庫存','在途','預計可用','可用吊牌額',...(adm?['可用成本額']:[])],R,foot:footOf(R,n,n+F.length)}}
+   f:rpOS('av',[['','全部'],['pos','只看可用 > 0'],['neg','只看負庫存']],'')+ax+ivDlUI(k),extra:ivDimUI(k),
+   C:[...ivCols(d2),...sts.map(s=>SN(s)+(pv?'（可用）':'')),pv?'實際庫存合計':'實際庫存','占用',pv?'可用庫存合計':'可用庫存','在途','預計可用','可用吊牌額',...(adm?['可用成本額']:[])],R,
+   foot:[...Array(n2).fill('').map((x,i)=>i?'':'合計'),...F.map((f,j)=>sum(R,n2+j))]}}
  case 'ivhist':{const end=ivEnd(),S=rpStockAt(end),pv=RO.hx==='1',L=[];
   Object.entries(S).forEach(([kk,q])=>{if(!q)return;const [st,bc]=kk.split('|');if(!ivStOk(st,k))return;const x=ivInfo(st,bc);if(!x||!ivBrOk(x))return;L.push({x,v:{q,p:q*x.price,c:q*x.cost,['s:'+st]:q}})});
   const sts=pv?[...new Set(L.map(l=>l.x.st))].sort((a,b)=>(rpOwn(a)?0:1)-(rpOwn(b)?0:1)||a.localeCompare(b)):[];
@@ -5370,7 +5376,7 @@ async function boot(){
   meName.textContent=me.name;meRole.textContent=me.role;
   applyUserOverrides();applyHomeOverrides();applyPoOverrides();applyInvOverrides();applyHrOverrides();applyHr2Overrides();applyHr3Overrides();applyHr4Overrides();applyHr5Overrides();applyPosOverrides();applySalesOverrides();applyRptOverrides();applyStockQOverrides();applyMobileOverrides();applyDlOverrides();applyLoanOverrides();applyEcpayOverrides();applyArOverrides();applyCtOverrides();applyTblFOverrides();applyImpOverrides();applyTagOverrides();applyInvRptOverrides();applyHelpOverrides();applyPosWindow();applyPromoOverrides();applyNavCollapse();
   const REAL=['home','products','detail','stores','store','users','acct','shop','sales','reports','stockq','mobile','import','dealer','loan','ecpay','ar','hr','hrsch','hratt','hrreq','hrset','hrpay','tag','invrpt','ivpsi','ivavail','ivhist','ivstruct','promo'];let curPg='home';const tag=()=>{demoTag.style.display=REAL.includes(curPg)||curPg==='inv'?'none':''};
-  const _go=go;go=function(p){_go(p);curPg=p;tag();if(p==='acct'&&!acctFrame.src)acctFrame.src='acct.html?v=12112045'};const _di=drawInv;drawInv=function(){_di();tag()};
+  const _go=go;go=function(p){_go(p);curPg=p;tag();if(p==='acct'&&!acctFrame.src)acctFrame.src='acct.html?v=12112129'};const _di=drawInv;drawInv=function(){_di();tag()};
   login.style.display='none';window.__booted=1;window.__booting=0;try{sessGuard()}catch(e){console.warn(e)}
  }catch(e){window.__booting=0;console.error(e);login.style.display='flex';lgErr.textContent='讀取資料失敗：'+(e.message||e)}
 }
