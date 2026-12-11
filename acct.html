@@ -859,11 +859,12 @@ function codeList(key){ return String(S.settings[key]||'').split(/[,，\s]+/).fi
 function showLogin(){
   $('#logoutBtn').style.display = 'none';
   main.innerHTML = `<div class="card" style="max-width:380px;margin:60px auto"><h2>宇河子會計帳</h2><p class="muted small">請用公司帳號登入（帳號由系統管理員在 ERP「帳號與權限」建立）</p>
-   <form id="lgF"><label class="small">Email</label><input id="lgE" type="email" autocomplete="username" required style="width:100%;margin:4px 0 10px">
+   <form id="lgF"><label class="small">工號或 Email</label><input id="lgE" type="text" autocomplete="username" placeholder="例：UW001" required style="width:100%;margin:4px 0 10px">
    <label class="small">密碼</label><input id="lgP" type="password" autocomplete="current-password" required style="width:100%;margin:4px 0 14px">
    <button class="btn pri" id="lgB" style="width:100%">登入</button><div id="lgM" style="color:#c0392b;font-size:13px;margin-top:8px"></div></form></div>`;
   $('#lgF').addEventListener('submit', async ev => { ev.preventDefault(); $('#lgB').disabled = true; $('#lgB').textContent = '登入中…';
-    const { error } = await SBAPI.sb.auth.signInWithPassword({ email: $('#lgE').value.trim(), password: $('#lgP').value });
+    let em = $('#lgE').value.trim(); if (!em.includes('@')) { const r = await SBAPI.sb.rpc('login_email', { p: em }); em = r.data || ''; }
+    const { error } = em ? await SBAPI.sb.auth.signInWithPassword({ email: em, password: $('#lgP').value }) : { error: 1 };
     if (error) { $('#lgB').disabled = false; $('#lgB').textContent = '登入'; $('#lgM').textContent = '登入失敗：帳號或密碼錯誤'; return; }
     main.innerHTML = '<div class="card">載入中…</div>'; boot(); });
 }
