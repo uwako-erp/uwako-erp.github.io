@@ -388,7 +388,7 @@ h3{margin:0 0 12px;font-size:15px}
   <div class="filters">
     <span id="vsList"></span>
     <input id="sq" placeholder="搜尋代號、舊代號、名稱、櫃號" oninput="renderStores()" style="width:220px">
-    <select id="st" onchange="renderStores()"><option value="">全部機構類型</option><option>POP UP 快閃櫃</option><option>經銷櫃點</option><option>電商</option><option>倉庫庫點</option></select>
+    <select id="st" onchange="renderStores()"><option value="">全部機構類型</option><option>POP UP 快閃櫃</option><option>經銷櫃點</option><option>電商</option><option>倉庫</option></select>
     <select id="ss" onchange="renderStores()"><option value="">全部狀態</option><option>使用中</option><option>停用中</option></select>
     <button class="btn sm" id="sreset" onclick="sq.value='';st.value='';ss.value='';for(const k in FOLD)delete FOLD[k];renderStores()" style="display:none">✕ 清除篩選</button>
     <span class="muted" id="scount" style="font-size:12px"></span>
@@ -656,7 +656,7 @@ h3{margin:0 0 12px;font-size:15px}
   <h3>新增倉庫／櫃點</h3>
   <div class="grid2">
     <div><label>所屬公司（開發票的統編）</label><select><option>宇河子有限公司</option></select></div>
-    <div><label>機構類型</label><select><option>直營專櫃</option><option>outlet 專櫃</option><option>特賣</option><option>檔期拍賣</option><option>電商</option><option>倉庫庫點</option><option>退倉</option><option>快閃店</option></select></div>
+    <div><label>機構類型</label><select><option>直營專櫃</option><option>outlet 專櫃</option><option>特賣</option><option>檔期拍賣</option><option>電商</option><option>倉庫</option><option>退倉</option><option>快閃店</option></select></div>
     <div><label>名稱</label><input placeholder="例：天母 SOGO POP UP"></div>
     <div><label>代號</label><input placeholder="例：TM01"></div>
     <div><label>販售品牌</label><select><option>TAION</option><option>DENIM CASA</option></select></div>
@@ -703,7 +703,7 @@ function drawStore(){const s=STORES.find(x=>x.code===curStore),d=DETAIL[s.code]|
  document.querySelectorAll('#sdTabs .step').forEach(e=>{e.classList.toggle('on',+e.dataset.t===sdTab);e.style.cursor='pointer';e.onclick=()=>{sdTab=+e.dataset.t;drawStore()}});
  const coName={yk:'宇河子有限公司'}[s.co];let b='';
  if(sdTab===0){
-  b+=SEC('基本資訊',F('店倉代號',s.code)+F('日曜舊代號（搬資料對照用）',s.old)+F('店倉簡稱',s.n)+F('店倉全名',d.full||s.n,1)+S('所屬公司（開發票的統編）',['宇河子有限公司'],coName,2)+F('百貨櫃號（外部系統代碼）',s.no)+F('應收客戶（百貨公司）',d.ar||'')+S('機構類型',['POP UP 快閃櫃','經銷櫃點','電商','倉庫庫點'],s.t)+S('經營模式',['自營','經銷','寄賣'],d.mode||'自營')+S('銷售類型',['專櫃','街邊店','電商','拍賣','倉庫'],d.sale||'')+S('區域',['北部','中部','南部','東部'],d.area||'北部')+F('店倉主管','')+F('聯絡人','')+F('手機','')+F('室內電話',''));
+  b+=SEC('基本資訊',F('店倉代號',s.code)+F('日曜舊代號（搬資料對照用）',s.old)+F('店倉簡稱',s.n)+F('店倉全名',d.full||s.n,1)+S('所屬公司（開發票的統編）',['宇河子有限公司'],coName,2)+F('百貨櫃號（外部系統代碼）',s.no)+F('應收客戶（百貨公司）',d.ar||'')+S('機構類型',['POP UP 快閃櫃','經銷櫃點','電商','倉庫'],s.t)+S('經營模式',['自營','經銷','寄賣'],d.mode||'自營')+S('銷售類型',['專櫃','街邊店','電商','拍賣','倉庫'],d.sale||'')+S('區域',['北部','中部','南部','東部'],d.area||'北部')+F('店倉主管','')+F('聯絡人','')+F('手機','')+F('室內電話',''));
   b+=SEC('地址與營業',F('地址',d.addr||'',3)+F('郵遞區號','')+F('發票地址','',2)+F('開業日',d.open||'')+F('營業時間',d.hours||'')+F('面積（坪）','')+F('店租','')+F('轉讓費','')+F('導購員抽成',d.comm||''));
  }else if(sdTab===1){
   b+=SEC('倉庫設定',S('允許負庫存',['是','否'],'是')+F('預設發貨倉庫','W01 全虹物流倉',2)+S('成本中心',['否','是'],'否')+F('成本等級','公司')+F('返修倉','')+S('預設物流公司',['（無）','全虹物流','祥億貨運','黑貓','新竹物流'],'（無）'));
@@ -2200,7 +2200,7 @@ function applyInvOverrides(){
 // ===== POS 收銀＋會員、Shopify 訂單：正式版（Henry 12/9）=====
 // 核心收銀（開單、改價、付款、退換貨、查詢／補印、作廢、查庫存、日結、其它收支）與會員接資料庫；
 // 交班、抵用券、維修、調貨、贈品、進店數、打卡、加價購、活動預購、自訂鍵仍是示意版（畫面標示）。
-const POS_NOPOS=['倉庫庫點','電商','經銷櫃點'];
+const POS_NOPOS=['倉庫','電商','經銷櫃點'];
 const posStores=()=>STORES.filter(s=>s.st!=='停用中'&&!POS_NOPOS.includes(s.t));
 const posMyStores=()=>{const all=['系統管理員','主管／督導','會計'].includes(ME.role);return posStores().filter(s=>all||s.code===ME.home_store)};
 const posMe=()=>(USERS.find(u=>u.uid===ME.id)||{}).id||ME.name;
@@ -2219,7 +2219,7 @@ function applyPosOverrides(){
  posSeed=function(){};
  // ---- 開 POS／登入 ----
  const _open=openPOS;
- openPOS=function(){if(!posMyStores().length){alert(posStores().length?'你的帳號沒有綁定可以開 POS 的櫃點（所屬店倉），請系統管理員到「帳號與權限」設定':'目前沒有可以開 POS 的櫃點。\n\n店倉主檔裡類型不是「倉庫庫點／電商／經銷櫃點」的櫃點才能開 POS；新開快閃店建檔後就能用。');return}
+ openPOS=function(){if(!posMyStores().length){alert(posStores().length?'你的帳號沒有綁定可以開 POS 的櫃點（所屬店倉），請系統管理員到「帳號與權限」設定':'目前沒有可以開 POS 的櫃點。\n\n店倉主檔裡類型不是「倉庫／電商／經銷櫃點」的櫃點才能開 POS；新開快閃店建檔後就能用。');return}
   if(!posMyStores().some(s=>s.code===PO.store)){PO.store=posMyStores()[0].code;PO.mac=POSCFG[PO.store].mac}PO.cashier=posMe();_open()};
  posLoginHtml=function(){const my=posMyStores();
   return `<div class="pz-top"><b>POS 收銀登入</b><span style="opacity:.7;font-size:13px">收銀員＝目前登入 ERP 的帳號</span><span class="x"><button onclick="closePOS()">✕ 回 ERP</button></span></div>
@@ -5211,7 +5211,7 @@ function prEdDraw(){const e=PRED,adm=prAdm(),dis=adm?'':'disabled',ms=PR_M[e.bas
  const valLab=e.method==='打折'?'折數（8＝8 折、75＝75 折）':e.method==='減現'?(single?'每件折抵金額':'折抵金額'):(isQ?'這幾件合計售價':'特價（每件）');
  const thLab=isQ?'達到件數':'達到金額';const canLoop=!single&&e.method!=='打折';
  const cb=(k,l,tip)=>`<label style="display:inline-flex;gap:5px;align-items:center;margin:4px 18px 4px 0;font-size:13px;color:var(--text)" title="${tip||''}"><input type="checkbox" style="width:auto;margin:0" ${e[k]?'checked':''} ${dis} onchange="PRED.${k}=this.checked;prEdDraw()">${l}</label>`;
- const posSt=STORES.filter(s=>!['倉庫庫點','電商','經銷櫃點'].includes(s.t));
+ const posSt=STORES.filter(s=>!['倉庫','電商','經銷櫃點'].includes(s.t));
  const sv=prVals(e.scope.t);
  document.getElementById('prMB').innerHTML=`<h3 style="margin:0 0 6px">${e.id?'促銷 #'+e.id:'新增促銷'}　<span style="font-size:13px;font-weight:400" class="muted">${e.id?prState(e)[0]:''}</span></h3>
  <div style="font-weight:700;margin-top:10px;color:var(--pri)">基本資訊</div>
@@ -5410,7 +5410,7 @@ async function boot(){
   meName.textContent=me.name;meRole.textContent=me.role;
   applyUserOverrides();applyHomeOverrides();applyPoOverrides();applyInvOverrides();applyHrOverrides();applyHr2Overrides();applyHr3Overrides();applyHr4Overrides();applyHr5Overrides();applyPosOverrides();applySalesOverrides();applyRptOverrides();applyStockQOverrides();applyMobileOverrides();applyDlOverrides();applyLoanOverrides();applyEcpayOverrides();applyArOverrides();applyCtOverrides();applyTblFOverrides();applyImpOverrides();applyTagOverrides();applyInvRptOverrides();applyHelpOverrides();applyPosWindow();applyPromoOverrides();applyNavCollapse();
   const REAL=['home','products','detail','stores','store','users','acct','shop','sales','reports','stockq','mobile','import','dealer','loan','ecpay','ar','hr','hrsch','hratt','hrreq','hrset','hrpay','tag','invrpt','ivpsi','ivavail','ivhist','ivstruct','promo'];let curPg='home';const tag=()=>{demoTag.style.display=REAL.includes(curPg)||curPg==='inv'?'none':''};
-  const _go=go;go=function(p){_go(p);curPg=p;tag();if(p==='acct'&&!acctFrame.src)acctFrame.src='acct.html?v=12112310'};const _di=drawInv;drawInv=function(){_di();tag()};
+  const _go=go;go=function(p){_go(p);curPg=p;tag();if(p==='acct'&&!acctFrame.src)acctFrame.src='acct.html?v=12112313'};const _di=drawInv;drawInv=function(){_di();tag()};
   login.style.display='none';window.__booted=1;window.__booting=0;try{sessGuard()}catch(e){console.warn(e)}
  }catch(e){window.__booting=0;console.error(e);login.style.display='flex';lgErr.textContent='讀取資料失敗：'+(e.message||e)}
 }
