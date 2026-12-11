@@ -1824,7 +1824,7 @@ function alertBox(t){toast(t)}
 
 // ===== 帳號與權限：接 Supabase（app 腳本載入後才執行 applyUserOverrides）=====
 function mapU(p){const all=BRANDS_ALL.every(b=>(p.brands||[]).includes(b));
- return {id:p.emp_no||('?'+p.id.slice(0,6)),uid:p.id,c2:p.emp_no||'',n:p.name,role:p.role,home:p.home_store||'',job:p.job||'',email:p.email||'',
+ return {id:p.emp_no||('?'+p.id.slice(0,6)),uid:p.id,c2:p.emp_no||'',n:p.name,role:p.role,home:p.home_store||'',pos:(p.pos_stores||[]).slice(),job:p.job||'',email:p.email||'',
   brands:all?'all':(p.brands||[]).slice(),acct:['系統管理員','會計'].includes(p.role)?['宇河子']:[],st:p.active?'啟用':'停用',join:(p.created_at||'').slice(0,10),pii:0}}
 const BRANDS_ALL=['TAION','DENIM CASA'];
 async function fnCall(body){const {data,error}=await sb.functions.invoke('admin-users',{body});
@@ -1855,10 +1855,10 @@ async function uCreate(){pmErr.textContent='';const ok=document.getElementById('
  catch(e){pmErr.textContent='建立失敗：'+(e.message||e);ok.disabled=false;ok.textContent='建立帳號'}}
 async function uSave(){const u=U();if(!u||!u.uid)return;if(!isSysAdmin())return toast('只有系統管理員可以修改帳號');
  try{const g=id=>document.getElementById(id);
-  if(g('uName'))u.n=g('uName').value.trim()||u.n;if(g('uHome'))u.home=g('uHome').value;if(g('uJob'))u.job=g('uJob').value.trim();
+  if(g('uName'))u.n=g('uName').value.trim()||u.n;if(g('uHome'))u.home=g('uHome').value;if(g('uJob'))u.job=g('uJob').value.trim();if(document.querySelector('.uPos'))u.pos=[...document.querySelectorAll('.uPos')].filter(x=>x.checked).map(x=>x.value);
   if(u.uid===ME.id&&(u.st==='停用'||u.role!=='系統管理員'))throw new Error('不能停用自己或拿掉自己的系統管理員');
   const brands=u.brands==='all'?BRANDS_ALL.slice():u.brands;if(!brands.length)throw new Error('至少要有一個品牌');
-  const {error}=await sb.from('profiles').update({name:u.n,home_store:u.home||null,job:u.job||null,role:u.role,active:u.st!=='停用',brands}).eq('id',u.uid);if(error)throw error;
+  const {error}=await sb.from('profiles').update({name:u.n,home_store:u.home||null,pos_stores:(u.pos||[]).filter(c=>c!==u.home),job:u.job||null,role:u.role,active:u.st!=='停用',brands}).eq('id',u.uid);if(error)throw error;
   await sb.from('hr_employees').update({name:u.n,store:u.home||null,title:u.job||null}).eq('profile_id',u.uid);
   if(typeof HRE!=='undefined'&&HRE)HRE.forEach(e=>{if(e.profile_id===u.uid){e.name=u.n;e.store=u.home||null;e.title=u.job||null}});
   await reloadUsers(u.id);toast('已儲存 '+u.n)}
@@ -1873,6 +1873,7 @@ function applyUserOverrides(){
    +`<div><label style="display:block;font-size:12px;color:var(--muted);margin-bottom:3px">姓名</label><input id="uName" value="${esc(u.n)}" style="width:100%;border:1px solid var(--line);border-radius:6px;padding:6px 8px;font-family:inherit"></div>`
    +`<div><label style="display:block;font-size:12px;color:var(--muted);margin-bottom:3px">所屬店倉</label><select id="uHome" style="width:100%;border:1px solid var(--line);border-radius:6px;padding:6px 8px;font-family:inherit">${opts.map(c=>`<option value="${c}" ${c===u.home?'selected':''}>${c?c+' '+stName(c):'（總部）'}</option>`).join('')}</select></div>`
    +`<div><label style="display:block;font-size:12px;color:var(--muted);margin-bottom:3px">職位</label><input id="uJob" value="${esc(u.job)}" style="width:100%;border:1px solid var(--line);border-radius:6px;padding:6px 8px;font-family:inherit"></div>`
+   +`<div style="grid-column:span 2"><label style="display:block;font-size:12px;color:var(--muted);margin-bottom:3px">POS 可支援櫃點（可複選；所屬店倉一定可以開，這裡勾互相支援的其他櫃點）</label><div style="display:flex;flex-wrap:wrap;gap:4px 16px;padding:4px 0">${(typeof posStores==='function'?posStores():[]).map(s=>`<label style="display:inline-flex;align-items:center;gap:5px;font-size:14px;white-space:nowrap"><input type="checkbox" class="uPos" value="${s.code}" ${s.code===u.home||(u.pos||[]).includes(s.code)?'checked':''} ${s.code===u.home?'disabled title="所屬店倉"':''} style="width:16px;height:16px"> ${esc(s.code+' '+s.n)}${s.code===u.home?'<span class="muted" style="font-size:12px">（所屬）</span>':''}</label>`).join('')||'<span class="muted" style="font-size:13px">目前沒有可開 POS 的櫃點</span>'}</div></div>`
    +`<div style="grid-column:span 2"><label style="display:block;font-size:12px;color:var(--muted);margin-bottom:3px">登入 Email</label><input value="${esc(u.email)}" disabled style="width:100%;border:1px solid var(--line);border-radius:6px;padding:6px 8px;background:#f5f6f8"></div>`
    +`<div><label style="display:block;font-size:12px;color:var(--muted);margin-bottom:3px">建立日</label><input value="${esc(u.join)}" disabled style="width:100%;border:1px solid var(--line);border-radius:6px;padding:6px 8px;background:#f5f6f8"></div>`)
   +`<div class="card" id="uHrLk" style="margin-bottom:14px;font-size:14px">讀取員工資料連結…</div>`+(setTimeout(()=>uHrLkFill(u),0),'')
@@ -2204,7 +2205,10 @@ const POS_NOPOS=['倉庫','電商','經銷櫃點'];
 const posStores=()=>STORES.filter(s=>s.st!=='停用中'&&!POS_NOPOS.includes(s.t));
 // 12/11 Henry：POS 店倉跟著收銀員的所屬櫃點；有所屬櫃點就鎖定，沒有的管理員／主管／會計才可自選
 const posHome=()=>{const h=(typeof myHome==='function'?myHome():'')||ME.home_store||'';return posStores().some(s=>s.code===h)?h:''};
-const posMyStores=()=>{const h=posHome();if(h)return posStores().filter(s=>s.code===h);const all=['系統管理員','主管／督導','會計'].includes(ME.role);return all?posStores():[]};
+// 可開的櫃點＝所屬櫃點＋帳號與權限勾的「POS 可支援櫃點」；都沒有時，管理員／主管／會計可選全部
+const posSup=()=>{const u=(typeof USERS!=='undefined'&&USERS.find(x=>x.uid===ME.id))||{};return (u.pos||ME.pos_stores||[])};
+const posMyStores=()=>{const h=posHome(),L=[h,...posSup()].filter(Boolean),ok=posStores().filter(s=>L.includes(s.code)).sort((a,b)=>(a.code===h?-1:b.code===h?1:0));if(ok.length)return ok;const all=['系統管理員','主管／督導','會計'].includes(ME.role);return all?posStores():[]};
+const posLocked=()=>posMyStores().length===1&&(!!posHome()||posSup().length>0);
 const posMe=()=>(USERS.find(u=>u.uid===ME.id)||{}).id||ME.name;
 const posTs=t=>t?pTs(new Date(t)):'';
 const mapMem=m=>({card:m.card,n:m.name,ph:m.phone.replace(/^(\d{4})(\d{3})(\d{3})$/,'$1-$2-$3'),pt:m.points||0,disc:+m.disc||1,bal:0,lv:m.level||'一般',car:m.carrier||''});
@@ -2226,7 +2230,7 @@ function applyPosOverrides(){
  posLoginHtml=function(){const my=posMyStores();
   return `<div class="pz-top"><b>POS 收銀登入</b><span style="opacity:.7;font-size:13px">收銀員＝目前登入 ERP 的帳號</span><span class="x"><button onclick="closePOS()">✕ 回 ERP</button></span></div>
   <div class="pz-login"><div class="box"><h3 style="font-size:18px">🧾 POS 收銀登入</h3>
-  <label>店倉（收銀員的所屬櫃點）</label>${posHome()?`<input value="${esc(stName(PO.store))}" disabled>`:`<select onchange="PO.store=this.value;PO.mac=POSCFG[this.value].mac;posDraw()">${my.map(s=>`<option value="${s.code}" ${s.code===PO.store?'selected':''}>${s.n}</option>`).join('')}</select><div class="muted" style="font-size:12px;margin-top:4px">你的帳號沒有設定所屬櫃點，管理員可以自己選；店員會固定帶入自己的櫃點</div>`}
+  <label>店倉（收銀員的所屬櫃點）</label>${posLocked()?`<input value="${esc(stName(PO.store))}" disabled>`:`<select onchange="PO.store=this.value;PO.mac=POSCFG[this.value].mac;posDraw()">${my.map(s=>`<option value="${s.code}" ${s.code===PO.store?'selected':''}>${s.n}</option>`).join('')}</select><div class="muted" style="font-size:12px;margin-top:4px">${posHome()||posSup().length?'可選：所屬櫃點＋帳號設定的「POS 可支援櫃點」':'你的帳號沒有設定所屬櫃點，管理員可以自己選'}</div>`}
   <label>POS 機號</label><input value="${PO.mac}" disabled>
   <label>收銀員</label><input value="${esc(ME.name)}（${esc(ME.role)}）" disabled>
   <button class="btn pri" style="width:100%;margin-top:18px;padding:11px;font-size:15px" onclick="posLogin()">登入收銀</button>
@@ -5412,7 +5416,7 @@ async function boot(){
   meName.textContent=me.name;meRole.textContent=me.role;
   applyUserOverrides();applyHomeOverrides();applyPoOverrides();applyInvOverrides();applyHrOverrides();applyHr2Overrides();applyHr3Overrides();applyHr4Overrides();applyHr5Overrides();applyPosOverrides();applySalesOverrides();applyRptOverrides();applyStockQOverrides();applyMobileOverrides();applyDlOverrides();applyLoanOverrides();applyEcpayOverrides();applyArOverrides();applyCtOverrides();applyTblFOverrides();applyImpOverrides();applyTagOverrides();applyInvRptOverrides();applyHelpOverrides();applyPosWindow();applyPromoOverrides();applyNavCollapse();
   const REAL=['home','products','detail','stores','store','users','acct','shop','sales','reports','stockq','mobile','import','dealer','loan','ecpay','ar','hr','hrsch','hratt','hrreq','hrset','hrpay','tag','invrpt','ivpsi','ivavail','ivhist','ivstruct','promo'];let curPg='home';const tag=()=>{demoTag.style.display=REAL.includes(curPg)||curPg==='inv'?'none':''};
-  const _go=go;go=function(p){_go(p);curPg=p;tag();if(p==='acct'&&!acctFrame.src)acctFrame.src='acct.html?v=12112320'};const _di=drawInv;drawInv=function(){_di();tag()};
+  const _go=go;go=function(p){_go(p);curPg=p;tag();if(p==='acct'&&!acctFrame.src)acctFrame.src='acct.html?v=12112325'};const _di=drawInv;drawInv=function(){_di();tag()};
   login.style.display='none';window.__booted=1;window.__booting=0;try{sessGuard()}catch(e){console.warn(e)}
  }catch(e){window.__booting=0;console.error(e);login.style.display='flex';lgErr.textContent='讀取資料失敗：'+(e.message||e)}
 }
