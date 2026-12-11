@@ -2288,7 +2288,9 @@ function applyPosOverrides(){
   let c=0,q=0;const bad=[];
   for(const o of SHPV.L){const p=shPlan(o);if(p.a==='skip'&&!p.mark)continue;const ex=SHO.find(x=>x.no===o.no);
    const st=p.a==='cancel'||(p.a==='skip'&&p.mark)?'已取消':shSt(o);
-   const ded=p.a==='cancel'?(ex?ex.lines.filter(l=>l.k&&ex.ded.includes(l.sku)):[]):(p.toDed||[]);
+   const ded0=p.a==='cancel'?(ex?ex.lines.filter(l=>l.k&&ex.ded.includes(l.sku)):[]):(p.toDed||[]);
+   // 12/11：同一張單同 SKU 分好幾列（例 #1044 ECO BAG）合併成一筆，避免被判成重複扣
+   const ded=Object.values(ded0.reduce((m,l)=>{if(m[l.sku])m[l.sku]={...m[l.sku],q:m[l.sku].q+l.q};else m[l.sku]={...l};return m},{}));
    const {data,error}=await sb.rpc('shop_apply',{p:{order:shRow(o,st),act:p.a==='skip'?'mark':p.a,ded:ded.map(l=>({sku:l.sku,bc:l.k.bc,q:l.q,price:l.price,all:true})),to:'W01'}});
    if(error)bad.push(o.no+'：'+dbMsg(error));else{c++;q+=data.q||0}}
   closeM('shM');await shDb();try{await refreshStock()}catch(e){}SHCUR=(SHO[0]||{}).no||'';drawShop();
@@ -5298,7 +5300,7 @@ async function boot(){
   meName.textContent=me.name;meRole.textContent=me.role;
   applyUserOverrides();applyHomeOverrides();applyPoOverrides();applyInvOverrides();applyHrOverrides();applyHr2Overrides();applyHr3Overrides();applyHr4Overrides();applyHr5Overrides();applyPosOverrides();applySalesOverrides();applyRptOverrides();applyStockQOverrides();applyMobileOverrides();applyDlOverrides();applyLoanOverrides();applyEcpayOverrides();applyArOverrides();applyCtOverrides();applyTblFOverrides();applyImpOverrides();applyTagOverrides();applyInvRptOverrides();applyHelpOverrides();applyPosWindow();applyPromoOverrides();applyNavCollapse();
   const REAL=['home','products','detail','stores','store','users','acct','shop','sales','reports','stockq','mobile','import','dealer','loan','ecpay','ar','hr','hrsch','hratt','hrreq','hrset','hrpay','tag','invrpt','ivpsi','ivavail','ivhist','ivstruct','promo'];let curPg='home';const tag=()=>{demoTag.style.display=REAL.includes(curPg)||curPg==='inv'?'none':''};
-  const _go=go;go=function(p){_go(p);curPg=p;tag();if(p==='acct'&&!acctFrame.src)acctFrame.src='acct.html?v=12111843'};const _di=drawInv;drawInv=function(){_di();tag()};
+  const _go=go;go=function(p){_go(p);curPg=p;tag();if(p==='acct'&&!acctFrame.src)acctFrame.src='acct.html?v=12111848'};const _di=drawInv;drawInv=function(){_di();tag()};
   login.style.display='none';window.__booted=1;window.__booting=0;try{sessGuard()}catch(e){console.warn(e)}
  }catch(e){window.__booting=0;console.error(e);login.style.display='flex';lgErr.textContent='讀取資料失敗：'+(e.message||e)}
 }
