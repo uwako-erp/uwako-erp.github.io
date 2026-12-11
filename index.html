@@ -4869,16 +4869,18 @@ function tgPrint(L){L=L||tgPick_();if(!L.length){tgSay('沒有勾選要列印的
 // 四張報表都掛在報表中心的引擎（RB2／drawRpt2）上：表頭 ▾ 篩選、排序、匯出 Excel、列印、⭐ 我的報表都共用。
 // 從左側「庫存管理」點進來時，把報表中心右半邊（#rpX）搬到獨立頁 #p-invrpt 顯示；回報表中心再搬回去。
 const IVR=[['ivpsi','📊 簡單進銷存'],['ivavail','📦 貨品可用庫存'],['ivhist','🕘 貨品歷史庫存'],['ivstruct','🧩 庫存結構分析']];
-const IVD=[['store','店倉'],['brand','品牌'],['ys','年份季節'],['series','系列'],['cat','品類'],['cat2','款式類別'],['g','性別'],['code','貨號'],['color','顏色'],['size','尺碼']];
+const IVD=[['store','店倉'],['stype','店倉分類'],['brand','品牌'],['ys','年份季節'],['series','系列'],['cat','品類'],['cat2','款式類別'],['g','性別'],['code','貨號'],['color','顏色'],['size','尺碼']];
 let IVCUR='',IVKEEP=null;
 
 // 分組勾選（每張報表各自記，存在 RO 裡，⭐ 我的報表也會一起存）
 const ivDims=k=>(RO['g_'+k]??'code').split(',').filter(Boolean);
 function ivDimSet(k,d,on){const a=ivDims(k).filter(x=>x!==d);if(on)a.push(d);a.sort((x,y)=>IVD.findIndex(z=>z[0]===x)-IVD.findIndex(z=>z[0]===y));RO['g_'+k]=a.join(',');drawRpt()}
-const ivDimUI=k=>`<div style="font-size:13px;line-height:2;margin-top:8px"><span class="muted">分組：</span>${IVD.map(([d,l])=>`<label style="margin-right:10px;white-space:nowrap"><input type="checkbox" ${ivDims(k).includes(d)?'checked':''} onchange="ivDimSet('${k}','${d}',this.checked)"> ${l}</label>`).join('')}<span class="muted">（都不勾＝全部合成一列）</span></div>`;
+const ivDimCk=(k,d,l)=>`<label style="margin-right:12px;white-space:nowrap"><input type="checkbox" ${ivDims(k).includes(d)?'checked':''} onchange="ivDimSet('${k}','${d}',this.checked)"> ${l}</label>`;
+// 12/11 Henry：分組照日曜分兩排（店倉／貨品）；只勾店倉＝每個櫃點一列總數
+const ivDimUI=k=>`<div style="font-size:13px;line-height:2.1;margin-top:8px;display:grid;grid-template-columns:auto 1fr;column-gap:8px"><b class="muted" style="font-weight:600">店倉：</b><div>${IVD.filter(([d])=>d==='store'||d==='stype').map(([d,l])=>ivDimCk(k,d,l)).join('')}</div><b class="muted" style="font-weight:600">貨品：</b><div>${IVD.filter(([d])=>d!=='store'&&d!=='stype').map(([d,l])=>ivDimCk(k,d,l)).join('')}<span class="muted">（都不勾＝全部合成一列；只勾店倉＝各櫃點總數）</span></div></div>`;
 // 一個「店倉＋條碼」→ 分組欄位值
 function ivInfo(st,bc){const b=RD.BC[bc];if(!b)return null;const p=RD.PB[b.code]||{};
- return {st,bc,code:b.code,name:p.name||'',color:b.color,size:b.size,brand:p.brand||'',ys:p.ys||'',series:p.series||'',cat:p.cat||'',cat2:p.cat2||'',g:p.g||'',price:+p.price||0,cost:+p.cost||0}}
+ return {st,bc,stype:((window.__STORES||[]).find(s=>s.code===st)||{}).t||'',code:b.code,name:p.name||'',color:b.color,size:b.size,brand:p.brand||'',ys:p.ys||'',series:p.series||'',cat:p.cat||'',cat2:p.cat2||'',g:p.g||'',price:+p.price||0,cost:+p.cost||0}}
 const ivKv=(x,d)=>d==='store'?SN(x.st):x[d];
 function ivCols(dims){const C=[];dims.forEach(d=>{if(d==='store'){C.push('店倉編號','店倉名稱');return}C.push(IVD.find(z=>z[0]===d)[1]);if(d==='code')C.push('品名')});return C}
 function ivVals(x,dims){const V=[];dims.forEach(d=>{if(d==='store'){V.push(x.st,SN(x.st));return}V.push(ivKv(x,d)||'');if(d==='code')V.push(x.name)});return V}
@@ -5408,7 +5410,7 @@ async function boot(){
   meName.textContent=me.name;meRole.textContent=me.role;
   applyUserOverrides();applyHomeOverrides();applyPoOverrides();applyInvOverrides();applyHrOverrides();applyHr2Overrides();applyHr3Overrides();applyHr4Overrides();applyHr5Overrides();applyPosOverrides();applySalesOverrides();applyRptOverrides();applyStockQOverrides();applyMobileOverrides();applyDlOverrides();applyLoanOverrides();applyEcpayOverrides();applyArOverrides();applyCtOverrides();applyTblFOverrides();applyImpOverrides();applyTagOverrides();applyInvRptOverrides();applyHelpOverrides();applyPosWindow();applyPromoOverrides();applyNavCollapse();
   const REAL=['home','products','detail','stores','store','users','acct','shop','sales','reports','stockq','mobile','import','dealer','loan','ecpay','ar','hr','hrsch','hratt','hrreq','hrset','hrpay','tag','invrpt','ivpsi','ivavail','ivhist','ivstruct','promo'];let curPg='home';const tag=()=>{demoTag.style.display=REAL.includes(curPg)||curPg==='inv'?'none':''};
-  const _go=go;go=function(p){_go(p);curPg=p;tag();if(p==='acct'&&!acctFrame.src)acctFrame.src='acct.html?v=12112307'};const _di=drawInv;drawInv=function(){_di();tag()};
+  const _go=go;go=function(p){_go(p);curPg=p;tag();if(p==='acct'&&!acctFrame.src)acctFrame.src='acct.html?v=12112310'};const _di=drawInv;drawInv=function(){_di();tag()};
   login.style.display='none';window.__booted=1;window.__booting=0;try{sessGuard()}catch(e){console.warn(e)}
  }catch(e){window.__booting=0;console.error(e);login.style.display='flex';lgErr.textContent='讀取資料失敗：'+(e.message||e)}
 }
