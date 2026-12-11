@@ -1835,22 +1835,23 @@ async function reloadUsers(selEmp){const {data,error}=await sb.from('profiles').
  USERS.length=0;data.map(mapU).forEach(u=>{u.grp=ROLEG[u.role];u.sc=null;USERS.push(u)});if(selEmp)curU=selEmp;drawUList();drawUser()}
 const isSysAdmin=()=>ME&&ME.role==='系統管理員';
 const pwGen=()=>{const c='ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789';let s='';const a=crypto.getRandomValues(new Uint32Array(10));a.forEach(x=>s+=c[x%c.length]);return s};
-function uNew(from){if(!isSysAdmin())return toast('只有系統管理員可以新增帳號');from=from||{};
+function uNew(from){if(!isSysAdmin())return toast('只有系統管理員可以新增帳號');from=from||{};UNEWFROM=from;
  const st=['', ...STORES.map(x=>x.code)];
  pmShell('＋ 新增人員帳號',`<div style="display:grid;grid-template-columns:repeat(2,1fr);gap:4px 14px">
-  ${fI('nuEmp','工號 *','','例：YK101')}${fI('nuName','姓名 *','','')}
-  ${fI('nuEmail','登入 Email *','','name@example.com',1,'email')}<div><label>初始密碼 *（至少 8 碼）</label><div style="display:flex;gap:6px"><input id="nuPw" value="${pwGen()}" style="font-family:monospace"><button class="btn sm" type="button" onclick="nuPw.value=pwGen()">換一組</button></div></div>
+  ${fI('nuEmp','工號 *',from.emp||'','例：UW104')}${fI('nuName','姓名 *',from.n||'','')}
+  ${fI('nuEmail','登入 Email *',from.email||'','name@example.com',1,'email')}<div><label>初始密碼 *（至少 8 碼）</label><div style="display:flex;gap:6px"><input id="nuPw" value="${pwGen()}" style="font-family:monospace"><button class="btn sm" type="button" onclick="nuPw.value=pwGen()">換一組</button></div></div>
   ${fS('nuRole','角色',ROLES,from.role||'店員')}<div><label>所屬店倉</label><select id="nuHome">${st.map(c=>`<option value="${c}" ${c===(from.home||'')?'selected':''}>${c?c+' '+stName(c):'（總部）'}</option>`).join('')}</select></div>
   ${fI('nuJob','職位',from.job||'','店長、店員、工讀生…')}<div><label>可訪問品牌</label><div style="padding-top:6px">${BRANDS_ALL.map(b=>`<label style="display:inline;margin-right:14px;font-size:14px"><input type="checkbox" class="nuB" value="${b}" ${from.brands==='all'||!from.brands||(from.brands||[]).includes(b)?'checked':''} style="width:auto"> ${b}</label>`).join('')}</div></div>
- </div><div class="muted" style="font-size:12px;margin-top:10px">建好後把 Email 和初始密碼交給本人（LINE 或口頭），登入就能用。店倉範圍跟著角色走（可在「店倉範圍」分頁看）。</div>`,
+ </div>${from.empId?'<div style="font-size:13px;margin-top:10px">🔗 建好會自動連到員工資料 <b>'+esc(from.emp||'')+' '+esc(from.n||'')+'</b></div>':'<label style="display:flex;align-items:center;gap:6px;margin-top:10px;font-size:14px"><input type="checkbox" id="nuHr" style="width:auto" checked> 同時建立員工資料（要排班、打卡、算薪水的人勾；外部會計、只送支付申請的人取消）</label>'}<div class="muted" style="font-size:12px;margin-top:10px">建好後把 Email 和初始密碼交給本人（LINE 或口頭），登入就能用。店倉範圍跟著角色走（可在「店倉範圍」分頁看）。</div>`,
  `<button class="btn" onclick="pmClose()">取消</button><button class="btn pri" id="pmOk" onclick="uCreate()">建立帳號</button>`)}
 async function uCreate(){pmErr.textContent='';const ok=document.getElementById('pmOk');
  try{const brands=[...document.querySelectorAll('.nuB')].filter(x=>x.checked).map(x=>x.value);if(!brands.length)throw new Error('至少勾一個品牌');
   const emp=nuEmp.value.trim().toUpperCase(),email=nuEmail.value.trim(),pw=nuPw.value;
   ok.disabled=true;ok.textContent='建立中…';
   await fnCall({action:'create',emp_no:emp,name:nuName.value.trim(),email,password:pw,role:nuRole.value,home_store:nuHome.value,job:nuJob.value.trim(),brands});
-  await reloadUsers(emp);
-  pmShell('✅ 帳號建好了',`<div style="font-size:15px;line-height:2;margin-top:8px">請把下面資料交給 <b>${esc(nuName.value)}</b>：<div class="card" style="margin-top:6px;font-family:monospace">網址：https://uwako-erp.github.io/${nuRole.value==='支付申請'?'acct.html':''}<br>帳號：${esc(email)}<br>密碼：${esc(pw)}</div>${nuRole.value==='支付申請'?'<div class="muted" style="font-size:12px">支付申請的人點網址登入後直接到「支付憑單」，只看得到自己申請的單</div>':''}<div class="muted" style="font-size:12px">這個視窗關掉後就看不到密碼了；忘記的話，在人員基本資料按「重設密碼」</div></div>`,`<button class="btn pri" onclick="pmClose()">知道了</button>`)}
+  let lk='';try{lk=await uLinkEmp(emp,nuName.value.trim(),email,nuHome.value,nuJob.value.trim(),!!(document.getElementById('nuHr')||{}).checked)}catch(e){lk='⚠️ 帳號已建好，但員工資料連結失敗：'+(e.message||e)}
+  try{await reloadUsers(emp)}catch(_){}
+  pmShell('✅ 帳號建好了',`<div style="font-size:15px;line-height:2;margin-top:8px">請把下面資料交給 <b>${esc(nuName.value)}</b>：<div class="card" style="margin-top:6px;font-family:monospace">網址：https://uwako-erp.github.io/${nuRole.value==='支付申請'?'acct.html':''}<br>帳號：${esc(email)}<br>密碼：${esc(pw)}</div>${nuRole.value==='支付申請'?'<div class="muted" style="font-size:12px">支付申請的人點網址登入後直接到「支付憑單」，只看得到自己申請的單</div>':''}${lk?'<div style="font-size:13px">'+esc(lk)+'</div>':''}<div class="muted" style="font-size:12px">這個視窗關掉後就看不到密碼了；忘記的話，在人員基本資料按「重設密碼」</div></div>`,`<button class="btn pri" onclick="pmClose()">知道了</button>`)}
  catch(e){pmErr.textContent='建立失敗：'+(e.message||e);ok.disabled=false;ok.textContent='建立帳號'}}
 async function uSave(){const u=U();if(!u||!u.uid)return;if(!isSysAdmin())return toast('只有系統管理員可以修改帳號');
  try{const g=id=>document.getElementById(id);
@@ -1858,6 +1859,8 @@ async function uSave(){const u=U();if(!u||!u.uid)return;if(!isSysAdmin())return 
   if(u.uid===ME.id&&(u.st==='停用'||u.role!=='系統管理員'))throw new Error('不能停用自己或拿掉自己的系統管理員');
   const brands=u.brands==='all'?BRANDS_ALL.slice():u.brands;if(!brands.length)throw new Error('至少要有一個品牌');
   const {error}=await sb.from('profiles').update({name:u.n,home_store:u.home||null,job:u.job||null,role:u.role,active:u.st!=='停用',brands}).eq('id',u.uid);if(error)throw error;
+  await sb.from('hr_employees').update({name:u.n,store:u.home||null,title:u.job||null}).eq('profile_id',u.uid);
+  if(typeof HRE!=='undefined'&&HRE)HRE.forEach(e=>{if(e.profile_id===u.uid){e.name=u.n;e.store=u.home||null;e.title=u.job||null}});
   await reloadUsers(u.id);toast('已儲存 '+u.n)}
  catch(e){toast('儲存失敗：'+(e.message||e));reloadUsers(u.id)}}
 function uPwOpen(){const u=U();if(!isSysAdmin())return toast('只有系統管理員可以重設密碼');
@@ -1872,10 +1875,31 @@ function applyUserOverrides(){
    +`<div><label style="display:block;font-size:12px;color:var(--muted);margin-bottom:3px">職位</label><input id="uJob" value="${esc(u.job)}" style="width:100%;border:1px solid var(--line);border-radius:6px;padding:6px 8px;font-family:inherit"></div>`
    +`<div style="grid-column:span 2"><label style="display:block;font-size:12px;color:var(--muted);margin-bottom:3px">登入 Email</label><input value="${esc(u.email)}" disabled style="width:100%;border:1px solid var(--line);border-radius:6px;padding:6px 8px;background:#f5f6f8"></div>`
    +`<div><label style="display:block;font-size:12px;color:var(--muted);margin-bottom:3px">建立日</label><input value="${esc(u.join)}" disabled style="width:100%;border:1px solid var(--line);border-radius:6px;padding:6px 8px;background:#f5f6f8"></div>`)
+  +`<div class="card" id="uHrLk" style="margin-bottom:14px;font-size:14px">讀取員工資料連結…</div>`+(setTimeout(()=>uHrLkFill(u),0),'')
   +`<div class="card" style="margin-bottom:14px"><h3>密碼</h3><div style="font-size:13px">管理員看不到密碼。員工忘記密碼時，按下面重設一組新的交給本人。</div><div style="margin-top:10px"><button class="btn sm" onclick="uPwOpen()">🔑 重設密碼</button></div></div>
   <div class="muted" style="font-size:12px">改完姓名、店倉、角色、品牌、啟用／停用，記得按右上角「儲存」。</div>`};
  if(!USERS.find(x=>x.id===curU)&&USERS.length)curU=USERS[0].id;
  drawUList();drawUser()}
+
+// ===== 員工資料 ↔ 帳號連動（12/11 Henry：兩頁不併，資料只填一次）=====
+let UNEWFROM={};
+async function uLinkEmp(emp,name,email,home,job,mk){
+ const {data:p}=await sb.from('profiles').select('id').eq('emp_no',emp).single();if(!p)return '';
+ const pushHRE=x=>{if(typeof HRE!=='undefined'&&Array.isArray(HRE)){const i=HRE.findIndex(e=>e.id===x.id);if(i>=0)HRE[i]=x;else HRE.push(x)}};
+ const from=UNEWFROM||{};UNEWFROM={};
+ let q=from.empId?await sb.from('hr_employees').select('*').eq('id',from.empId).maybeSingle():await sb.from('hr_employees').select('*').eq('emp_no',emp).maybeSingle();
+ const e=q.data;
+ if(e){if(e.profile_id&&e.profile_id!==p.id)return '員工資料 '+e.emp_no+' 已經連到別的帳號，沒有改';
+  const {data:x,error}=await sb.from('hr_employees').update({profile_id:p.id,email:e.email||email||null}).eq('id',e.id).select().single();if(error)throw error;pushHRE(x);
+  return '🔗 已連到員工資料 '+e.emp_no+' '+e.name}
+ if(!mk)return '';
+ const {data:x,error}=await sb.from('hr_employees').insert({emp_no:emp,name,email:email||null,store:home||null,title:job||null,status:'在職',profile_id:p.id,upd_by:ME.name,upd_at:new Date().toISOString()}).select().single();if(error)throw error;pushHRE(x);
+ return '👤 已同時建立員工資料 '+emp+'，請到「人資管理 › 員工資料」補到職日、部門、薪資、勞健保'}
+async function uHrLkFill(u){const el=document.getElementById('uHrLk');if(!el||!u||!u.uid)return;
+ const {data}=await sb.from('hr_employees').select('id,emp_no,name,status').eq('profile_id',u.uid);const e=(data||[])[0];
+ el.innerHTML=e?`👤 已連結員工資料：<b>${esc(e.emp_no+' '+e.name)}</b>（${esc(e.status||'')}）<span class="muted" style="font-size:12px">　姓名、店倉、職位在這裡或員工資料改都會同步</span>`
+  :`<span class="muted">沒有員工資料（外部會計、只送支付申請的人不用建）</span>${isSysAdmin()?` <button class="btn sm" onclick="uMkEmp()">＋ 建立員工資料</button>`:''}`}
+async function uMkEmp(){const u=U();if(!u)return;try{UNEWFROM={};const m=await uLinkEmp(u.c2||u.id,u.n,u.email,u.home,u.job,true);toast(m||'沒有建立');uHrLkFill(u)}catch(e){toast('建立失敗：'+(e.message||e))}}
 
 // ===== 首頁、異動紀錄：接 Supabase =====
 let LOGOK=true;
@@ -3500,7 +3524,7 @@ async function hrOpen(id){if(!HRPI){const {data}=await sb.from('hr_pay_items').s
   else if(t==='dept')h=`<select data-k="${k}" style="${ip}"><option value=""></option>${HRD.filter(d=>d.active||d.code===v).map(d=>`<option value="${d.code}" ${d.code===v?'selected':''}>${hrE(d.name.trim())}</option>`).join('')}</select>`;
   else if(t==='store')h=`<select data-k="${k}" style="${ip}"><option value=""></option>${HRS.filter(s=>s.active||s.code===v).map(s=>`<option value="${s.code}" ${s.code===v?'selected':''}>${hrE(s.name)}</option>`).join('')}</select>`;
   else if(t==='title')h=`<input data-k="${k}" list="hrTl" value="${hrE(v)}" style="${ip}"><datalist id="hrTl">${HRT.map(t=>`<option>${hrE(t.name)}</option>`).join('')}</datalist>`;
-  else if(t==='prof')h=`<select data-k="${k}" style="${ip}"><option value="">（沒有登入帳號）</option>${HRP.filter(p=>!used.has(p.id)).map(p=>`<option value="${p.id}" ${p.id===v?'selected':''}>${hrE(p.emp_no+' '+p.name+'（'+p.role+'）')}</option>`).join('')}</select>`;
+  else if(t==='prof')h=`<select data-k="${k}" style="${ip}"><option value="">（沒有登入帳號）</option>${typeof isSysAdmin==='function'&&isSysAdmin()?'<option value="__new">＋ 存檔後幫他建立登入帳號…</option>':''}${HRP.filter(p=>!used.has(p.id)).map(p=>`<option value="${p.id}" ${p.id===v?'selected':''}>${hrE(p.emp_no+' '+p.name+'（'+p.role+'）')}</option>`).join('')}</select>`;
   else if(t==='bool')h=`<label style="display:flex;align-items:center;justify-content:flex-start;gap:6px;padding:7px 0;width:auto"><input type="checkbox" data-k="${k}" ${v?'checked':''} style="width:auto;margin:0;flex:none"> <span>是</span></label>`;
   else if(t==='area')h=`<textarea data-k="${k}" rows="2" style="${ip}">${hrE(v)}</textarea>`;
   else h=`<input data-k="${k}" type="${t==='date'?'date':'text'}" ${t==='num'?'inputmode="decimal" style="'+ip+';text-align:right"':'style="'+ip+'"'} value="${t==='num'?(v===''||v==null||+v===0?'':hrN(v)):hrE(v)}" placeholder="${typeof o==='string'?o:''}">`;
@@ -3575,6 +3599,7 @@ async function hrSave(){const err=document.getElementById('hrErr');err.textConte
  const bn=[...document.querySelectorAll('#hrWin .hrBnR')].map(r=>({store:r.querySelector('.hrBnS').value,from:r.querySelector('.hrBnF').value||null,to:r.querySelector('.hrBnT').value||null,pct:+r.querySelector('.hrBnP').value.replace(/[,%]/g,'')||0,over:+r.querySelector('.hrBnO').value.replace(/,/g,'')||0,amt:+r.querySelector('.hrBnA').value.replace(/,/g,'')||0})).filter(t=>t.store||t.pct||t.amt);
  if(bn.some(t=>!t.store))return err.textContent='業績獎金有一列沒選櫃點';if(bn.some(t=>!t.pct&&!t.amt))return err.textContent='業績獎金每一列要填抽成 % 或達標加給';if(bn.some(t=>t.from&&t.to&&t.from>t.to))return err.textContent='業績獎金的起日不能晚於迄日';if(bn.some(t=>t.pct>100))return err.textContent='抽成 % 太大了，請確認';
  o.allowances=[...document.querySelectorAll('#hrWin .hrAlR')].map(r=>({name:r.querySelector('.hrAlN').value.trim(),amt:+r.querySelector('.hrAlA').value.replace(/,/g,'')||0})).filter(a=>a.name&&a.amt);
+ HRMKACC=o.profile_id==='__new';if(HRMKACC)o.profile_id=null;
  await hrInsAuto(o);
  o.upd_at=new Date().toISOString();o.upd_by=ME.name;
  const old=HRCUR,btn=document.getElementById('hrOk');btn.disabled=true;
@@ -3592,7 +3617,9 @@ async function hrSave(){const err=document.getElementById('hrErr');err.textConte
   if(old.id)ch.push({emp_id:eid,field:'bonus',old_val:hrBnTxt(HRBN0)||null,new_val:hrBnTxt(bn)||null,eff_date:eff,by_name:ME.name})}
  if(ch.length)await sb.from('hr_changes').insert(ch);
  if(typeof logChange==='function')await logChange(null,old.id?'人資：修改員工':'人資：新增員工',o.emp_no+' '+o.name+(old.id&&ch.length?'（'+ch.length+' 項異動）':''));
- hrWin.classList.remove('on');toast(old.id?'已儲存':'已新增員工 '+o.emp_no);hrLoad(true)}
+ if(o.profile_id){const {error:pe2}=await sb.from('profiles').update({name:o.name,home_store:o.store||null,job:o.title||null}).eq('id',o.profile_id);if(!pe2&&typeof USERS!=='undefined'){const u=USERS.find(x=>x.uid===o.profile_id);if(u){u.n=o.name;u.home=o.store||'';u.job=o.title||''}}}
+ hrWin.classList.remove('on');toast(old.id?'已儲存':'已新增員工 '+o.emp_no);hrLoad(true);
+ if(HRMKACC&&typeof uNew==='function')uNew({empId:eid,emp:o.emp_no,n:o.name,email:o.email||'',home:o.store||'',job:o.title||'',role:'店員'})}
 function hrExport(){const L=hrRows();if(!L.length)return toast('沒有資料');
  const cols=HRF.filter(f=>f[2]!=='prof').map(f=>[f[0],f[1].replace(' *','')]);
  const v=(x,k)=>k==='dept'?hrDept(x[k]):k==='store'?hrStore(x[k]):typeof x[k]==='boolean'?(x[k]?'是':'否'):x[k]??'';
@@ -3622,6 +3649,8 @@ async function hrInsHint(){const W=document.getElementById('hrWin');if(!W||!W.qu
 
 // 薪資結算→會計傳票會用到的欄位，標籤後面顯示（必填）（12/11 Henry）
 const HRREQ={status:'必填',hire_date:'必填',dept:'必填',store:'櫃點人員必填',pay_type:'必填',base_pay:'月薪制必填',hourly:'時薪制必填',ins_labor:'有加勞保必填',ins_health:'有加健保必填',tax_method:'必填'};
+
+let HRMKACC=false;
 
 // ===== 人資考勤計算（12/10）：ERP 與打卡頁共用 =====
 // 每人每天：班別、上下班卡、遲到、早退、工時、超時（加班）、請假、狀態
@@ -5230,7 +5259,7 @@ async function boot(){
   meName.textContent=me.name;meRole.textContent=me.role;
   applyUserOverrides();applyHomeOverrides();applyPoOverrides();applyInvOverrides();applyHrOverrides();applyHr2Overrides();applyHr3Overrides();applyHr4Overrides();applyHr5Overrides();applyPosOverrides();applySalesOverrides();applyRptOverrides();applyStockQOverrides();applyMobileOverrides();applyDlOverrides();applyLoanOverrides();applyEcpayOverrides();applyArOverrides();applyCtOverrides();applyTblFOverrides();applyImpOverrides();applyTagOverrides();applyInvRptOverrides();applyHelpOverrides();applyPosWindow();applyPromoOverrides();applyNavCollapse();
   const REAL=['home','products','detail','stores','store','users','acct','shop','sales','reports','stockq','mobile','import','dealer','loan','ecpay','ar','hr','hrsch','hratt','hrreq','hrset','hrpay','tag','invrpt','ivpsi','ivavail','ivhist','ivstruct','promo'];let curPg='home';const tag=()=>{demoTag.style.display=REAL.includes(curPg)||curPg==='inv'?'none':''};
-  const _go=go;go=function(p){_go(p);curPg=p;tag();if(p==='acct'&&!acctFrame.src)acctFrame.src='acct.html?v=12111623'};const _di=drawInv;drawInv=function(){_di();tag()};
+  const _go=go;go=function(p){_go(p);curPg=p;tag();if(p==='acct'&&!acctFrame.src)acctFrame.src='acct.html?v=12111639'};const _di=drawInv;drawInv=function(){_di();tag()};
   login.style.display='none';window.__booted=1;window.__booting=0;try{sessGuard()}catch(e){console.warn(e)}
  }catch(e){window.__booting=0;console.error(e);login.style.display='flex';lgErr.textContent='讀取資料失敗：'+(e.message||e)}
 }
