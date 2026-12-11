@@ -2404,10 +2404,10 @@ function shInfoOf(r,g){const v=k=>String(g(r,k)||'').trim(),n=k=>{const x=v(k);r
 function shAddr(i){if(!i)return '';const a1=i.a1||'';const pre=(i.zip||'')+(a1.includes(i.city||'§')?'':(i.city||''));return (pre+a1+(i.a2&&/[一-鿿]/.test(i.a2)?i.a2:(i.a2?' '+i.a2:''))).trim()}
 function shInfoHtml(o){const pn=x=>(+x||0).toLocaleString('zh-TW');const i=o.info||{},E=x=>String(x??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
  if(!Object.keys(i).length)return `<div class="muted" style="font-size:13px;margin:6px 0 12px">這張單還沒有收貨／付款資料：重新匯入一次含這張單的 orders_export.csv 就會補上（不會重複扣庫存）。</div>`;
- const kv=L=>`<table style="font-size:13px">${L.filter(x=>x[1]!==''&&x[1]!=null).map(([k,v])=>`<tr><td class="muted" style="white-space:nowrap;width:90px;padding:3px 8px 3px 0">${k}</td><td style="padding:3px 0">${v}</td></tr>`).join('')||'<tr><td class="muted">—</td></tr>'}</table>`;
+ const kv=L=>`<table style="font-size:13px;width:100%;table-layout:fixed">${L.filter(x=>x[1]!==''&&x[1]!=null).map(([k,v])=>`<tr><td class="muted" style="white-space:nowrap;width:90px;padding:3px 8px 3px 0">${k}</td><td style="padding:3px 0;white-space:normal;overflow-wrap:anywhere;word-break:break-word">${v}</td></tr>`).join('')||'<tr><td class="muted">—</td></tr>'}</table>`;
  const m=x=>x==null?'':pn(x),t=x=>x?String(x).replace('T',' ').slice(0,16):'';
  const att=(i.attrs||'').split(/\n/).map(s=>s.trim()).filter(Boolean);
- const box=(h,b)=>`<div style="flex:1;min-width:260px;border:1px solid var(--line);border-radius:8px;padding:10px 12px"><div style="font-weight:600;margin-bottom:6px">${h}</div>${b}</div>`;
+ const box=(h,b)=>`<div style="flex:1 1 240px;min-width:0;overflow:hidden;border:1px solid var(--line);border-radius:8px;padding:10px 12px"><div style="font-weight:600;margin-bottom:6px">${h}</div>${b}</div>`;
  return `<div style="display:flex;gap:12px;flex-wrap:wrap;margin:8px 0 14px">
  ${box('📦 收貨資訊',kv([['收貨人',E(i.name)],['手機',E(i.phone)],['Email',E(i.email)],['郵遞區號',E(i.zip)],['收貨地址',E(shAddr(i))],['公司',E(i.company)],['買家備註',E(i.note)],['訂購人',i.bname&&i.bname!==i.name?E(i.bname)+(i.bphone?'（'+E(i.bphone)+'）':''):'']]))}
  ${box('💳 支付明細',kv([['付款方式',E(i.pay_method)],['付款狀態',E(o.pay)],['付款時間',t(i.paid_at)],['商品小計',m(i.subtotal)],['運費',m(i.shipping)],['折扣',i.disc?(E(i.disc_code)+' −'+pn(i.disc)):''],['稅',i.taxes?m(i.taxes):''],['訂單合計',`<b>${pn(o.total)}</b>`],['已退款',i.refunded?m(i.refunded):''],['未付餘額',i.outstanding?m(i.outstanding):''],['金流序號',E(i.pay_ref)]]))}
@@ -5370,7 +5370,7 @@ async function boot(){
   meName.textContent=me.name;meRole.textContent=me.role;
   applyUserOverrides();applyHomeOverrides();applyPoOverrides();applyInvOverrides();applyHrOverrides();applyHr2Overrides();applyHr3Overrides();applyHr4Overrides();applyHr5Overrides();applyPosOverrides();applySalesOverrides();applyRptOverrides();applyStockQOverrides();applyMobileOverrides();applyDlOverrides();applyLoanOverrides();applyEcpayOverrides();applyArOverrides();applyCtOverrides();applyTblFOverrides();applyImpOverrides();applyTagOverrides();applyInvRptOverrides();applyHelpOverrides();applyPosWindow();applyPromoOverrides();applyNavCollapse();
   const REAL=['home','products','detail','stores','store','users','acct','shop','sales','reports','stockq','mobile','import','dealer','loan','ecpay','ar','hr','hrsch','hratt','hrreq','hrset','hrpay','tag','invrpt','ivpsi','ivavail','ivhist','ivstruct','promo'];let curPg='home';const tag=()=>{demoTag.style.display=REAL.includes(curPg)||curPg==='inv'?'none':''};
-  const _go=go;go=function(p){_go(p);curPg=p;tag();if(p==='acct'&&!acctFrame.src)acctFrame.src='acct.html?v=12112043'};const _di=drawInv;drawInv=function(){_di();tag()};
+  const _go=go;go=function(p){_go(p);curPg=p;tag();if(p==='acct'&&!acctFrame.src)acctFrame.src='acct.html?v=12112045'};const _di=drawInv;drawInv=function(){_di();tag()};
   login.style.display='none';window.__booted=1;window.__booting=0;try{sessGuard()}catch(e){console.warn(e)}
  }catch(e){window.__booting=0;console.error(e);login.style.display='flex';lgErr.textContent='讀取資料失敗：'+(e.message||e)}
 }
