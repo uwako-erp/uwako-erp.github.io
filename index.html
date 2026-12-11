@@ -3549,7 +3549,7 @@ async function hrOpen(id){if(!HRPI){const {data}=await sb.from('hr_pay_items').s
   ${id?`<div class="hrSec" data-s="異動紀錄" style="display:none;margin-top:10px"><div id="hrLog" class="muted" style="font-size:13px">讀取中…</div></div>`:''}
   <div id="hrErr" style="color:var(--bad);font-size:13px;min-height:18px;margin-top:10px"></div>
   <div style="display:flex;gap:10px;align-items:center">${id?`<label class="muted" style="font-size:13px">薪資／職務異動生效日 <input type="date" id="hrEff" value="${TODAY()}" style="border:1px solid var(--line);border-radius:6px;padding:5px"></label>`:''}<span style="flex:1"></span><button class="btn" onclick="hrWin.classList.remove('on')">取消</button><button class="btn pri" id="hrOk" onclick="hrSave()">儲存</button></div></div>`;
- w.classList.add('on');setTimeout(hrInsHint,0);
+ w.classList.add('on');setTimeout(hrInsHint,0);setTimeout(hrBankHook,0);
  HRDP0=[];if(id){const {data:dp}=await sb.from('hr_dependents').select('*').eq('emp_id',id).order('id');HRDP0=dp||[]}{const el=document.getElementById('hrDp');if(el)el.innerHTML=HRDP0.map(hrDpRow).join('')}
  HRPO0=[];if(id){const {data:po}=await sb.from('hr_postings').select('*').eq('emp_id',id).order('eff_date');HRPO0=po||[];const el=document.getElementById('hrPo');if(el){el.innerHTML=HRPO0.map(hrPoRow).join('');hrPoEnd()}}
  HRBN0=[];if(id){const {data:bn}=await sb.from('hr_bonus_rules').select('*').eq('emp_id',id).maybeSingle();if(bn&&bn.active)HRBN0=(bn.tiers||[]).map(t=>({...t,store:t.store||bn.store}))}
@@ -3651,6 +3651,15 @@ async function hrInsHint(){const W=document.getElementById('hrWin');if(!W||!W.qu
 const HRREQ={status:'必填',hire_date:'必填',dept:'必填',store:'櫃點人員必填',pay_type:'必填',base_pay:'月薪制必填',hourly:'時薪制必填',ins_labor:'有加勞保必填',ins_health:'有加健保必填',tax_method:'必填'};
 
 let HRMKACC=false;
+
+// 銀行代號 → 自動帶銀行名稱（12/11 Henry）
+const HRBANK={'004':'臺灣銀行','005':'土地銀行','006':'合作金庫','007':'第一銀行','008':'華南銀行','009':'彰化銀行','011':'上海商業儲蓄銀行','012':'台北富邦銀行','013':'國泰世華銀行','016':'高雄銀行','017':'兆豐銀行','018':'全國農業金庫','021':'花旗（台灣）銀行','048':'王道銀行','050':'臺灣企銀','052':'渣打銀行','053':'台中銀行','054':'京城銀行','081':'滙豐（台灣）銀行','101':'瑞興銀行','102':'華泰銀行','103':'臺灣新光商業銀行','108':'陽信銀行','118':'板信銀行','147':'三信銀行','700':'中華郵政','803':'聯邦銀行','805':'遠東銀行','806':'元大銀行','807':'永豐銀行','808':'玉山銀行','809':'凱基銀行','810':'星展（台灣）銀行','812':'台新銀行','816':'安泰銀行','822':'中國信託','823':'將來銀行','824':'連線商業銀行（LINE Bank）','826':'樂天國際銀行'};
+function hrBankHook(){const W=document.getElementById('hrWin');if(!W)return;const c=W.querySelector('[data-k="bank_code"]'),n=W.querySelector('[data-k="bank_name"]');if(!c||!n||c._bk)return;c._bk=1;
+ const known=new Set(Object.values(HRBANK));
+ const go=()=>{const k=c.value.trim().slice(0,3);const nm=HRBANK[k];if(/^\d{3}$/.test(k)&&nm&&(!n.value.trim()||known.has(n.value.trim())))n.value=nm;
+  let h=c.parentElement.querySelector('.hrBkH');if(!h){h=document.createElement('div');h.className='hrBkH';h.style.cssText='font-size:12px;margin-top:3px';c.insertAdjacentElement('afterend',h)}
+  h.innerHTML=/^\d{3}/.test(c.value.trim())&&!nm?'<span style="color:#b45309">查不到這個代號，請自己填銀行名稱</span>':''};
+ c.addEventListener('input',go);c.addEventListener('change',go)}
 
 // ===== 人資考勤計算（12/10）：ERP 與打卡頁共用 =====
 // 每人每天：班別、上下班卡、遲到、早退、工時、超時（加班）、請假、狀態
@@ -5259,7 +5268,7 @@ async function boot(){
   meName.textContent=me.name;meRole.textContent=me.role;
   applyUserOverrides();applyHomeOverrides();applyPoOverrides();applyInvOverrides();applyHrOverrides();applyHr2Overrides();applyHr3Overrides();applyHr4Overrides();applyHr5Overrides();applyPosOverrides();applySalesOverrides();applyRptOverrides();applyStockQOverrides();applyMobileOverrides();applyDlOverrides();applyLoanOverrides();applyEcpayOverrides();applyArOverrides();applyCtOverrides();applyTblFOverrides();applyImpOverrides();applyTagOverrides();applyInvRptOverrides();applyHelpOverrides();applyPosWindow();applyPromoOverrides();applyNavCollapse();
   const REAL=['home','products','detail','stores','store','users','acct','shop','sales','reports','stockq','mobile','import','dealer','loan','ecpay','ar','hr','hrsch','hratt','hrreq','hrset','hrpay','tag','invrpt','ivpsi','ivavail','ivhist','ivstruct','promo'];let curPg='home';const tag=()=>{demoTag.style.display=REAL.includes(curPg)||curPg==='inv'?'none':''};
-  const _go=go;go=function(p){_go(p);curPg=p;tag();if(p==='acct'&&!acctFrame.src)acctFrame.src='acct.html?v=12111648'};const _di=drawInv;drawInv=function(){_di();tag()};
+  const _go=go;go=function(p){_go(p);curPg=p;tag();if(p==='acct'&&!acctFrame.src)acctFrame.src='acct.html?v=12111653'};const _di=drawInv;drawInv=function(){_di();tag()};
   login.style.display='none';window.__booted=1;window.__booting=0;try{sessGuard()}catch(e){console.warn(e)}
  }catch(e){window.__booting=0;console.error(e);login.style.display='flex';lgErr.textContent='讀取資料失敗：'+(e.message||e)}
 }
