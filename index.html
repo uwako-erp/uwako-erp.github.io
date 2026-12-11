@@ -917,7 +917,7 @@ function drawDet(D){
    <div style="display:flex;gap:4px;margin-bottom:6px"><a class="rg" onclick="DSORT={c:'${c}',dir:1};drawInv()">↑ 小到大</a><a class="rg" onclick="DSORT={c:'${c}',dir:-1};drawInv()">↓ 大到小</a></div>
    <div style="display:flex;gap:4px;border-top:1px solid var(--line);padding-top:6px;margin-bottom:4px"><a class="rg" onclick="delete DF['${c}'];drawInv()">全選</a><a class="rg" onclick="DF['${c}']=new Set();drawInv()">全不選</a></div>
    <div style="max-height:240px;overflow:auto">${_dv.map((v,i)=>`<label style="display:flex;gap:6px;align-items:center;padding:2px 0;white-space:nowrap;cursor:pointer"><input type="checkbox" ${!DF[c]||DF[c].has(v)?'checked':''} onchange="dfTog('${c}',${i})">${v===''?'（空白）':v}</label>`).join('')}</div></div>`}
-  return `<th style="position:relative;white-space:nowrap${NUMC.includes(c)?';text-align:right':''}">${c} <a onclick="event.stopPropagation();dfOpen=dfOpen==='${c}'?null:'${c}';drawInv()" title="篩選／排序" style="cursor:pointer;display:inline-block;padding:0 5px;border-radius:4px;border:1px solid ${on?'var(--pri)':'var(--line)'};background:${on?'var(--pri-weak)':'#fff'};color:${on?'var(--pri)':'var(--muted)'};font-size:11px">${DF[c]?'⧩':'▾'}</a>${dd}</th>`};
+  return `<th style="position:relative;white-space:nowrap${NUMC.includes(c)?';text-align:right':''}">${c} <a onclick="event.stopPropagation();dfOpen=dfOpen==='${c}'?null:'${c}';drawInv()" title="篩選／排序" style="cursor:pointer;display:inline-block;padding:0 5px;border-radius:4px;border:1px solid ${on?'var(--pri)':'var(--line)'};background:${on?'var(--pri-weak)':'#fff'};color:${on?'var(--pri)':'var(--muted)'};font-size:22px;line-height:1">${DF[c]?'⧩':'▾'}</a>${dd}</th>`};
  detT.innerHTML=`<thead><tr>${C.map(th).join('')}</tr></thead><tbody>${R.map(r=>`<tr style="cursor:pointer" onclick="curDoc='${r.no}';winOpen=true;drawInv()">${C.map(c=>`<td style="${c==='成本價'||c==='成本額'||c==='差異成本'?'color:#9a6b00;':''}${(c==='差異'||c==='差異金額'||c==='差異成本')&&r[c]!==''&&r[c]!==0?(r[c]<0?'color:var(--bad);font-weight:700;':'color:var(--ok);font-weight:700;'):''}${NUMC.includes(c)?'text-align:right;':''}${c==='單號'||c==='條碼'?'font-family:monospace;':''}white-space:nowrap">${r[c]}</td>`).join('')}</tr>`).join('')||`<tr><td colspan="${C.length}" class="muted" style="text-align:center;padding:20px">沒有符合條件的明細</td></tr>`}</tbody>`;
  const nf=Object.keys(DF).length+(DSORT?1:0);
  const ct=invType==='盤點',dif=R.filter(r=>r['差異']!==''&&r['差異']!==0);
@@ -2319,11 +2319,13 @@ function shLayout(sc){
   .shSplit>.shLeft table th:nth-child(10),.shSplit>.shLeft table td:nth-child(10),
   .shSplit>.shLeft table th:nth-child(11),.shSplit>.shLeft table td:nth-child(11){display:none}
   .shSplit>.shLeft table th:first-child,.shSplit>.shLeft table td:first-child{width:28px;padding-right:0;text-align:center}
-  .shSplit .shRight td{overflow-wrap:anywhere}
+  .shSplit .shRight td{overflow-wrap:anywhere;word-break:break-word}
+  .shSplit .shRight div[style*="min-width:260px"]{min-width:0!important}
+  .shSplit .shRight div[style*="min-width:260px"] table{width:100%;table-layout:fixed}
   .shSplit>.shLeft thead th{position:sticky;top:0;z-index:2;background:#f3f5f9}
   .shSplit .shRight{position:sticky;top:8px;max-height:calc(100vh - 110px);overflow:auto}
   .shSplit .shRight>.card{margin-top:0!important}
-  .shSplit .shRight table td:nth-child(6),.shSplit .shRight table td:nth-child(2){white-space:nowrap}
+  .shSplit .shRight .card>table td:nth-child(2),.shSplit .shRight .card>table td:nth-child(5),.shSplit .shRight .card>table td:nth-child(6){white-space:nowrap}
   .shSplit .shRight h3{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
   @media (max-width:1100px){.shSplit{grid-template-columns:1fr}.shSplit .shRight{position:static;max-height:none}}`;document.head.appendChild(st)}
  const list=[...shopBody.children].find(c=>c.classList.contains('card')&&c.querySelector('thead th')&&/^訂單/.test(c.querySelector('thead th').textContent.trim()));if(!list)return;
@@ -2334,7 +2336,7 @@ function shLayout(sc){
  [...tb.tBodies[0].rows].forEach(r=>{const no=(r.cells[0]&&r.cells[0].innerText.trim())||'';
   if(r.cells.length===1){r.cells[0].colSpan=(r.cells[0].colSpan||1)+1;return}
   r.insertAdjacentHTML('afterbegin',`<td onclick="event.stopPropagation()"><input type="checkbox" class="shCk" value="${esc(no)}" ${SHSEL.has(no)?'checked':''} style="${ck}" onchange="shCk(this)"></td>`)});
- shSyncAll();
+ shSyncAll();if(typeof tfFoot==='function')tfFoot(tb);
  const imp=shopBody.querySelector('.filters label.btn');if(imp&&!document.getElementById('shExpBtn'))imp.insertAdjacentHTML('afterend',`<button class="btn" id="shExpBtn" onclick="shExport()">⬇ 匯出${SHSEL.size?'勾選的 '+SHSEL.size+' 張':''}</button>`);
  const wrap=document.createElement('div');wrap.className='shSplit';list.before(wrap);list.classList.add('shLeft');wrap.appendChild(list);
  const right=document.createElement('div');right.className='shRight';wrap.appendChild(right);
@@ -2761,7 +2763,7 @@ async function drawRpt2(){
   <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;font-size:13px">📅 <input type="date" class="rpi" value="${RF.f}" onchange="RF.f=this.value;drawRpt()"> ～ <input type="date" class="rpi" value="${RF.t}" onchange="RF.t=this.value;drawRpt()">
    ${[['today','今天'],['week','本週'],['month','本月'],['last','上月'],['d30','近 30 天']].map(([a,b])=>`<a class="rg" onclick="rpSet('${a}')">${b}</a>`).join('')}<a class="rg" onclick="RF.f='';RF.t='';drawRpt()">全部</a>
    ${rpSel('',[['','全部店倉'],...st.map(s=>[s.code,s.n])],RF.st,"RF.st=this.value;drawRpt()")}${rpSel('',[['','全部品牌'],...brands.map(b=>[b,b])],RF.br,"RF.br=this.value;drawRpt()")}${rpSel('',[['','全部通路'],['專櫃','門市'],['電商','電商']],RF.ch,"RF.ch=this.value;drawRpt()")}${r.f||''}</div>${r.extra||''}</div>
- <div class="card" style="margin-top:14px;padding:0;overflow:auto;max-height:calc(100vh - 330px)"><table><thead><tr>${r.C.map((c,i)=>`<th onclick="${r.nosort?'':`rpS={i:${i},dir:rpS&&rpS.i===${i}?-rpS.dir:-1};drawRpt()`}" style="cursor:${r.nosort?'default':'pointer'};white-space:nowrap;position:sticky;top:0;background:#f6f8fb;z-index:1;${isNum(i)?'text-align:right':''}">${c}${rpS&&rpS.i===i?(rpS.dir<0?' ↓':' ↑'):''} <span onclick="event.stopPropagation();rpFOpen(${i},this)" title="篩選" style="cursor:pointer;padding:0 4px;border-radius:4px;${FC[i]?'background:var(--pri);color:#fff':'color:#9aa3b2'}">▾</span></th>`).join('')}</tr></thead>
+ <div class="card" style="margin-top:14px;padding:0;overflow:auto;max-height:calc(100vh - 330px)"><table><thead><tr>${r.C.map((c,i)=>`<th onclick="${r.nosort?'':`rpS={i:${i},dir:rpS&&rpS.i===${i}?-rpS.dir:-1};drawRpt()`}" style="cursor:${r.nosort?'default':'pointer'};white-space:nowrap;position:sticky;top:0;background:#f6f8fb;z-index:1;${isNum(i)?'text-align:right':''}">${c}${rpS&&rpS.i===i?(rpS.dir<0?' ↓':' ↑'):''} <span onclick="event.stopPropagation();rpFOpen(${i},this)" title="篩選" style="cursor:pointer;padding:0 4px;border-radius:4px;font-size:2em;line-height:0;vertical-align:-0.12em;${FC[i]?'background:var(--pri);color:#fff':'color:#9aa3b2'}">▾</span></th>`).join('')}</tr></thead>
  <tbody>${R.slice(0,MAX).map(row=>`<tr>${row.map((c,i)=>`<td style="white-space:nowrap;${isNum(i)?'text-align:right':''}">${c&&typeof c==='object'?c.h:typeof c==='number'?c.toLocaleString():rpE(c)}</td>`).join('')}</tr>`).join('')||`<tr><td colspan="${r.C.length||1}" class="muted" style="text-align:center;padding:20px">${r.empty||'這個條件沒有資料'}</td></tr>`}</tbody>
  ${foot&&R.length?`<tfoot><tr style="font-weight:700;background:#fafbfc">${foot.map((c,i)=>`<td style="white-space:nowrap;position:sticky;bottom:0;background:#fafbfc;${isNum(i)?'text-align:right':''}">${typeof c==='number'?c.toLocaleString():rpE(c)}</td>`).join('')}</tr></tfoot>`:''}</table></div>
  <div class="muted" style="font-size:12px;margin-top:8px">${fon?`<b style="color:var(--pri)">已篩選 ${fon} 欄</b> <a class="rg" onclick="rpFClear()">清除所有篩選</a>；`:''}共 ${R.length.toLocaleString()} 列${R.length>MAX?`（畫面只顯示前 ${MAX} 列，匯出 Excel 有全部）`:''}；${r.nosort?'':'點表頭可以排序；'}資料讀取時間 ${RD.at.toLocaleTimeString('zh-TW',{hour12:false})}</div>`}
@@ -2792,7 +2794,7 @@ function tblF(tb,key,opt){if(!tb||!tb.tHead)return;opt=opt||{};tb.__tf={key,opt}
  ths.forEach((th,i)=>{if(th.querySelector('.tfB'))th.querySelector('.tfB').remove();
   if(th.querySelector('input')||(opt.skip&&opt.skip(th,i))||!tfTxt(th))return;
   const b=document.createElement('span');b.className='tfB';b.title='篩選／排序';b.textContent=S&&S.i===i?(S.dir>0?' ↑▾':' ↓▾'):' ▾';
-  b.style.cssText=`cursor:pointer;padding:0 4px;border-radius:4px;margin-left:2px;font-weight:400;${F[i]?'background:var(--pri);color:#fff':'color:#9aa3b2'}`;
+  b.style.cssText=`cursor:pointer;padding:0 4px;border-radius:4px;margin-left:2px;font-weight:400;font-size:2em;line-height:0;vertical-align:-0.12em;${F[i]?'background:var(--pri);color:#fff':'color:#9aa3b2'}`;
   b.onclick=e=>{e.stopPropagation();tfOpen(tb,i,b)};th.appendChild(b)});
  const R=tfRows(tb);let v=0;
  if(S){const body=tb.tBodies[0];R.slice().sort((a,b)=>tfCmp(tfTxt(a.cells[S.i]),tfTxt(b.cells[S.i]))*S.dir).forEach(r=>body.appendChild(r))}
@@ -5368,7 +5370,7 @@ async function boot(){
   meName.textContent=me.name;meRole.textContent=me.role;
   applyUserOverrides();applyHomeOverrides();applyPoOverrides();applyInvOverrides();applyHrOverrides();applyHr2Overrides();applyHr3Overrides();applyHr4Overrides();applyHr5Overrides();applyPosOverrides();applySalesOverrides();applyRptOverrides();applyStockQOverrides();applyMobileOverrides();applyDlOverrides();applyLoanOverrides();applyEcpayOverrides();applyArOverrides();applyCtOverrides();applyTblFOverrides();applyImpOverrides();applyTagOverrides();applyInvRptOverrides();applyHelpOverrides();applyPosWindow();applyPromoOverrides();applyNavCollapse();
   const REAL=['home','products','detail','stores','store','users','acct','shop','sales','reports','stockq','mobile','import','dealer','loan','ecpay','ar','hr','hrsch','hratt','hrreq','hrset','hrpay','tag','invrpt','ivpsi','ivavail','ivhist','ivstruct','promo'];let curPg='home';const tag=()=>{demoTag.style.display=REAL.includes(curPg)||curPg==='inv'?'none':''};
-  const _go=go;go=function(p){_go(p);curPg=p;tag();if(p==='acct'&&!acctFrame.src)acctFrame.src='acct.html?v=12112041'};const _di=drawInv;drawInv=function(){_di();tag()};
+  const _go=go;go=function(p){_go(p);curPg=p;tag();if(p==='acct'&&!acctFrame.src)acctFrame.src='acct.html?v=12112043'};const _di=drawInv;drawInv=function(){_di();tag()};
   login.style.display='none';window.__booted=1;window.__booting=0;try{sessGuard()}catch(e){console.warn(e)}
  }catch(e){window.__booting=0;console.error(e);login.style.display='flex';lgErr.textContent='讀取資料失敗：'+(e.message||e)}
 }
