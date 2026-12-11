@@ -2720,10 +2720,11 @@ function rpFClose(){const p=document.getElementById('rpFP');if(p)p.remove();docu
 function rpFOut(e){const p=document.getElementById('rpFP');if(p&&!p.contains(e.target))rpFClose()}
 function rpFOpen(i,el){rpFClose();const x=window.__RPRAW,FC=RCF[x.fk]||{};
  const rows=x.R.filter(row=>Object.entries(FC).every(([j,vs])=>+j===i||vs.includes(rpTxt(row[j]))));
- const cnt=new Map();rows.forEach(row=>{const t=rpTxt(row[i]);cnt.set(t,(cnt.get(t)||0)+1)});
+ const cnt=new Map(),qs=new Map(),qi=(x.C||[]).findIndex(c=>/^(實際庫存|庫存數|期末數|件數|數量|銷售量|銷量|銷售數)/.test(String(c)));
+ rows.forEach(row=>{const t=rpTxt(row[i]);cnt.set(t,(cnt.get(t)||0)+1);if(qi>=0&&qi!==i){const v=row[qi],n=typeof v==="number"?v:v&&typeof v.v==="number"?v.v:0;qs.set(t,(qs.get(t)||0)+n)}});
  const num=s=>s!==''&&!isNaN(+String(s).replace(/[,%$ ]/g,''));
  const vals=[...cnt.keys()].sort((a,b)=>num(a)&&num(b)?+a.replace(/[,%$ ]/g,'')-+b.replace(/[,%$ ]/g,''):a.localeCompare(b,'zh-Hant',{numeric:true}));
- RFP={i,vals,cnt,sel:new Set(FC[i]?FC[i].filter(v=>cnt.has(v)):vals),q:''};
+ RFP={i,vals,cnt,qs:qi>=0&&qi!==i?qs:null,qn:qi>=0?String(x.C[qi]):'',sel:new Set(FC[i]?FC[i].filter(v=>cnt.has(v)):vals),q:''};
  const rc=el.getBoundingClientRect(),d=document.createElement('div');d.id='rpFP';
  d.style.cssText=`position:fixed;z-index:9000;top:${Math.min(rc.bottom+4,innerHeight-420)}px;left:${Math.min(rc.left,innerWidth-300)}px;width:280px;background:#fff;border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 28px #0003;padding:10px;font-size:13px;font-weight:400;text-align:left`;
  d.innerHTML=`<div style="display:flex;gap:6px;margin-bottom:8px"><button class="btn sm" style="flex:1" onclick="rpS={i:${i},dir:1};rpFClose();drawRpt()">↑ 小到大</button><button class="btn sm" style="flex:1" onclick="rpS={i:${i},dir:-1};rpFClose();drawRpt()">↓ 大到小</button></div>
@@ -2734,8 +2735,8 @@ function rpFOpen(i,el){rpFClose();const x=window.__RPRAW,FC=RCF[x.fk]||{};
  document.body.appendChild(d);rpFList();setTimeout(()=>document.addEventListener('mousedown',rpFOut,true),0);rpFQ.focus()}
 function rpFVis(){const q=RFP.q.trim().toLowerCase();return RFP.vals.map((v,k)=>[v,k]).filter(([v])=>!q||v.toLowerCase().includes(q))}
 function rpFList(){const V=rpFVis(),S=V.slice(0,800);
- rpFL.innerHTML=S.map(([v,k])=>`<label style="display:flex;gap:6px;align-items:center;padding:2px;white-space:nowrap"><input type="checkbox" ${RFP.sel.has(v)?'checked':''} onchange="rpFTog(${k},this.checked)"><span style="overflow:hidden;text-overflow:ellipsis;flex:1">${v===''?'<span class="muted">（空白）</span>':rpE(v)}</span><span class="muted" style="font-size:11px">${RFP.cnt.get(v)}</span></label>`).join('')+(V.length>800?`<div class="muted" style="padding:4px">還有 ${V.length-800} 個，請用搜尋縮小</div>`:'')||'<div class="muted" style="padding:6px">沒有符合的值</div>';
- rpFA.checked=V.length>0&&V.every(([v])=>RFP.sel.has(v));rpFN.textContent=`（${V.length}）`}
+ rpFL.innerHTML=S.map(([v,k])=>`<label style="display:flex;gap:6px;align-items:center;padding:2px;white-space:nowrap"><input type="checkbox" ${RFP.sel.has(v)?'checked':''} onchange="rpFTog(${k},this.checked)"><span style="overflow:hidden;text-overflow:ellipsis;flex:1">${v===''?'<span class="muted">（空白）</span>':rpE(v)}</span>${RFP.qs?`<b style="font-size:12px">${Math.round(RFP.qs.get(v)||0).toLocaleString()}</b><span class="muted" style="font-size:10.5px;min-width:34px;text-align:right">${RFP.cnt.get(v)} 列</span>`:`<span class="muted" style="font-size:11px">${RFP.cnt.get(v)}</span>`}</label>`).join('')+(V.length>800?`<div class="muted" style="padding:4px">還有 ${V.length-800} 個，請用搜尋縮小</div>`:'')||'<div class="muted" style="padding:6px">沒有符合的值</div>';
+ rpFA.checked=V.length>0&&V.every(([v])=>RFP.sel.has(v));rpFN.textContent=`（${V.length}）`+(RFP.qs?`　數字＝${RFP.qn}合計`:'')}
 function rpFTog(k,on){const v=RFP.vals[k];if(on)RFP.sel.add(v);else RFP.sel.delete(v);rpFA.checked=rpFVis().every(([x])=>RFP.sel.has(x))}
 function rpFAll(on){const V=rpFVis();if(RFP.q.trim()&&on&&V.length<RFP.vals.length){RFP.sel=new Set(V.map(([v])=>v))}else V.forEach(([v])=>on?RFP.sel.add(v):RFP.sel.delete(v));rpFList()}
 function rpFOK(){const x=window.__RPRAW,FC=RCF[x.fk]=RCF[x.fk]||{},i=RFP.i;
@@ -2749,7 +2750,7 @@ async function drawRpt2(){
  const r=RB2(k);if(r.lock){rpX.innerHTML=LOCK2();return}
  if(r.html){rpX.innerHTML=r.html;return}
  let R=[...r.R];const val=c=>c&&typeof c==='object'?c.v:c;
- const fk=rpCur+'|'+r.C.join(','),FC=RCF[fk]||{},fon=Object.keys(FC).length;window.__RPRAW={R:[...r.R],fk};
+ const fk=rpCur+'|'+r.C.join(','),FC=RCF[fk]||{},fon=Object.keys(FC).length;window.__RPRAW={R:[...r.R],fk,C:r.C};
  if(fon)R=R.filter(row=>Object.entries(FC).every(([i,vs])=>vs.includes(rpTxt(row[i]))));
  if(rpS&&!r.nosort)R.sort((a,b)=>{const x=val(a[rpS.i]),y=val(b[rpS.i]);return (typeof x==='number'&&typeof y==='number'?x-y:String(x).localeCompare(String(y),'zh-Hant',{numeric:true}))*rpS.dir});
  const isNum=i=>R.some(row=>typeof val(row[i])==='number')&&!R.some(row=>typeof row[i]==='string'&&row[i]!==''&&!/^[\d.,%—-]+$/.test(row[i]));
@@ -5407,7 +5408,7 @@ async function boot(){
   meName.textContent=me.name;meRole.textContent=me.role;
   applyUserOverrides();applyHomeOverrides();applyPoOverrides();applyInvOverrides();applyHrOverrides();applyHr2Overrides();applyHr3Overrides();applyHr4Overrides();applyHr5Overrides();applyPosOverrides();applySalesOverrides();applyRptOverrides();applyStockQOverrides();applyMobileOverrides();applyDlOverrides();applyLoanOverrides();applyEcpayOverrides();applyArOverrides();applyCtOverrides();applyTblFOverrides();applyImpOverrides();applyTagOverrides();applyInvRptOverrides();applyHelpOverrides();applyPosWindow();applyPromoOverrides();applyNavCollapse();
   const REAL=['home','products','detail','stores','store','users','acct','shop','sales','reports','stockq','mobile','import','dealer','loan','ecpay','ar','hr','hrsch','hratt','hrreq','hrset','hrpay','tag','invrpt','ivpsi','ivavail','ivhist','ivstruct','promo'];let curPg='home';const tag=()=>{demoTag.style.display=REAL.includes(curPg)||curPg==='inv'?'none':''};
-  const _go=go;go=function(p){_go(p);curPg=p;tag();if(p==='acct'&&!acctFrame.src)acctFrame.src='acct.html?v=12112141'};const _di=drawInv;drawInv=function(){_di();tag()};
+  const _go=go;go=function(p){_go(p);curPg=p;tag();if(p==='acct'&&!acctFrame.src)acctFrame.src='acct.html?v=12112307'};const _di=drawInv;drawInv=function(){_di();tag()};
   login.style.display='none';window.__booted=1;window.__booting=0;try{sessGuard()}catch(e){console.warn(e)}
  }catch(e){window.__booting=0;console.error(e);login.style.display='flex';lgErr.textContent='讀取資料失敗：'+(e.message||e)}
 }
