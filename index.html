@@ -3504,7 +3504,7 @@ async function hrOpen(id){if(!HRPI){const {data}=await sb.from('hr_pay_items').s
   else if(t==='bool')h=`<label style="display:flex;align-items:center;justify-content:flex-start;gap:6px;padding:7px 0;width:auto"><input type="checkbox" data-k="${k}" ${v?'checked':''} style="width:auto;margin:0;flex:none"> <span>是</span></label>`;
   else if(t==='area')h=`<textarea data-k="${k}" rows="2" style="${ip}">${hrE(v)}</textarea>`;
   else h=`<input data-k="${k}" type="${t==='date'?'date':'text'}" ${t==='num'?'inputmode="decimal" style="'+ip+';text-align:right"':'style="'+ip+'"'} value="${t==='num'?(v===''||v==null||+v===0?'':hrN(v)):hrE(v)}" placeholder="${typeof o==='string'?o:''}">`;
-  return `<div style="grid-column:span ${t==='area'||k==='address'||k==='reg_address'?2:1}"><div class="muted" style="font-size:12px;margin-bottom:3px">${lab}</div>${h}</div>`};
+  return `<div style="grid-column:span ${t==='area'||k==='address'||k==='reg_address'?2:1}"><div class="muted" style="font-size:12px;margin-bottom:3px">${lab}${HRREQ[k]?` <span style="color:var(--bad)">(${HRREQ[k]})</span>`:''}</div>${h}</div>`};
  const secs=[...new Set(HRF.map(f=>f[4]))];
  const al=(x.allowances||[]).map((a,i)=>hrAlRow(a,i,ip)).join('');
  w.innerHTML=`<div class="modal" style="width:900px;max-width:96vw;max-height:92vh;overflow:auto"><div style="display:flex;align-items:center"><h3 style="margin:0">${id?'員工資料　'+hrE(x.emp_no+' '+x.name):'新增員工'}</h3><span style="flex:1"></span><button class="btn sm" onclick="hrWin.classList.remove('on')">✕</button></div>
@@ -3619,6 +3619,9 @@ async function hrInsHint(){const W=document.getElementById('hrWin');if(!W||!W.qu
   const ei=W.querySelector('[data-k="emp_ins"]');if(ei){let h=ei.closest('label').parentElement.querySelector('.hrInsH');if(!h){h=document.createElement('div');h.className='hrInsH';h.style.cssText='font-size:12px';ei.closest('label').insertAdjacentElement('afterend',h)}
    h.innerHTML=ei.checked?'':'<span style="color:#b45309">沒勾＝不扣就業保險（只有滿 65 歲、外籍、雇主本人等才不保）</span>'}};
  W.querySelectorAll('[data-k]').forEach(el=>{if(!el._hrIns){el._hrIns=1;el.addEventListener('change',draw);if(el.tagName==='INPUT'&&el.type!=='checkbox')el.addEventListener('input',()=>{clearTimeout(W._insT);W._insT=setTimeout(draw,400)})}});draw()}
+
+// 薪資結算→會計傳票會用到的欄位，標籤後面顯示（必填）（12/11 Henry）
+const HRREQ={status:'必填',hire_date:'必填',dept:'必填',store:'櫃點人員必填',pay_type:'必填',base_pay:'月薪制必填',hourly:'時薪制必填',ins_labor:'有加勞保必填',ins_health:'有加健保必填',tax_method:'必填'};
 
 // ===== 人資考勤計算（12/10）：ERP 與打卡頁共用 =====
 // 每人每天：班別、上下班卡、遲到、早退、工時、超時（加班）、請假、狀態
@@ -5227,7 +5230,7 @@ async function boot(){
   meName.textContent=me.name;meRole.textContent=me.role;
   applyUserOverrides();applyHomeOverrides();applyPoOverrides();applyInvOverrides();applyHrOverrides();applyHr2Overrides();applyHr3Overrides();applyHr4Overrides();applyHr5Overrides();applyPosOverrides();applySalesOverrides();applyRptOverrides();applyStockQOverrides();applyMobileOverrides();applyDlOverrides();applyLoanOverrides();applyEcpayOverrides();applyArOverrides();applyCtOverrides();applyTblFOverrides();applyImpOverrides();applyTagOverrides();applyInvRptOverrides();applyHelpOverrides();applyPosWindow();applyPromoOverrides();applyNavCollapse();
   const REAL=['home','products','detail','stores','store','users','acct','shop','sales','reports','stockq','mobile','import','dealer','loan','ecpay','ar','hr','hrsch','hratt','hrreq','hrset','hrpay','tag','invrpt','ivpsi','ivavail','ivhist','ivstruct','promo'];let curPg='home';const tag=()=>{demoTag.style.display=REAL.includes(curPg)||curPg==='inv'?'none':''};
-  const _go=go;go=function(p){_go(p);curPg=p;tag();if(p==='acct'&&!acctFrame.src)acctFrame.src='acct.html?v=12111616'};const _di=drawInv;drawInv=function(){_di();tag()};
+  const _go=go;go=function(p){_go(p);curPg=p;tag();if(p==='acct'&&!acctFrame.src)acctFrame.src='acct.html?v=12111623'};const _di=drawInv;drawInv=function(){_di();tag()};
   login.style.display='none';window.__booted=1;window.__booting=0;try{sessGuard()}catch(e){console.warn(e)}
  }catch(e){window.__booting=0;console.error(e);login.style.display='flex';lgErr.textContent='讀取資料失敗：'+(e.message||e)}
 }
