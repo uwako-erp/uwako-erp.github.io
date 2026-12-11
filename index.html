@@ -2352,12 +2352,12 @@ function shLayout(sc){
   if(r.cells.length===1){r.cells[0].colSpan=(r.cells[0].colSpan||1)+1;return}
   r.insertAdjacentHTML('afterbegin',`<td onclick="event.stopPropagation()"><input type="checkbox" class="shCk" value="${esc(no)}" ${SHSEL.has(no)?'checked':''} style="${ck}" onchange="shCk(this)"></td>`)});
  shSyncAll();if(typeof tfFoot==='function')tfFoot(tb);
- const imp=shopBody.querySelector('.filters label.btn');if(imp&&!document.getElementById('shExpBtn'))imp.insertAdjacentHTML('afterend',`<button class="btn" id="shExpBtn" onclick="shExport()">⬇ 匯出${SHSEL.size?'勾選的 '+SHSEL.size+' 張':''}</button>`);
+ const imp=shopBody.querySelector('.filters label.btn');if(imp&&!document.getElementById('shExpBtn'))imp.insertAdjacentHTML('afterend',`<button class="btn" id="shExpBtn" onclick="shExport()">⬇ 匯出${SHSEL.size?'勾選的 '+SHSEL.size+' 張':''}</button><button class="btn" id="shQhBtn" onclick="shQhOpen()" title="勾選訂單→產生全虹出貨申請 Excel，再到全虹後台上傳">📦 全虹出貨申請</button>`);
  const wrap=document.createElement('div');wrap.className='shSplit';list.before(wrap);list.classList.add('shLeft');wrap.appendChild(list);
  const right=document.createElement('div');right.className='shRight';wrap.appendChild(right);
  if(det){right.appendChild(det);const o=SHO.find(x=>x.no===SHCUR),h=det.querySelector('h3');
   if(o&&h){const b=[];if(o.st==='待出貨'||o.st==='部分出貨')b.push(`<button class="btn sm" onclick="shShip('${o.no}')">手動出貨</button>`);if(o.ded.length)b.push(`<button class="btn sm" onclick="shRet('${o.no}')">退貨</button>`);
-   h.insertAdjacentHTML('beforeend',`<span class="muted" style="font-size:13px;font-weight:400">${o.date}・${esc(o.ship)}・${esc(o.pay)}</span><span style="flex:1"></span>${b.join(' ')}`)}}
+   h.insertAdjacentHTML('beforeend',`<span class="muted" style="font-size:13px;font-weight:400">${o.date}・${esc(o.ship)}・${esc(o.pay)}${o.qh?'・全虹 '+esc(o.qh):''}</span><span style="flex:1"></span>${b.join(' ')}`)}}
  else right.innerHTML='<div class="card muted" style="text-align:center;padding:40px">點左邊的訂單看明細</div>';
  if(sc){list.scrollTop=sc[0]||0}
  const on=list.querySelector('tbody tr[style*="pri-weak"]');if(on&&!sc?.[0])on.scrollIntoView({block:'nearest'})}
@@ -2378,7 +2378,7 @@ function shRow(o,st){const c=String(o.date||'').match(/^(\d{4}-\d{2}-\d{2})[ T](
   lines:o.lines.map(l=>({sku:l.sku,name:l.name,q:l.q,price:l.price,lf:l.lf,bc:l.k?l.k.bc:null}))}}
 async function shDb(){const [os,ss]=await Promise.all([fetchAll('shop_orders','*','no'),fetchAll('sales','no,kind,qty,amount,memo,ts,shop_order','no').then(r=>r.filter(x=>x.shop_order))]);
  SHDONE=new Set(os.filter(o=>o.st==='日曜已入帳').map(o=>o.no));const M=shSkuMap(),by={};ss.forEach(s=>(by[s.shop_order]=by[s.shop_order]||[]).push(s));
- SHO.length=0;os.filter(o=>o.st!=='日曜已入帳').sort((a,b)=>String(b.created||'').localeCompare(String(a.created||''))||b.no.localeCompare(a.no)).forEach(o=>SHO.push({no:o.no,date:posTs(o.created).slice(0,16),cust:o.cust||'',pay:o.pay||'',ship:o.ship||'',total:+o.total||0,st:o.st||'',ded:o.ded||[],tn:o.tn||'',info:o.info||{},
+ SHO.length=0;os.filter(o=>o.st!=='日曜已入帳').sort((a,b)=>String(b.created||'').localeCompare(String(a.created||''))||b.no.localeCompare(a.no)).forEach(o=>SHO.push({no:o.no,date:posTs(o.created).slice(0,16),cust:o.cust||'',pay:o.pay||'',ship:o.ship||'',total:+o.total||0,st:o.st||'',ded:o.ded||[],tn:o.tn||'',qh:o.qh_no||'',info:o.info||{},
   lines:(o.lines||[]).map(l=>({...l,k:(l.bc&&POSKU.find(k=>k.bc===l.bc))||M[l.sku]||null,nm:''})),
   docs:(by[o.no]||[]).sort((a,b)=>a.no.localeCompare(b.no)).map(s=>({no:s.no,t:s.kind,d:`${s.qty>0?'扣':'回'} ${Math.abs(s.qty)} 件　${s.memo||''}`,at:posTs(s.ts).slice(0,16)}))}))}
 async function posLoad(st){
@@ -2429,6 +2429,61 @@ function shInfoHtml(o){const pn=x=>(+x||0).toLocaleString('zh-TW');const i=o.inf
  ${box('🚚 運送方式明細',kv([['運送方式',E(i.ship_method||o.ship)],['出貨狀態',E(o.st)],['物流單號',E(o.tn)],['出貨時間',t(i.fulfilled_at)],['取消時間',t(i.cancelled_at)],['物流資訊',att.map(E).join('<br>')]]))}
  </div>`}
 
+// ===== 全虹出貨申請（12/12 Henry：B 半自動）=====
+// 勾選 Shopify 訂單 → 產生全虹「出貨通知」Excel（30 欄、一個條碼一列、一張訂單一個貨主單號 UyyyyMMddNN）→ Henry 到全虹後台上傳
+// 用掉的貨主單號記在 shop_orders.qh_no；同一天的流水號會接著往下編（手動做的申請單也會用流水號，開檔前可改起始號）
+const QH_COLS=['貨主單號','訂單日期','指定到貨日','收件人','收件人國別代碼','收件人郵遞區號','收件人地址','收件人電話','收件人手機','代收貨款','備註','貨主配送方式','通路類型','成本中心','廠商名稱','客服專線','配送編號','門市(店鋪)','條碼','門市進貨日','門市退貨日','檢視證件註記','商品料號','商品名稱','出貨數量','品項單價','賠償金額','指定效期','指定批號','客製列印'];
+const QH_BC={'2000000000015':'TAION-ECOBAG2'}; // ECO BAG 在全虹的料號（全虹沒有條碼）
+const qhToday=()=>{const d=new Date(Date.now()+8*36e5);return d.toISOString().slice(0,10)};
+function qhAttr(i,k){const m=String(i.attrs||'').match(new RegExp('\\('+k+'\\):\\s*(.*)'));return m?m[1].trim():''}
+function qhInfo(o){const i=o.info||{},cvs=/超商/.test(i.ship_method||o.ship||'')||qhAttr(i,'CvsStoreId');
+ const ph=String(i.phone||i.bphone||'').replace(/\D/g,'').replace(/^886/,'0');
+ if(cvs){const co=qhAttr(i,'CvsCompany'),sn=qhAttr(i,'CvsStoreName'),sid=qhAttr(i,'CvsStoreId'),ad=qhAttr(i,'CvsAddress')||String(i.a1||'').replace(/\(超商\)$/,'');
+  return {cvs:1,zip:qhAttr(i,'CvsZip')||i.zip||'',addr:`${ad}（${co} ${sn} ${sid}）`,ph,memo:`TAION 官網 ${o.no}｜超商取貨 ${co} ${sn}(店號${sid})`}}
+ return {cvs:0,zip:i.zip||'',addr:`${i.zip||''}${i.city||''}${i.a1||''}${i.a2?' '+i.a2:''}`.trim(),ph,memo:`TAION 官網 ${o.no}｜宅配`}}
+function qhNextSeq(d){const p='U'+d.replace(/-/g,'');let mx=0;SHO.forEach(o=>{if(o.qh&&o.qh.startsWith(p))mx=Math.max(mx,+o.qh.slice(-2)||0)});return mx+1}
+function qhOrders(){const vis=[...document.querySelectorAll('.shCk')].filter(c=>c.closest('tr').style.display!=='none').map(c=>c.value);
+ return SHO.filter(o=>SHSEL.has(o.no)).sort((a,b)=>a.no.localeCompare(b.no,undefined,{numeric:true}))}
+function shQhOpen(){const O=qhOrders();if(!O.length)return alert('請先勾選要出貨的訂單');
+ const d=qhToday();window.__QH={O,d};
+ pmShell('📦 全虹出貨申請',`<div style="display:flex;gap:14px;flex-wrap:wrap;align-items:end">
+  <div><label>訂單日期欄</label><select id="qhDt" style="width:auto"><option value="ord">每張訂單自己的下單日</option><option value="today">今天 ${d}</option></select></div>
+  <div><label>貨主單號日期</label><input id="qhD" type="date" value="${d}" onchange="qhSeq.value=qhNextSeq(this.value);qhPrev()" style="width:auto"></div>
+  <div><label>起始流水號</label><input id="qhSeq" type="number" min="1" max="99" value="${qhNextSeq(d)}" oninput="qhPrev()" style="width:80px"></div>
+  <div><label>貨主配送方式</label><input id="qhL" value="0" style="width:70px" title="12/11 張瓊方那張填 0；之前官網單填 7"></div></div>
+  <div class="muted" style="font-size:12px;margin:6px 0">同一天如果有手動做過其它出貨申請（例如櫃點補貨），起始流水號請往後調，避免貨主單號重複</div>
+  <div id="qhPv" style="max-height:52vh;overflow:auto"></div>`,
+  `<button class="btn" onclick="pmClose()">取消</button><button class="btn pri" id="pmOk" onclick="shQhMake()">產生 Excel</button>`);
+ const w=document.querySelector('#pmWin .modal');if(w)w.style.maxWidth='980px';qhPrev()}
+function qhRows(){const {O}=window.__QH,dd=qhD.value.replace(/-/g,''),s0=+qhSeq.value||1,warn=[],R=[];
+ O.forEach((o,k)=>{const no='U'+dd+String(s0+k).padStart(2,'0'),f=qhInfo(o);
+  if(o.qh)warn.push(`${o.no} 之前已申請過（${o.qh}）`);if(!/待出貨|部分出貨/.test(o.st))warn.push(`${o.no} 狀態是「${o.st}」`);
+  const L=(o.lines||[]).filter(l=>(+l.q||0)>0);if(!L.length)warn.push(`${o.no} 沒有商品`);
+  L.forEach(l=>{const bc=l.bc||(l.k&&l.k.bc)||'',pn=QH_BC[bc]||bc;if(!pn)warn.push(`${o.no}「${l.name}」沒有條碼`);
+   R.push({o,no,f,pn,name:l.name||'',q:+l.q})})});
+ return {R,warn,nos:O.map((o,k)=>[o.no,'U'+dd+String(s0+k).padStart(2,'0')])}}
+function qhPrev(){const {R,warn}=qhRows();
+ qhPv.innerHTML=(warn.length?`<div class="pz-warn" style="background:#fff4e5;border:1px solid #f5c98a;border-radius:6px;padding:8px 10px;margin-bottom:8px;font-size:13px">⚠️ ${warn.map(esc).join('<br>⚠️ ')}</div>`:'')
+ +`<table class="tbl" style="font-size:12.5px"><thead><tr><th>貨主單號</th><th>訂單</th><th>收件人</th><th>電話</th><th>地址</th><th>商品料號</th><th>品名</th><th>數量</th></tr></thead><tbody>${R.map(r=>`<tr><td class="mono">${r.no}</td><td>${esc(r.o.no)}</td><td>${esc((r.o.info||{}).name||r.o.cust)}</td><td class="mono">${esc(r.f.ph)}</td><td style="white-space:normal;max-width:280px">${esc(r.f.addr)}</td><td class="mono">${esc(r.pn)}</td><td style="white-space:normal">${esc(r.name)}</td><td>${r.q}</td></tr>`).join('')}</tbody></table>
+ <div class="muted" style="font-size:12px;margin-top:6px">共 ${new Set(R.map(r=>r.no)).size} 張、${R.reduce((s,r)=>s+r.q,0)} 件</div>`}
+async function shQhMake(){const ok=document.getElementById('pmOk');const {R,warn,nos}=qhRows();
+ if(R.some(r=>!r.pn))return alert('有商品沒有條碼，不能產生（請看黃色提示）');
+ if(warn.length&&!confirm('有以下提醒，仍要產生嗎？\n\n'+warn.join('\n')))return;
+ ok.disabled=true;ok.textContent='產生中…';
+ try{await impLoadLib();const L=qhL.value.trim(),useT=qhDt.value==='today',td=qhToday();
+  const A=[QH_COLS,...R.map(r=>{const i=r.o.info||{},row=Array(30).fill(null),dt=useT?td:String(r.o.date||'').slice(0,10);
+   row[0]=r.no;row[1]=dt?new Date(dt+'T00:00:00'):null;row[3]=i.name||r.o.cust||'';row[5]=/^\d+$/.test(r.f.zip)?+r.f.zip:r.f.zip;row[6]=r.f.addr;row[7]=r.f.ph;row[8]=r.f.ph;
+   row[10]=r.f.memo;row[11]=/^\d+$/.test(L)?+L:L;row[12]='O';row[22]=/^\d+$/.test(r.pn)?+r.pn:r.pn;row[23]=r.name;row[24]=r.q;return row})];
+  const ws=XLSX.utils.aoa_to_sheet(A,{cellDates:true});
+  for(let k=1;k<A.length;k++){const b=ws[XLSX.utils.encode_cell({r:k,c:1})];if(b&&b.v){b.z='yyyy/mm/dd'}const w=ws[XLSX.utils.encode_cell({r:k,c:22})];if(w&&w.t==='n')w.z='0'}
+  ws['!cols']=QH_COLS.map((h,c)=>({wch:[14,11,8,10,6,8,40,12,12,6,34,6,6][c]||(c===22?15:c===23?30:8)}));
+  const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'出貨通知');
+  const first=nos[0][1],last=nos[nos.length-1][1],who=nos.length===1?((R[0].o.info||{}).name||R[0].o.cust):(last.slice(-2)+'_'+nos.length+'張');
+  XLSX.writeFile(wb,`宇河子官網_全虹出貨申請_${first.slice(1)}-${who}.xlsx`);
+  const {error}=await sb.rpc('shop_qh_set',{p_nos:nos.map(x=>x[0]),p_qh:nos.map(x=>x[1])});
+  if(error)throw error;nos.forEach(([n,q])=>{const o=SHO.find(x=>x.no===n);if(o)o.qh=q});
+  pmClose();toast(`已產生 ${nos.length} 張（${first}${nos.length>1?'～'+last:''}），請到全虹後台上傳`);if(typeof drawShop==='function')drawShop()}
+ catch(e){alert('產生失敗：'+(e.message||e));ok.disabled=false;ok.textContent='產生 Excel'}}
 // ===== 銷售單（12/9）：日曜匯入、POS、電商的銷售全部在這裡查 =====
 let SAL=null,SALCUR=null,SALL={},SALCH='門市',SALSEL=new Set();
 function applySalesOverrides(){
@@ -5426,7 +5481,7 @@ async function boot(){
   meName.textContent=me.name;meRole.textContent=me.role;
   applyUserOverrides();applyHomeOverrides();applyPoOverrides();applyInvOverrides();applyHrOverrides();applyHr2Overrides();applyHr3Overrides();applyHr4Overrides();applyHr5Overrides();applyPosOverrides();applySalesOverrides();applyRptOverrides();applyStockQOverrides();applyMobileOverrides();applyDlOverrides();applyLoanOverrides();applyEcpayOverrides();applyArOverrides();applyCtOverrides();applyTblFOverrides();applyImpOverrides();applyTagOverrides();applyInvRptOverrides();applyHelpOverrides();applyPosWindow();applyPromoOverrides();applyNavCollapse();
   const REAL=['home','products','detail','stores','store','users','acct','shop','sales','reports','stockq','mobile','import','dealer','loan','ecpay','ar','hr','hrsch','hratt','hrreq','hrset','hrpay','tag','invrpt','ivpsi','ivavail','ivhist','ivstruct','promo'];let curPg='home';const tag=()=>{demoTag.style.display=REAL.includes(curPg)||curPg==='inv'?'none':''};
-  const _go=go;go=function(p){_go(p);curPg=p;tag();if(p==='acct'&&!acctFrame.src)acctFrame.src='acct.html?v=12112330'};const _di=drawInv;drawInv=function(){_di();tag()};
+  const _go=go;go=function(p){_go(p);curPg=p;tag();if(p==='acct'&&!acctFrame.src)acctFrame.src='acct.html?v=12120017'};const _di=drawInv;drawInv=function(){_di();tag()};
   login.style.display='none';window.__booted=1;window.__booting=0;try{sessGuard()}catch(e){console.warn(e)}
  }catch(e){window.__booting=0;console.error(e);login.style.display='flex';lgErr.textContent='讀取資料失敗：'+(e.message||e)}
 }
