@@ -3509,8 +3509,7 @@ const HRF=[ // [欄位, 標題, 類型, 選項/說明, 分頁]（12/10 照 NUEIP
  ['leave_reason','離職原因','text','','職務年資'],['seniority_adj','年資調整（天）','num','可填負數','職務年資'],['profile_id','ERP 登入帳號','prof','','職務年資'],
  ['pay_type','計薪方式','sel',['月薪','時薪'],'薪資'],['base_pay','月薪（本薪）','num','','薪資'],['hourly','時薪','num','','薪資'],['pay_method','發放方式','sel',['轉帳','現金'],'薪資'],
  ['bank_code','銀行代號','text','例 812','薪資'],['bank_name','銀行名稱','text','例 台新銀行','薪資'],['bank_branch','分行','text','','薪資'],['bank_acc','帳號','text','','薪資'],['bank_holder','戶名','text','空白＝本人','薪資'],
- ['labor_ins','加勞保','bool','','勞健保'],['health_ins','加健保','bool','','勞健保'],['ins_labor','勞保投保薪資','num','','勞健保'],['ins_health','健保投保金額','num','','勞健保'],
- ['ins_pension','勞退月提繳工資','num','空白＝依薪資自動','勞健保'],['pension_co','勞退單位提繳 %','num','預設 6','勞健保'],['pension_self','勞退自提 %','num','0～6','勞健保'],['occ_rate','職災保險費率 %','num','預設 0.19','勞健保'],['ins_occ','職保投保薪資','num','空白＝同勞保','勞健保'],['emp_ins','加就業保險','bool','','勞健保'],['tax_method','所得稅扣繳方式','sel',['查表','5%','固定','免扣'],'勞健保'],['tax_deps','扣繳扶養人數','num','配偶＋受扶養親屬','勞健保'],['tax_fixed','固定扣繳金額','num','方式選「固定」才用','勞健保'],['tax_resident','居住者（境內居住滿 183 天）','bool','','勞健保'],
+ ['ins_labor','勞保投保薪資','num','','勞健保'],['ins_health','健保投保金額','num','','勞健保'],['labor_ins','加勞保','bool','','勞健保'],['health_ins','加健保','bool','','勞健保'],['ins_pension','勞退月提繳工資','num','空白＝依薪資自動','勞健保'],['pension_co','勞退單位提繳 %','num','預設 6','勞健保'],['pension_self','勞退自提 %','num','0～6','勞健保'],['emp_ins','加就業保險','bool','','勞健保'],['ins_occ','職保投保薪資','num','空白＝同勞保','勞健保'],['occ_rate','職災保險費率 %','num','預設 0.19','勞健保'],['_sp1','','sp','','勞健保'],['_sp2','','sp','','勞健保'],['tax_method','所得稅扣繳方式','sel',['查表','5%','固定','免扣'],'勞健保'],['tax_deps','扣繳扶養人數','num','配偶＋受扶養親屬','勞健保'],['tax_fixed','固定扣繳金額','num','方式選「固定」才用','勞健保'],['tax_resident','居住者（境內居住滿 183 天）','bool','','勞健保'],
  ['education','學歷','area','例：2010–2014 輔仁大學 企管系 畢業','學歷技能'],['experience','工作經歷','area','例：2018–2022 某公司 店長','學歷技能'],
  ['skill_lang','語言能力','text','','學歷技能'],['skill_tool','擅長工具','text','','學歷技能'],['certs','證照','text','','學歷技能'],
  ['note','人資備註','area','','備註'],['mgr_note','主管備註','area','','備註']];
@@ -3520,6 +3519,7 @@ async function hrOpen(id){if(!HRPI){const {data}=await sb.from('hr_pay_items').s
  const ip='border:1px solid var(--line);border-radius:6px;padding:7px;font-family:inherit;font-size:14px;width:100%;box-sizing:border-box';
  const used=new Set(HRE.filter(e=>e.id!==x.id&&e.profile_id).map(e=>e.profile_id));
  const ctl=([k,lab,t,o])=>{const v=x[k]??'';let h;
+  if(t==='sp')return '<div></div>';
   if(t==='sel')h=`<select data-k="${k}" style="${ip}">${o.map(s=>`<option ${s===v?'selected':''}>${s}</option>`).join('')}</select>`;
   else if(t==='dept')h=`<select data-k="${k}" style="${ip}"><option value=""></option>${HRD.filter(d=>d.active||d.code===v).map(d=>`<option value="${d.code}" ${d.code===v?'selected':''}>${hrE(d.name.trim())}</option>`).join('')}</select>`;
   else if(t==='store')h=`<select data-k="${k}" style="${ip}"><option value=""></option>${HRS.filter(s=>s.active||s.code===v).map(s=>`<option value="${s.code}" ${s.code===v?'selected':''}>${hrE(s.name)}</option>`).join('')}</select>`;
@@ -3621,7 +3621,7 @@ async function hrSave(){const err=document.getElementById('hrErr');err.textConte
  hrWin.classList.remove('on');toast(old.id?'已儲存':'已新增員工 '+o.emp_no);hrLoad(true);
  if(HRMKACC&&typeof uNew==='function')uNew({empId:eid,emp:o.emp_no,n:o.name,email:o.email||'',home:o.store||'',job:o.title||'',role:'店員'})}
 function hrExport(){const L=hrRows();if(!L.length)return toast('沒有資料');
- const cols=HRF.filter(f=>f[2]!=='prof').map(f=>[f[0],f[1].replace(' *','')]);
+ const cols=HRF.filter(f=>f[2]!=='prof'&&f[2]!=='sp').map(f=>[f[0],f[1].replace(' *','')]);
  const v=(x,k)=>k==='dept'?hrDept(x[k]):k==='store'?hrStore(x[k]):typeof x[k]==='boolean'?(x[k]?'是':'否'):x[k]??'';
  const rows=[cols.map(c=>c[1]).concat(['固定津貼','年資']),...L.map(x=>cols.map(c=>v(x,c[0])).concat([(x.allowances||[]).map(a=>a.name+' '+a.amt).join('、'),hrYears(x.hire_date,x.status==='離職'?x.leave_date:null)]))];
  const csv='﻿'+rows.map(r=>r.map(c=>{const s=String(c);return /[",\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s}).join(',')).join('\r\n');
@@ -3635,13 +3635,18 @@ async function hrInsAuto(o){try{if(+o.ins_pension||!(o.labor_ins||o.health_ins))
 async function hrInsHint(){const W=document.getElementById('hrWin');if(!W||!W.querySelector('[data-k="ins_labor"]'))return;
  const F=[['ins_labor','labor','勞保'],['ins_occ','occ','職保'],['ins_health','health','健保'],['ins_pension','pension','勞退']];
  const draw=async()=>{let r;try{r=await hrInsSug()}catch(_){return}if(!r)return;const {e,s}=r;
+  {const pi=W.querySelector('[data-k="ins_pension"]'),oi=W.querySelector('[data-k="ins_occ"]'),li=W.querySelector('[data-k="ins_labor"]');
+   const ins=(e.labor_ins||e.health_ins);
+   if(pi&&(!pi.value.trim()||pi._auto)&&ins&&s.pension){pi.value=h5N(s.pension);pi._auto=1}
+   if(oi&&li&&(!oi.value.trim()||oi._auto)&&e.labor_ins&&li.value.trim()){oi.value=li.value;oi._auto=1}
+   [pi,oi].forEach(el=>{if(el&&!el._autoL){el._autoL=1;el.addEventListener('input',()=>{el._auto=0})}})}
   for(const [k,sk,kind] of F){const ip=W.querySelector(`[data-k="${k}"]`);if(!ip)continue;let h=ip.parentElement.querySelector('.hrInsH');if(!h){h=document.createElement('div');h.className='hrInsH';h.style.cssText='font-size:12px;margin-top:3px;text-align:right';ip.insertAdjacentElement('afterend',h)}
    const v=+String(ip.value).replace(/,/g,'')||0,sg=s[sk];const ok=!v||h5Grades(kind).some(g=>+g.amt===v);
    let t='';if(!s.wage)t='<span class="muted">先到「4.薪資」填薪資才有建議值</span>';
    else if(v&&!ok)t=`<span style="color:var(--bad)">${h5N(v)} 不是${kind}級距</span>，建議 <a href="#" data-sg="${sg}">${h5N(sg)}</a>`;
    else if(v&&v!==sg)t=`<span style="color:#b45309">建議 <a href="#" data-sg="${sg}">${h5N(sg)}</a></span>`;
    else if(!v)t=k==='ins_occ'?`<span class="muted">空白＝同勞保</span>`:k==='ins_pension'?`<span class="muted">空白存檔會自動帶 ${h5N(sg)}</span>`:`<span style="color:#b45309">建議 <a href="#" data-sg="${sg}">${h5N(sg)}</a></span>`;
-   else t='<span style="color:var(--ok,#15803d)">✓ 符合級距</span>';
+   else t=ip._auto?`<span class="muted">${k==='ins_occ'?'自動同勞保':'依薪資自動帶入'}，可自己改</span>`:'<span style="color:var(--ok,#15803d)">✓ 符合級距</span>';
    h.innerHTML=t;h.querySelectorAll('a[data-sg]').forEach(a=>a.onclick=ev=>{ev.preventDefault();ip.value=h5N(a.dataset.sg);draw()})}
   const ei=W.querySelector('[data-k="emp_ins"]');if(ei){let h=ei.closest('label').parentElement.querySelector('.hrInsH');if(!h){h=document.createElement('div');h.className='hrInsH';h.style.cssText='font-size:12px';ei.closest('label').insertAdjacentElement('afterend',h)}
    h.innerHTML=ei.checked?'':'<span style="color:#b45309">沒勾＝不扣就業保險（只有滿 65 歲、外籍、雇主本人等才不保）</span>'}};
@@ -5268,7 +5273,7 @@ async function boot(){
   meName.textContent=me.name;meRole.textContent=me.role;
   applyUserOverrides();applyHomeOverrides();applyPoOverrides();applyInvOverrides();applyHrOverrides();applyHr2Overrides();applyHr3Overrides();applyHr4Overrides();applyHr5Overrides();applyPosOverrides();applySalesOverrides();applyRptOverrides();applyStockQOverrides();applyMobileOverrides();applyDlOverrides();applyLoanOverrides();applyEcpayOverrides();applyArOverrides();applyCtOverrides();applyTblFOverrides();applyImpOverrides();applyTagOverrides();applyInvRptOverrides();applyHelpOverrides();applyPosWindow();applyPromoOverrides();applyNavCollapse();
   const REAL=['home','products','detail','stores','store','users','acct','shop','sales','reports','stockq','mobile','import','dealer','loan','ecpay','ar','hr','hrsch','hratt','hrreq','hrset','hrpay','tag','invrpt','ivpsi','ivavail','ivhist','ivstruct','promo'];let curPg='home';const tag=()=>{demoTag.style.display=REAL.includes(curPg)||curPg==='inv'?'none':''};
-  const _go=go;go=function(p){_go(p);curPg=p;tag();if(p==='acct'&&!acctFrame.src)acctFrame.src='acct.html?v=12111653'};const _di=drawInv;drawInv=function(){_di();tag()};
+  const _go=go;go=function(p){_go(p);curPg=p;tag();if(p==='acct'&&!acctFrame.src)acctFrame.src='acct.html?v=12111701'};const _di=drawInv;drawInv=function(){_di();tag()};
   login.style.display='none';window.__booted=1;window.__booting=0;try{sessGuard()}catch(e){console.warn(e)}
  }catch(e){window.__booting=0;console.error(e);login.style.display='flex';lgErr.textContent='讀取資料失敗：'+(e.message||e)}
 }
