@@ -2540,7 +2540,7 @@ async function rdLoad(force){
 
 // ---- 篩選 ----
 function rpInRange(d){return (!RF.f||d>=RF.f)&&(!RF.t||d<=RF.t)}
-function rpSales(o){o=o||{};const f=o.f??RF.f,t=o.t??RF.t;return RD.L.filter(l=>(!f||l.date>=f)&&(!t||l.date<=t)&&(!RF.st||l.store===RF.st)&&(!RF.br||l.brand===RF.br)&&(!RF.ch||l.ch===RF.ch)&&(o.fee||!l.fee))}
+function rpSales(o){o=o||{};const f=o.f??RF.f,t=o.t??RF.t;return RD.L.filter(l=>(!f||l.date>=f)&&(!t||l.date<=t)&&rpStOk(l.store)&&(!RF.br||l.brand===RF.br)&&(!RF.ch||l.ch===RF.ch)&&(o.fee||!l.fee))}
 function rpRange(){const ds=RD.L.map(l=>l.date).sort();return [RF.f||ds[0]||rpToday(),RF.t||rpToday()]}
 function rpSet(k){const td=rpToday();let a='',b='';
  if(k==='today')a=b=td;else if(k==='week'){const d=new Date(td+'T00:00:00Z');a=rpAdd(td,-((d.getUTCDay()+6)%7));b=td}
@@ -2595,7 +2595,7 @@ function RB2(k){const adm=rpCost();const [f,t]=rpRange();
  case 'rank':{const slow=RO.rk==='slow',lv=RO.lv||'cc',L=rpSales(),n=rpDays(f,t),NS=rpNowStock();
   const kf=x=>lv==='c'?x.code:x.code+'|'+x.color;const o={};
   L.forEach(l=>{const a=o[kf(l)]=o[kf(l)]||{code:l.code,color:lv==='c'?'':l.color,q:0,a:0,s:0};a.q+=l.q;a.a+=l.amt});
-  Object.entries(NS).forEach(([k,q])=>{const [st,bc]=k.split('|');if(RF.st?st!==RF.st:!rpOwn(st))return;const b=RD.BC[bc];if(!b)return;const p=RD.PB[b.code]||{};if(RF.br&&p.brand!==RF.br)return;
+  Object.entries(NS).forEach(([k,q])=>{const [st,bc]=k.split('|');if(rpMulti()?!RF.sts.includes(st):RF.st?st!==RF.st:!rpOwn(st))return;const b=RD.BC[bc];if(!b)return;const p=RD.PB[b.code]||{};if(RF.br&&p.brand!==RF.br)return;
    const x={code:b.code,color:b.color};const a=o[kf(x)]=o[kf(x)]||{code:b.code,color:lv==='c'?'':b.color,q:0,a:0,s:0};a.s+=q});
   let R=Object.values(o).filter(a=>a.code!=='電商運費'&&(slow?a.s>0:a.q>0)).map(a=>{const p=RD.PB[a.code]||{},tv=a.q>0?Math.round(a.s/(a.q/n)):null;
    return [a.code,p.name||'',...(lv==='c'?[]:[a.color]),p.brand||'',a.q,a.a,a.s,tv==null?H('<span style="color:var(--bad)">沒賣</span>',1e9):H(rpN(tv)+' 天',tv),H(bar(a.q+a.s?a.q/(a.q+a.s)*100:0,a.q/(a.q+a.s)>.5?'var(--ok)':'#e0a43a'),a.q+a.s?a.q/(a.q+a.s):0)]});
@@ -2626,22 +2626,22 @@ function RB2(k){const adm=rpCost();const [f,t]=rpRange();
    return [SN(s),a.q,a.a,dd,dd?Math.round(a.a/dd):0,H(bar(T?a.a/T*100:0),a.a),m.a,p.a,H(up(m.a-p.a),m.a-p.a)]}).sort((a,b)=>b[2]-a[2]);
   return {t:'業績總表',d:`各店倉在 ${f}～${t} 的業績，另外列本月（${m0}～${td}）與上月（${l0}～${lm}）。營業天數＝有銷售的天數。不含電商運費。`,
    C:['店倉','銷量','金額','營業天數','日均金額','佔比','本月','上月','本月－上月'],R,foot:['合計',R.reduce((x,r)=>x+r[1],0),R.reduce((x,r)=>x+r[2],0),'','','',R.reduce((x,r)=>x+r[6],0),R.reduce((x,r)=>x+r[7],0),'']}}
- case 'day':{const R=RD.PD.filter(d=>(!RF.st||d.store===RF.st)&&rpInRange(String(d.to_ts||d.created_at).slice(0,10))).map(d=>[d.no,SN(d.store),d.mac||'',String(d.from_ts||'').slice(0,16).replace('T',' '),String(d.to_ts||'').slice(0,16).replace('T',' '),d.cnt||0,d.qty||0,+d.amount||0,
+ case 'day':{const R=RD.PD.filter(d=>rpStOk(d.store)&&rpInRange(String(d.to_ts||d.created_at).slice(0,10))).map(d=>[d.no,SN(d.store),d.mac||'',String(d.from_ts||'').slice(0,16).replace('T',' '),String(d.to_ts||'').slice(0,16).replace('T',' '),d.cnt||0,d.qty||0,+d.amount||0,
    H(+d.diff?`<b style="color:${+d.diff<0?'var(--bad)':'var(--ok)'}">${rpN(+d.diff)}</b>`:'0',+d.diff||0),d.resp||'',d.by_name||'']);
   return {t:'日結對帳',d:'POS 每次日結的紀錄：帳面 vs 實交，差異（短收紅、溢收綠）與責任人。',C:['日結單號','店倉','機號','起','迄','單數','件數','金額','溢短收','責任人','日結人'],R,empty:'還沒有 POS 日結紀錄'}}
- case 'pay':{const S=RD.S.filter(s=>s.pays&&Object.keys(s.pays).length&&s.st!=='已作廢'&&rpInRange(String(s.date))&&(!RF.st||s.store===RF.st)),o={};
+ case 'pay':{const S=RD.S.filter(s=>s.pays&&Object.keys(s.pays).length&&s.st!=='已作廢'&&rpInRange(String(s.date))&&rpStOk(s.store)),o={};
   S.forEach(s=>Object.entries(s.pays||{}).forEach(([k,v])=>{const a=o[k]=o[k]||{n:0,a:0};a.n++;a.a+=+v||0}));const T=Object.values(o).reduce((x,a)=>x+a.a,0);
   const R=Object.entries(o).sort((a,b)=>b[1].a-a[1].a).map(([k,a])=>[k,a.n,a.a,H(bar(T?a.a/T*100:0),a.a)]);
   return {t:'收款方式統計',d:'POS 各收款方式（現金、信用卡、行動支付…）的筆數與金額。A11 為日曜 POS 單的收款資料。',C:['收款方式','筆數','金額','佔比'],R,empty:'這段期間沒有收款資料',foot:['合計',R.reduce((x,r)=>x+r[1],0),T,'']}}
  case 'docs':{const ty=RO.dt||'';const R=[];
   (window.DOCS||DOCS).forEach(d=>{if(ty&&d.type!==ty)return;if(!rpInRange(d.date))return;if(RF.st&&![d.wh,d.from,d.to].includes(RF.st))return;if(d.type==='採購'&&!rpCost())return;
    const S=(ITYPES[d.type]||{}).st||[];R.push([d.type,H(goDoc(d.no),d.no),d.date,SN(d.from||d.wh),d.to?SN(d.to):'',d.lines.reduce((x,l)=>x+(+l.q||0),0),S[d.st]||d.st,d.memo||''])});
-  if(!ty||ty==='銷售')RD.S.forEach(s=>{if(!rpInRange(String(s.date))||(RF.st&&s.store!==RF.st))return;R.push(['銷售',H(goSale(s.no),s.no),String(s.date),SN(s.store),'',s.qty||0,s.st||'完成',s.memo||''])});
+  if(!ty||ty==='銷售')RD.S.forEach(s=>{if(!rpInRange(String(s.date))||!rpStOk(s.store))return;R.push(['銷售',H(goSale(s.no),s.no),String(s.date),SN(s.store),'',s.qty||0,s.st||'完成',s.memo||''])});
   R.sort((a,b)=>b[2].localeCompare(a[2]));
   return {t:'全部單據總覽',d:'採購、收貨、調撥、補貨、入庫、出庫、盤點、銷售單一起看；點單號打開。',f:rpOS('dt',[['','全部類型'],...['採購','收貨','調撥','補貨','入庫','出庫','盤點','銷售'].map(x=>[x,x])],''),C:['類型','單號','日期','倉／調出','調入','件數','狀態','備註'],R}}
- case 'sales':{const R=RD.S.filter(s=>rpInRange(String(s.date))&&(!RF.st||s.store===RF.st)).sort((a,b)=>String(b.date).localeCompare(String(a.date))).map(s=>[H(goSale(s.no),s.no),String(s.date),SN(s.store),s.channel||'',s.kind||'銷售',s.src==='日曜'?'日曜匯入':s.src||'',s.qty||0,+s.amount||0,s.st||'']);
+ case 'sales':{const R=RD.S.filter(s=>rpInRange(String(s.date))&&rpStOk(s.store)).sort((a,b)=>String(b.date).localeCompare(String(a.date))).map(s=>[H(goSale(s.no),s.no),String(s.date),SN(s.store),s.channel||'',s.kind||'銷售',s.src==='日曜'?'日曜匯入':s.src||'',s.qty||0,+s.amount||0,s.st||'']);
   return {t:'銷售單查詢',d:'點單號到「所有銷售單」頁看明細。金額含電商運費。',C:['單號','日期','店倉','通路','類型','來源','件數','金額','狀態'],R,foot:['合計','','','','','',R.reduce((x,r)=>x+r[6],0),R.reduce((x,r)=>x+r[7],0),'']}}
- case 'psi':{const lv=RO.lv||'c',own=m=>RF.st?m.st===RF.st:rpOwn(m.st),kf=m=>lv==='c'?m.code:lv==='cc'?m.code+'|'+m.color:m.code+'|'+m.color+'|'+m.size,o={};
+ case 'psi':{const lv=RO.lv||'c',own=m=>rpMulti()?RF.sts.includes(m.st):RF.st?m.st===RF.st:rpOwn(m.st),kf=m=>lv==='c'?m.code:lv==='cc'?m.code+'|'+m.color:m.code+'|'+m.color+'|'+m.size,o={};
   const cat=m=>/^收貨|^入庫/.test(m.t)?'in':m.t==='調撥點收'?'ti':m.t==='調撥出貨'?'to':m.t==='銷售'?'s':m.t==='出庫'?'out':'o';
   RD.M.forEach(m=>{if(!m.code||!own(m))return;const p=RD.PB[m.code]||{};if(RF.br&&p.brand!==RF.br)return;if(RF.t&&m.date>RF.t)return;
    const a=o[kf(m)]=o[kf(m)]||{code:m.code,color:m.color,size:m.size,b:0,in:0,ti:0,to:0,s:0,out:0,o:0,e:0};
@@ -2654,7 +2654,7 @@ function RB2(k){const adm=rpCost();const [f,t]=rpRange();
    f:rpOS('lv',[['c','以款'],['cc','以款色'],['ccs','以款色碼']],'c'),C:['貨號','品名',...(lv==='c'?[]:['顏色']),...(lv==='ccs'?['尺碼']:[]),'期初','進貨','調入','調出','銷售','其他出','期末','期末吊牌金額'],R,
    foot:['合計',...Array(n-1).fill(''),...[0,1,2,3,4,5,6,7].map(i=>sum(n+i))]}}
  case 'avail':{const lv=RO.lv||'cc',NS=rpNowStock(),q=(RO.q||'').toLowerCase(),o={},cols=new Set();
-  Object.entries(NS).forEach(([k,v])=>{const [st,bc]=k.split('|');if(RF.st&&st!==RF.st)return;const b=RD.BC[bc];if(!b)return;const p=RD.PB[b.code]||{};if(RF.br&&p.brand!==RF.br)return;if(q&&!(b.code+p.name).toLowerCase().includes(q))return;
+  Object.entries(NS).forEach(([k,v])=>{const [st,bc]=k.split('|');if(!rpStOk(st))return;const b=RD.BC[bc];if(!b)return;const p=RD.PB[b.code]||{};if(RF.br&&p.brand!==RF.br)return;if(q&&!(b.code+p.name).toLowerCase().includes(q))return;
    const kk=lv==='c'?b.code:lv==='cc'?b.code+'|'+b.color:bc;const a=o[kk]=o[kk]||{code:b.code,color:b.color,size:b.size,bc,s:{}};a.s[st]=(a.s[st]||0)+v;cols.add(st)});
   const C2=[...cols].sort((a,b)=>(rpOwn(a)?0:1)-(rpOwn(b)?0:1)||a.localeCompare(b));
   const R=Object.values(o).sort((a,b)=>a.code.localeCompare(b.code)||a.color.localeCompare(b.color)).map(a=>{const p=RD.PB[a.code]||{},own=C2.filter(rpOwn).reduce((x,s)=>x+(a.s[s]||0),0);
@@ -2672,7 +2672,7 @@ function RB2(k){const adm=rpCost();const [f,t]=rpRange();
    const a=o[kf(m)]=o[kf(m)]||{code:m.code,color:m.color,in:0,s:0,d:0,now:0};
    if(RF.st){if(m.st!==RF.st)return;if(m.q>0&&m.t!=='銷售')a.in+=m.q;if(m.t==='銷售')a.s-=m.q}
    else{if(/^收貨|^入庫/.test(m.t))a.in+=m.q;if(m.t==='銷售'&&rpOwn(m.st))a.s-=m.q;if(m.t==='調撥點收'&&!rpOwn(m.st))a.d+=m.q}});
-  Object.entries(NS).forEach(([k,v])=>{const [st,bc]=k.split('|');if(RF.st?st!==RF.st:!rpOwn(st))return;const b=RD.BC[bc];if(!b||!o[kf(b)])return;o[kf(b)].now+=v});
+  Object.entries(NS).forEach(([k,v])=>{const [st,bc]=k.split('|');if(rpMulti()?!RF.sts.includes(st):RF.st?st!==RF.st:!rpOwn(st))return;const b=RD.BC[bc];if(!b||!o[kf(b)])return;o[kf(b)].now+=v});
   const R=Object.values(o).filter(a=>a.in>0).map(a=>{const p=RD.PB[a.code]||{},r=(a.s+a.d)/a.in;
    return [a.code,p.name||'',...(lv==='c'?[]:[a.color]),a.in,a.s,...(RF.st?[]:[a.d]),a.now,H(bar(r*100,r>=.6?'var(--ok)':r>=.3?'#e0a43a':'var(--bad)'),r)]}).sort((a,b)=>b[b.length-1].v-a[a.length-1].v);
   return {t:'消化率',d:RF.st?`${SN(RF.st)}：進貨（調入＋入庫）裡賣掉多少；消化率＝銷售 ÷ 進貨。`:'全公司：收貨／入庫的量，賣掉多少＋出給經銷商多少；消化率＝（零售＋經銷出貨）÷ 進貨。截止日＝篩選的結束日。',
@@ -2762,7 +2762,7 @@ async function drawRpt2(){
   <div class="muted" style="font-size:12.5px;margin:6px 0 10px">${r.d}</div>
   <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;font-size:13px">📅 <input type="date" class="rpi" value="${RF.f}" onchange="RF.f=this.value;drawRpt()"> ～ <input type="date" class="rpi" value="${RF.t}" onchange="RF.t=this.value;drawRpt()">
    ${[['today','今天'],['week','本週'],['month','本月'],['last','上月'],['d30','近 30 天']].map(([a,b])=>`<a class="rg" onclick="rpSet('${a}')">${b}</a>`).join('')}<a class="rg" onclick="RF.f='';RF.t='';drawRpt()">全部</a>
-   ${rpSel('',[['','全部店倉'],...st.map(s=>[s.code,s.n])],RF.st,"RF.st=this.value;drawRpt()")}${rpSel('',[['','全部品牌'],...brands.map(b=>[b,b])],RF.br,"RF.br=this.value;drawRpt()")}${rpSel('',[['','全部通路'],['專櫃','門市'],['電商','電商']],RF.ch,"RF.ch=this.value;drawRpt()")}${r.f||''}</div>${r.extra||''}</div>
+   ${rpStBtn()}${rpSel('',[['','全部品牌'],...brands.map(b=>[b,b])],RF.br,"RF.br=this.value;drawRpt()")}${rpSel('',[['','全部通路'],['專櫃','門市'],['電商','電商']],RF.ch,"RF.ch=this.value;drawRpt()")}${r.f||''}</div>${r.extra||''}</div>
  <div class="card" style="margin-top:14px;padding:0;overflow:auto;max-height:calc(100vh - 330px)"><table><thead><tr>${r.C.map((c,i)=>`<th onclick="${r.nosort?'':`rpS={i:${i},dir:rpS&&rpS.i===${i}?-rpS.dir:-1};drawRpt()`}" style="cursor:${r.nosort?'default':'pointer'};white-space:nowrap;position:sticky;top:0;background:#f6f8fb;z-index:1;${isNum(i)?'text-align:right':''}">${c}${rpS&&rpS.i===i?(rpS.dir<0?' ↓':' ↑'):''} <span onclick="event.stopPropagation();rpFOpen(${i},this)" title="篩選" style="cursor:pointer;padding:0 4px;border-radius:4px;font-size:2em;line-height:0;vertical-align:-0.12em;${FC[i]?'background:var(--pri);color:#fff':'color:#9aa3b2'}">▾</span></th>`).join('')}</tr></thead>
  <tbody>${R.slice(0,MAX).map(row=>`<tr>${row.map((c,i)=>`<td style="white-space:nowrap;${isNum(i)?'text-align:right':''}">${c&&typeof c==='object'?c.h:typeof c==='number'?c.toLocaleString():rpE(c)}</td>`).join('')}</tr>`).join('')||`<tr><td colspan="${r.C.length||1}" class="muted" style="text-align:center;padding:20px">${r.empty||'這個條件沒有資料'}</td></tr>`}</tbody>
  ${foot&&R.length?`<tfoot><tr style="font-weight:700;background:#fafbfc">${foot.map((c,i)=>`<td style="white-space:nowrap;position:sticky;bottom:0;background:#fafbfc;${isNum(i)?'text-align:right':''}">${typeof c==='number'?c.toLocaleString():rpE(c)}</td>`).join('')}</tr></tfoot>`:''}</table></div>
@@ -2782,6 +2782,37 @@ function applyRptOverrides(){
  const a=document.querySelector('#nav a[data-p="reports"]');if(a){const tg=a.querySelector('.tag-later,.pill,span');if(tg&&/草稿/.test(tg.textContent))tg.remove()}
 }
 
+// ===== 12/11 Henry：店倉篩選照日曜「店倉查詢條件」＝可多選勾選的視窗 =====
+// RF.sts＝勾選的店倉（2 個以上才用）；只勾 1 個＝RF.st（沿用單店倉邏輯）；全選或都不勾＝全部
+const rpMulti=()=>Array.isArray(RF.sts)&&RF.sts.length>1;
+const rpStOk=c=>rpMulti()?RF.sts.includes(c):(!RF.st||c===RF.st);
+function rpStBtn(){const n=rpMulti()?RF.sts.length:0,lab=n?`部分店倉（${n}）`:RF.st?rpE(SN(RF.st)):'全部店倉';
+ return `<button class="btn sm" onclick="rpStDlg()" title="選擇店倉（可多選）" style="${n||RF.st?'border-color:var(--pri);color:var(--pri)':''}">🏬 店倉：${lab} ▾</button>`}
+let RPSD=null;
+function rpStDlg(){const st=rpStores(),cur=rpMulti()?RF.sts:RF.st?[RF.st]:st.map(s=>s.code);RPSD={st,sel:new Set(cur),q:'',only:false};
+ let d=document.getElementById('rpSD');if(d)d.remove();d=document.createElement('div');d.id='rpSD';
+ d.style.cssText='position:fixed;inset:0;z-index:9400;background:#0005;display:flex;align-items:center;justify-content:center';
+ d.innerHTML=`<div style="background:#fff;border-radius:12px;width:min(860px,94vw);max-height:86vh;display:flex;flex-direction:column;box-shadow:0 12px 40px #0004" onclick="event.stopPropagation()">
+  <div style="display:flex;align-items:center;padding:14px 18px;border-bottom:1px solid var(--line)"><b style="font-size:16px">🏬 店倉查詢條件</b><span style="flex:1"></span><a class="rg" onclick="document.getElementById('rpSD').remove()" style="font-size:20px">✕</a></div>
+  <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:10px 18px;font-size:13px">
+   <input id="rpSDq" placeholder="店倉代號／名稱搜尋…" oninput="RPSD.q=this.value;rpStDraw()" style="border:1px solid var(--line);border-radius:6px;padding:6px 8px;font-family:inherit;font-size:13px;width:220px">
+   <label style="white-space:nowrap"><input type="checkbox" id="rpSDall" onchange="rpStAll(this.checked)"> <b>全選</b></label>
+   <label style="white-space:nowrap"><input type="checkbox" onchange="RPSD.only=this.checked;rpStDraw()"> 僅顯示選中項</label>
+   <span class="muted" id="rpSDn"></span></div>
+  <div id="rpSDl" style="overflow:auto;padding:4px 18px 10px;flex:1"></div>
+  <div style="display:flex;gap:8px;padding:12px 18px;border-top:1px solid var(--line)"><button class="btn sm" onclick="RPSD.sel=new Set(RPSD.st.map(s=>s.code));rpStOK()">清空條件（全部店倉）</button><span style="flex:1"></span><button class="btn sm" onclick="document.getElementById('rpSD').remove()">取消</button><button class="btn pri sm" onclick="rpStOK()">確定</button></div></div>`;
+ d.onclick=()=>d.remove();document.body.appendChild(d);rpStDraw();rpSDq.focus()}
+function rpStVis(){const q=RPSD.q.trim().toLowerCase();return RPSD.st.filter(s=>(!q||(s.code+' '+s.n).toLowerCase().includes(q))&&(!RPSD.only||RPSD.sel.has(s.code)))}
+function rpStDraw(){const V=rpStVis(),g={};V.forEach(s=>(g[s.t||'其他']=g[s.t||'其他']||[]).push(s));
+ rpSDl.innerHTML=Object.entries(g).map(([t,L])=>`<div style="margin:8px 0 4px;font-weight:600;font-size:13px;color:#4a5568"><label style="cursor:pointer"><input type="checkbox" ${L.every(s=>RPSD.sel.has(s.code))?'checked':''} onchange="rpStGrp(${JSON.stringify(L.map(s=>s.code)).replace(/"/g,'&quot;')},this.checked)"> ${rpE(t)}</label> <span class="muted" style="font-weight:400">${L.length}</span></div>
+  <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:2px 12px">${L.map(s=>`<label style="display:flex;gap:6px;align-items:center;padding:3px 2px;font-size:13px;cursor:pointer;white-space:nowrap;overflow:hidden"><input type="checkbox" ${RPSD.sel.has(s.code)?'checked':''} onchange="rpStTog('${s.code}',this.checked)" style="width:16px;height:16px"><span class="mono muted" style="font-size:12px">${rpE(s.code)}</span><span style="overflow:hidden;text-overflow:ellipsis">${rpE(s.n)}</span></label>`).join('')}</div>`).join('')||'<div class="muted" style="padding:20px;text-align:center">沒有符合的店倉</div>';
+ rpSDall.checked=V.length>0&&V.every(s=>RPSD.sel.has(s.code));rpSDn.textContent=`已選 ${RPSD.sel.size}／${RPSD.st.length}`}
+function rpStTog(c,on){on?RPSD.sel.add(c):RPSD.sel.delete(c);rpStDraw()}
+function rpStGrp(L,on){L.forEach(c=>on?RPSD.sel.add(c):RPSD.sel.delete(c));rpStDraw()}
+function rpStAll(on){rpStVis().forEach(s=>on?RPSD.sel.add(s.code):RPSD.sel.delete(s.code));rpStDraw()}
+function rpStOK(){const L=[...RPSD.sel];if(!L.length)return alert('請至少勾選一個店倉');
+ if(L.length>=RPSD.st.length){RF.st='';RF.sts=[]}else if(L.length===1){RF.st=L[0];RF.sts=[]}else{RF.st='';RF.sts=L}
+ document.getElementById('rpSD').remove();drawRpt()}
 // ===== 共用：任何表格的表頭 ▾ 篩選（勾選值、搜尋、排序），直接作用在畫面上的表格 =====
 const TF={},TFS={};let TFP=null;
 const tfTxt=td=>td?td.innerText.replace(/\s+/g,' ').trim():'';
@@ -4848,12 +4879,12 @@ const ivDimUI=k=>`<div style="font-size:13px;line-height:2;margin-top:8px"><span
 function ivInfo(st,bc){const b=RD.BC[bc];if(!b)return null;const p=RD.PB[b.code]||{};
  return {st,bc,code:b.code,name:p.name||'',color:b.color,size:b.size,brand:p.brand||'',ys:p.ys||'',series:p.series||'',cat:p.cat||'',cat2:p.cat2||'',g:p.g||'',price:+p.price||0,cost:+p.cost||0}}
 const ivKv=(x,d)=>d==='store'?SN(x.st):x[d];
-function ivCols(dims){const C=[];dims.forEach(d=>{C.push(IVD.find(z=>z[0]===d)[1]);if(d==='code')C.push('品名')});return C}
-function ivVals(x,dims){const V=[];dims.forEach(d=>{V.push(ivKv(x,d)||'');if(d==='code')V.push(x.name)});return V}
+function ivCols(dims){const C=[];dims.forEach(d=>{if(d==='store'){C.push('店倉編號','店倉名稱');return}C.push(IVD.find(z=>z[0]===d)[1]);if(d==='code')C.push('品名')});return C}
+function ivVals(x,dims){const V=[];dims.forEach(d=>{if(d==='store'){V.push(x.st,SN(x.st));return}V.push(ivKv(x,d)||'');if(d==='code')V.push(x.name)});return V}
 // 店倉範圍：有選店倉＝那一個；沒選＝自營店倉（不含經銷櫃點），或勾「含經銷櫃點」
 // 12/10 Henry：預設要含經銷櫃點（生云 D05 是寄賣，貨還是宇河子的）；取消勾選＝只看自營
-const ivStOk=(st,k)=>RF.st?st===RF.st:(RO['dl_'+k]!=='0'||rpOwn(st));
-const ivDlUI=k=>RF.st?'':`<label style="white-space:nowrap"><input type="checkbox" ${RO['dl_'+k]!=='0'?'checked':''} onchange="RO['dl_${k}']=this.checked?'':'0';drawRpt()"> 含經銷櫃點（生云寄賣）</label>`;
+const ivStOk=(st,k)=>rpMulti()?RF.sts.includes(st):RF.st?st===RF.st:(RO['dl_'+k]!=='0'||rpOwn(st));
+const ivDlUI=k=>RF.st||rpMulti()?'':`<label style="white-space:nowrap"><input type="checkbox" ${RO['dl_'+k]!=='0'?'checked':''} onchange="RO['dl_${k}']=this.checked?'':'0';drawRpt()"> 含經銷櫃點（生云寄賣）</label>`;
 const ivBrOk=x=>!RF.br||x.brand===RF.br;
 // 通用彙總：rows＝[{x,vals:{欄:數}}]，依分組合併
 function ivAgg(list,dims,fields){const o={};list.forEach(({x,v})=>{const kk=dims.map(d=>ivKv(x,d)).join('\u0001');
@@ -4886,14 +4917,14 @@ function ivRB(k){const adm=rpCost(),dims=ivDims(k),n=ivCols(dims).length;
   keys.forEach(kk=>{const [st,bc]=kk.split('|');if(!ivStOk(st,k))return;const x=ivInfo(st,bc);if(!x||!ivBrOk(x))return;
    const a=NS[kk]||0,h=HD[kk]||0,t=TR[kk]||0,av=a-h;L.push({x,v:{a,h,av,t,ex:av+t,p:av*x.price,c:av*x.cost,['s:'+st]:av}})});
   // 12/11 Henry：勾「店倉」時預設店倉橫排（每個店倉一欄＝該店可用庫存），右邊接合計；可切回直排
-  const pv=dims.includes('store')&&RO.ax!=='v',sts=pv?[...new Set(L.map(l=>l.x.st))].sort((a,b)=>(rpOwn(a)?0:1)-(rpOwn(b)?0:1)||a.localeCompare(b)):[];
+  const pv=dims.includes('store')&&RO.ax==='h',sts=pv?[...new Set(L.map(l=>l.x.st))].sort((a,b)=>(rpOwn(a)?0:1)-(rpOwn(b)?0:1)||a.localeCompare(b)):[];
   const d2=pv?dims.filter(d=>d!=='store'):dims,n2=ivCols(d2).length;
   const F=[...sts.map(s=>'s:'+s),'a','h','av','t','ex','p',...(adm?['c']:[])];
   let R=ivAgg(L,d2,F).filter(a=>a.v.a||a.v.h||a.v.t);
   if(only==='pos')R=R.filter(a=>a.v.av>0);else if(only==='neg')R=R.filter(a=>a.v.a<0||a.v.av<0||sts.some(s=>a.v['s:'+s]<0));
   const red=v=>H(`<b style="color:var(--bad)">${Math.round(v).toLocaleString()}</b>`,Math.round(v));
   R=R.map(a=>[...ivVals(a.x,d2),...F.map(f=>(f==='av'||f.startsWith('s:'))&&a.v[f]<0?red(a.v[f]):Math.round(a.v[f]))]);
-  const ax=dims.includes('store')?rpOS('ax',[['','店倉橫排'],['v','店倉直排']],''):'';
+  const ax=dims.includes('store')?rpOS('ax',[['','店倉直排'],['h','店倉橫排']],''):'';
   return {t:'貨品可用庫存',d:`目前即時庫存（日期篩選不影響這張）。可用＝實際庫存－占用；占用＝還沒審核的調撥單（調出店倉）、出庫單；在途＝已出貨、還沒點收的調撥單（算調入店倉）；預計可用＝可用＋在途。${RF.st?'':'沒選店倉時'+(RO.dl_ivavail!=='0'?'含經銷櫃點。':'不含經銷櫃點。')}`,
    f:rpOS('av',[['','全部'],['pos','只看可用 > 0'],['neg','只看負庫存']],'')+ax+ivDlUI(k),extra:ivDimUI(k),
    C:[...ivCols(d2),...sts.map(s=>SN(s)+(pv?'（可用）':'')),pv?'實際庫存合計':'實際庫存','占用',pv?'可用庫存合計':'可用庫存','在途','預計可用','可用吊牌額',...(adm?['可用成本額']:[])],R,
@@ -5376,7 +5407,7 @@ async function boot(){
   meName.textContent=me.name;meRole.textContent=me.role;
   applyUserOverrides();applyHomeOverrides();applyPoOverrides();applyInvOverrides();applyHrOverrides();applyHr2Overrides();applyHr3Overrides();applyHr4Overrides();applyHr5Overrides();applyPosOverrides();applySalesOverrides();applyRptOverrides();applyStockQOverrides();applyMobileOverrides();applyDlOverrides();applyLoanOverrides();applyEcpayOverrides();applyArOverrides();applyCtOverrides();applyTblFOverrides();applyImpOverrides();applyTagOverrides();applyInvRptOverrides();applyHelpOverrides();applyPosWindow();applyPromoOverrides();applyNavCollapse();
   const REAL=['home','products','detail','stores','store','users','acct','shop','sales','reports','stockq','mobile','import','dealer','loan','ecpay','ar','hr','hrsch','hratt','hrreq','hrset','hrpay','tag','invrpt','ivpsi','ivavail','ivhist','ivstruct','promo'];let curPg='home';const tag=()=>{demoTag.style.display=REAL.includes(curPg)||curPg==='inv'?'none':''};
-  const _go=go;go=function(p){_go(p);curPg=p;tag();if(p==='acct'&&!acctFrame.src)acctFrame.src='acct.html?v=12112129'};const _di=drawInv;drawInv=function(){_di();tag()};
+  const _go=go;go=function(p){_go(p);curPg=p;tag();if(p==='acct'&&!acctFrame.src)acctFrame.src='acct.html?v=12112141'};const _di=drawInv;drawInv=function(){_di();tag()};
   login.style.display='none';window.__booted=1;window.__booting=0;try{sessGuard()}catch(e){console.warn(e)}
  }catch(e){window.__booting=0;console.error(e);login.style.display='flex';lgErr.textContent='讀取資料失敗：'+(e.message||e)}
 }
