@@ -163,9 +163,9 @@ function bindForm(nm){app.innerHTML=`<div class="card"><h3 style="margin-top:0">
 async function doBind(){const c=$('bc').value.trim();$('bb').disabled=true;const d=await callFn({action:'bind',code:c});$('bb').disabled=false;
  if(d.error)return $('be').textContent=d.error;await sb.auth.setSession(d.session);msg('綁定成功！');boot()}
 function pwForm(){app.innerHTML=`<div class="card"><h3 style="margin-top:0">登入</h3><div class="muted">請從 LINE 打開打卡連結；或用 ERP 帳號登入。</div>
- <label>Email</label><input id="em" type="email" autocomplete="username"><label>密碼</label><input id="pw" type="password" autocomplete="current-password">
+ <label>工號或 Email</label><input id="em" type="text" autocomplete="username" placeholder="例：UW001"><label>密碼</label><input id="pw" type="password" autocomplete="current-password">
  <button class="btn pri full" onclick="pwLogin()">登入</button><div id="pe" class="bad" style="margin-top:8px"></div></div>`}
-async function pwLogin(){const {error}=await sb.auth.signInWithPassword({email:$('em').value.trim(),password:$('pw').value});if(error)return $('pe').textContent='登入失敗：'+error.message;boot()}
+async function pwLogin(){let em=$('em').value.trim();if(!em.includes('@')){const r=await sb.rpc('login_email',{p:em});em=r.data||''}if(!em)return $('pe').textContent='登入失敗：找不到這個工號';const {error}=await sb.auth.signInWithPassword({email:em,password:$('pw').value});if(error)return $('pe').textContent='登入失敗：'+error.message;boot()}
 
 // ── 讀資料 ──
 async function boot(){try{
