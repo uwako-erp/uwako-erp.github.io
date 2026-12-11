@@ -1389,7 +1389,7 @@ function shParse(text){const R=csvParse(text.replace(/^﻿/,'')),H=(R[0]||[]).ma
  if(ix('Name')<0||ix('Lineitem sku')<0)throw new Error('這不是 Shopify 訂單匯出檔（找不到 Name／Lineitem sku 欄）');
  const O={},M=shSkuMap();
  R.slice(1).forEach(r=>{const no=g(r,'Name');if(!no)return;const o=O[no]=O[no]||{no,date:'',cust:'',pay:'',ful:'',cancel:'',total:0,ship:'',lines:[]};
-  if(g(r,'Created at')){o.date=g(r,'Created at').slice(0,16);o.cust=g(r,'Shipping Name')||g(r,'Billing Name');o.pay=g(r,'Financial Status');o.ful=g(r,'Fulfillment Status');o.cancel=g(r,'Cancelled at');o.total=+g(r,'Total')||0;o.ship=g(r,'Shipping Method');o.info=shInfoOf(r,g)}
+  if(g(r,'Created at')&&(!o.date||g(r,'Financial Status'))){o.date=g(r,'Created at').slice(0,16);o.cust=g(r,'Shipping Name')||g(r,'Billing Name');o.pay=g(r,'Financial Status');o.ful=g(r,'Fulfillment Status');o.cancel=g(r,'Cancelled at');o.total=+g(r,'Total')||0;o.ship=g(r,'Shipping Method');o.info=shInfoOf(r,g)}
   const sku=g(r,'Lineitem sku');if(!sku&&!g(r,'Lineitem name'))return;o.lines.push({sku,name:g(r,'Lineitem name'),q:+g(r,'Lineitem quantity')||1,price:+g(r,'Lineitem price')||0,lf:g(r,'Lineitem fulfillment status'),k:M[sku]||null,nm:NONMERCH[sku]||''})});
  return Object.values(O)}
 const shShipped=(o,l)=>o.ful==='fulfilled'||l.lf==='fulfilled';
