@@ -2207,8 +2207,16 @@ const posStores=()=>STORES.filter(s=>s.st!=='停用中'&&!POS_NOPOS.includes(s.t
 const posHome=()=>{const h=(typeof myHome==='function'?myHome():'')||ME.home_store||'';return posStores().some(s=>s.code===h)?h:''};
 // 可開的櫃點＝所屬櫃點＋帳號與權限勾的「POS 可支援櫃點」；都沒有時，管理員／主管／會計可選全部
 const posSup=()=>{const u=(typeof USERS!=='undefined'&&USERS.find(x=>x.uid===ME.id))||{};return (u.pos||ME.pos_stores||[])};
-const posMyStores=()=>{const h=posHome(),L=[h,...posSup()].filter(Boolean),ok=posStores().filter(s=>L.includes(s.code)).sort((a,b)=>(a.code===h?-1:b.code===h?1:0));if(ok.length)return ok;const all=['系統管理員','主管／督導','會計'].includes(ME.role);return all?posStores():[]};
-const posLocked=()=>posMyStores().length===1&&(!!posHome()||posSup().length>0);
+const posMyStores=()=>{const b=posBind(),U=posUserStores();if(b)return (POS_ADM()||U.some(s=>s.code===b.store))?posStores().filter(s=>s.code===b.store):[];return U};
+// 12/11 Henry：櫃上電腦只能設定當櫃店別 → 這台電腦綁定櫃點（存在這台電腦的瀏覽器），綁定後只能開那一櫃
+const POS_ADM=()=>['系統管理員','主管／督導'].includes(ME.role);
+const posBind=()=>{try{const b=JSON.parse(localStorage.getItem('uwakoPosBind')||'null');return b&&posStores().some(s=>s.code===b.store)?b:null}catch(e){return null}};
+const posUserStores=()=>{const h=posHome(),L=[h,...posSup()].filter(Boolean),ok=posStores().filter(s=>L.includes(s.code)).sort((a,b)=>(a.code===h?-1:b.code===h?1:0));if(ok.length)return ok;const all=['系統管理員','主管／督導','會計'].includes(ME.role);return all?posStores():[]};
+const posLocked=()=>!!posBind()||(posMyStores().length===1&&(!!posHome()||posSup().length>0));
+function posBindSet(){if(!POS_ADM())return alert('只有系統管理員、主管可以綁定電腦');const c=PO.store;if(!c)return;
+ if(!confirm(`把「這台電腦」綁定為【${stName(c)}】？\n\n綁定後這台電腦只能開這一櫃的 POS，換人登入也一樣；店員的帳號要有這一櫃（所屬或可支援）才能登入。\n要解除時由管理員在這台電腦登入 POS 畫面按「解除綁定」。`))return;
+ localStorage.setItem('uwakoPosBind',JSON.stringify({store:c,at:new Date().toISOString(),by:ME.name}));posDraw()}
+function posBindClear(){if(!POS_ADM())return alert('只有系統管理員、主管可以解除綁定');if(!confirm('解除這台電腦的櫃點綁定？'))return;localStorage.removeItem('uwakoPosBind');posDraw()}
 const posMe=()=>(USERS.find(u=>u.uid===ME.id)||{}).id||ME.name;
 const posTs=t=>t?pTs(new Date(t)):'';
 const mapMem=m=>({card:m.card,n:m.name,ph:m.phone.replace(/^(\d{4})(\d{3})(\d{3})$/,'$1-$2-$3'),pt:m.points||0,disc:+m.disc||1,bal:0,lv:m.level||'一般',car:m.carrier||''});
@@ -2225,12 +2233,13 @@ function applyPosOverrides(){
  posSeed=function(){};
  // ---- 開 POS／登入 ----
  const _open=openPOS;
- openPOS=function(){if(!posMyStores().length){alert(posStores().length?'你的帳號沒有設定所屬櫃點（或所屬櫃點不能開 POS），請系統管理員到「帳號與權限」設定所屬店倉':'目前沒有可以開 POS 的櫃點。\n\n店倉主檔裡類型不是「倉庫／電商／經銷櫃點」的櫃點才能開 POS；新開快閃店建檔後就能用。');return}
+ openPOS=function(){if(!posMyStores().length){const b=posBind();if(b){alert('這台電腦已綁定【'+stName(b.store)+'】，你的帳號沒有這一櫃的權限（所屬櫃點或 POS 可支援櫃點）。\n請系統管理員到「帳號與權限」幫你勾這一櫃。');return}alert(posStores().length?'你的帳號沒有設定所屬櫃點（或所屬櫃點不能開 POS），請系統管理員到「帳號與權限」設定所屬店倉':'目前沒有可以開 POS 的櫃點。\n\n店倉主檔裡類型不是「倉庫／電商／經銷櫃點」的櫃點才能開 POS；新開快閃店建檔後就能用。');return}
   if(!posMyStores().some(s=>s.code===PO.store)){PO.store=posMyStores()[0].code;PO.mac=POSCFG[PO.store].mac}PO.cashier=posMe();_open()};
  posLoginHtml=function(){const my=posMyStores();
   return `<div class="pz-top"><b>POS 收銀登入</b><span style="opacity:.7;font-size:13px">收銀員＝目前登入 ERP 的帳號</span><span class="x"><button onclick="closePOS()">✕ 回 ERP</button></span></div>
   <div class="pz-login"><div class="box"><h3 style="font-size:18px">🧾 POS 收銀登入</h3>
   <label>店倉（收銀員的所屬櫃點）</label>${posLocked()?`<input value="${esc(stName(PO.store))}" disabled>`:`<select onchange="PO.store=this.value;PO.mac=POSCFG[this.value].mac;posDraw()">${my.map(s=>`<option value="${s.code}" ${s.code===PO.store?'selected':''}>${s.n}</option>`).join('')}</select><div class="muted" style="font-size:12px;margin-top:4px">${posHome()||posSup().length?'可選：所屬櫃點＋帳號設定的「POS 可支援櫃點」':'你的帳號沒有設定所屬櫃點，管理員可以自己選'}</div>`}
+  ${(()=>{const b=posBind();return b?`<div style="font-size:12.5px;margin-top:6px;padding:6px 8px;background:#eef6ee;border-radius:6px">📌 這台電腦已綁定【${esc(stName(b.store))}】（${esc(b.by||'')} ${esc(String(b.at||'').slice(0,10))} 設定）${POS_ADM()?` <a class="rg" onclick="posBindClear()">解除綁定</a>`:''}</div>`:POS_ADM()&&PO.store?`<div style="margin-top:6px"><button class="btn sm" type="button" onclick="posBindSet()">📌 把這台電腦綁定為此櫃（櫃上電腦用）</button></div>`:''})()}
   <label>POS 機號</label><input value="${PO.mac}" disabled>
   <label>收銀員</label><input value="${esc(ME.name)}（${esc(ME.role)}）" disabled>
   <button class="btn pri" style="width:100%;margin-top:18px;padding:11px;font-size:15px" onclick="posLogin()">登入收銀</button>
@@ -5416,7 +5425,7 @@ async function boot(){
   meName.textContent=me.name;meRole.textContent=me.role;
   applyUserOverrides();applyHomeOverrides();applyPoOverrides();applyInvOverrides();applyHrOverrides();applyHr2Overrides();applyHr3Overrides();applyHr4Overrides();applyHr5Overrides();applyPosOverrides();applySalesOverrides();applyRptOverrides();applyStockQOverrides();applyMobileOverrides();applyDlOverrides();applyLoanOverrides();applyEcpayOverrides();applyArOverrides();applyCtOverrides();applyTblFOverrides();applyImpOverrides();applyTagOverrides();applyInvRptOverrides();applyHelpOverrides();applyPosWindow();applyPromoOverrides();applyNavCollapse();
   const REAL=['home','products','detail','stores','store','users','acct','shop','sales','reports','stockq','mobile','import','dealer','loan','ecpay','ar','hr','hrsch','hratt','hrreq','hrset','hrpay','tag','invrpt','ivpsi','ivavail','ivhist','ivstruct','promo'];let curPg='home';const tag=()=>{demoTag.style.display=REAL.includes(curPg)||curPg==='inv'?'none':''};
-  const _go=go;go=function(p){_go(p);curPg=p;tag();if(p==='acct'&&!acctFrame.src)acctFrame.src='acct.html?v=12112325'};const _di=drawInv;drawInv=function(){_di();tag()};
+  const _go=go;go=function(p){_go(p);curPg=p;tag();if(p==='acct'&&!acctFrame.src)acctFrame.src='acct.html?v=12112327'};const _di=drawInv;drawInv=function(){_di();tag()};
   login.style.display='none';window.__booted=1;window.__booting=0;try{sessGuard()}catch(e){console.warn(e)}
  }catch(e){window.__booting=0;console.error(e);login.style.display='flex';lgErr.textContent='讀取資料失敗：'+(e.message||e)}
 }
