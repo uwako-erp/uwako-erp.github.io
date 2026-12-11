@@ -3757,7 +3757,7 @@ async function schDraw(){SCM=SCM||h2M(new Date());const a=SCM+'-01',b=h2MEnd(SCM
  if(SCPEN==null)SCPEN=(H2.sh[0]||{}).code||'休';
  const pal=H2.sh.filter(s=>s.active).map(s=>[s.code,s.name,s.color,String(s.start_t).slice(0,5)+'–'+String(s.end_t).slice(0,5)]).concat([['休','休息日','#9ca3af',''],['例','例假日','#6b7280',''],['國','國定假日','#ef4444',''],['','清除','#fff','']]);
  const cell=(e,d)=>{const c=(H2.sch.find(x=>x.emp_id===e.id&&x.d===d)||{}).shift||'';const p=pal.find(x=>x[0]===c);return `<td data-e="${e.id}" data-d="${d}" onmousedown="schPaint(this,1)" onmouseenter="if(event.buttons===1)schPaint(this)" style="cursor:pointer;text-align:center;padding:4px 2px;min-width:30px;${c?`background:${p?p[2]:'#ddd'};color:#fff;font-weight:600`:''}">${c?h2E(c):''}</td>`};
- const tot=e=>{const L=H2.sch.filter(x=>x.emp_id===e.id&&H2.sh.some(s=>s.code===x.shift));const m=L.reduce((s,x)=>{const t=H2.sh.find(s=>s.code===x.shift);return s+((hcAt('2000-01-01',t.end_t)-hcAt('2000-01-01',t.start_t))/6e4-t.break_min)},0);return `${L.length} 天<br><span class="muted" style="font-size:11px">${Math.round(m/6)/10} 時</span>`};
+ const tot=e=>schTot(e.id);
  document.getElementById('p-hrsch').innerHTML=`<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px">
    <button class="btn sm" onclick="if(schLeave()){SCM=h2Shift(SCM,-1);schDraw()}">‹</button><b style="font-size:16px">${SCM.replace('-',' 年 ')} 月</b><button class="btn sm" onclick="if(schLeave()){SCM=h2Shift(SCM,1);schDraw()}">›</button>
    <select style="${h2Ip}" onchange="if(schLeave()){SCSTORE=this.value;schDraw()}else this.value=SCSTORE"><option value="*">全部店倉</option>${stores.map(s=>`<option value="${s}" ${SCSTORE===s?'selected':''}>${h2E(h2Store(s))}</option>`).join('')}</select>
@@ -3770,7 +3770,9 @@ function schPaint(td,first){const c=SCPEN,e=+td.dataset.e,d=td.dataset.d,i=H2.sc
  const lk=schLock((H2.staff.find(s=>s.id===e)||{}).store);if(lk){if(first)toast(`這個月班表${lk}，要先退回或解除鎖定才能改`);return}
  if(i>=0){if(!c)H2.sch.splice(i,1);else H2.sch[i].shift=c}else if(c)H2.sch.push({emp_id:e,d,shift:c});
  const p=H2.sh.find(s=>s.code===c),col=p?p.color:{'休':'#9ca3af','例':'#6b7280','國':'#ef4444'}[c];td.textContent=c;td.style.background=c?col:'';td.style.color=c?'#fff':'';td.style.fontWeight=c?'600':'';
- SCQ=SCQ.filter(x=>!(x.e===e&&x.d===d));SCQ.push({e,d,c});schDirty()}
+ SCQ=SCQ.filter(x=>!(x.e===e&&x.d===d));SCQ.push({e,d,c});schDirty();const tr=td.parentElement;if(tr&&tr.lastElementChild&&tr.lastElementChild!==td)tr.lastElementChild.innerHTML=schTot(e)}
+// 排班合計：點格子即時更新（12/11）
+function schTot(eid){const L=H2.sch.filter(x=>x.emp_id===eid&&H2.sh.some(s=>s.code===x.shift));const m=L.reduce((s,x)=>{const t=H2.sh.find(s=>s.code===x.shift);return s+((hcAt('2000-01-01',t.end_t)-hcAt('2000-01-01',t.start_t))/6e4-t.break_min)},0);return `${L.length} 天<br><span class="muted" style="font-size:11px">${Math.round(m/6)/10} 時</span>`}
 async function schSave(){if(!SCQ.length)return true;const q=SCQ;SCQ=[];const bt=document.getElementById('schBtn');if(bt)bt.disabled=true;const up=q.filter(x=>x.c).map(x=>({emp_id:x.e,d:x.d,shift:x.c,store:(H2.staff.find(s=>s.id===x.e)||{}).store||null,by_name:ME.name,at:new Date().toISOString()})),del=q.filter(x=>!x.c);
  let err=null;if(up.length){const {error}=await sb.from('hr_schedule').upsert(up);err=err||error}
  for(const x of del){const {error}=await sb.from('hr_schedule').delete().eq('emp_id',x.e).eq('d',x.d);err=err||error}
@@ -5273,7 +5275,7 @@ async function boot(){
   meName.textContent=me.name;meRole.textContent=me.role;
   applyUserOverrides();applyHomeOverrides();applyPoOverrides();applyInvOverrides();applyHrOverrides();applyHr2Overrides();applyHr3Overrides();applyHr4Overrides();applyHr5Overrides();applyPosOverrides();applySalesOverrides();applyRptOverrides();applyStockQOverrides();applyMobileOverrides();applyDlOverrides();applyLoanOverrides();applyEcpayOverrides();applyArOverrides();applyCtOverrides();applyTblFOverrides();applyImpOverrides();applyTagOverrides();applyInvRptOverrides();applyHelpOverrides();applyPosWindow();applyPromoOverrides();applyNavCollapse();
   const REAL=['home','products','detail','stores','store','users','acct','shop','sales','reports','stockq','mobile','import','dealer','loan','ecpay','ar','hr','hrsch','hratt','hrreq','hrset','hrpay','tag','invrpt','ivpsi','ivavail','ivhist','ivstruct','promo'];let curPg='home';const tag=()=>{demoTag.style.display=REAL.includes(curPg)||curPg==='inv'?'none':''};
-  const _go=go;go=function(p){_go(p);curPg=p;tag();if(p==='acct'&&!acctFrame.src)acctFrame.src='acct.html?v=12111706'};const _di=drawInv;drawInv=function(){_di();tag()};
+  const _go=go;go=function(p){_go(p);curPg=p;tag();if(p==='acct'&&!acctFrame.src)acctFrame.src='acct.html?v=12111717'};const _di=drawInv;drawInv=function(){_di();tag()};
   login.style.display='none';window.__booted=1;window.__booting=0;try{sessGuard()}catch(e){console.warn(e)}
  }catch(e){window.__booting=0;console.error(e);login.style.display='flex';lgErr.textContent='讀取資料失敗：'+(e.message||e)}
 }
