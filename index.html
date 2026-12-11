@@ -2384,7 +2384,7 @@ function applySalesOverrides(){
  <div class="card" style="padding:0;overflow:auto;max-height:46vh"><table><thead><tr><th>單號</th><th>銷售日期</th><th>時間</th><th>店倉</th><th>通路</th><th>類型</th><th>來源</th><th style="text-align:right">件數</th><th style="text-align:right">金額</th><th>狀態</th><th>備註</th></tr></thead><tbody id="salList"></tbody></table></div>
  <div id="salDet" style="margin-top:14px"></div>`;
  const ref=document.getElementById('p-shop');ref.parentNode.insertBefore(sec,ref);
- const _g=go;go=function(p){const ec=p==='salesEC';_g(ec?'sales':p);if(p==='shop')ttl.textContent='Shopify 訂單';if(p==='sales'||ec){const ch=ec?'電商':'門市';if(SALCH!==ch){SALCH=ch;SALCUR=null;salSt.innerHTML='<option value="">全部店倉</option>';salDet.innerHTML=''}document.querySelectorAll('#nav a[data-p]').forEach(x=>x.classList.toggle('on',x.dataset.p===p));ttl.textContent=ch+'銷售單';drawSales()}};
+ const _g=go;go=function(p){const ec=p==='salesEC';_g(ec?'sales':p);if(p==='shop')ttl.textContent='Shopify 訂單';if(p==='sales'||ec){const ch=ec?'電商':'門市';if(SALCH!==ch){SALCH=ch;SALCUR=null;salSt.innerHTML='<option value="">全部店倉</option>';salDet.innerHTML=''}document.querySelectorAll('#nav a[data-p]').forEach(x=>x.classList.toggle('on',x.dataset.p===p));ttl.textContent=ch+'銷售單';if(typeof demoTag!=='undefined')demoTag.style.display='none';drawSales()}};
  // Shopify 訂單頁下方：列出日曜已入帳的官網銷售（每天一張）
  if(typeof drawShop==='function'){const _ds=drawShop;drawShop=function(){_ds();salShopCard()}}
 }
@@ -5297,7 +5297,7 @@ async function boot(){
   meName.textContent=me.name;meRole.textContent=me.role;
   applyUserOverrides();applyHomeOverrides();applyPoOverrides();applyInvOverrides();applyHrOverrides();applyHr2Overrides();applyHr3Overrides();applyHr4Overrides();applyHr5Overrides();applyPosOverrides();applySalesOverrides();applyRptOverrides();applyStockQOverrides();applyMobileOverrides();applyDlOverrides();applyLoanOverrides();applyEcpayOverrides();applyArOverrides();applyCtOverrides();applyTblFOverrides();applyImpOverrides();applyTagOverrides();applyInvRptOverrides();applyHelpOverrides();applyPosWindow();applyPromoOverrides();applyNavCollapse();
   const REAL=['home','products','detail','stores','store','users','acct','shop','sales','reports','stockq','mobile','import','dealer','loan','ecpay','ar','hr','hrsch','hratt','hrreq','hrset','hrpay','tag','invrpt','ivpsi','ivavail','ivhist','ivstruct','promo'];let curPg='home';const tag=()=>{demoTag.style.display=REAL.includes(curPg)||curPg==='inv'?'none':''};
-  const _go=go;go=function(p){_go(p);curPg=p;tag();if(p==='acct'&&!acctFrame.src)acctFrame.src='acct.html?v=12111825'};const _di=drawInv;drawInv=function(){_di();tag()};
+  const _go=go;go=function(p){_go(p);curPg=p;tag();if(p==='acct'&&!acctFrame.src)acctFrame.src='acct.html?v=12111831'};const _di=drawInv;drawInv=function(){_di();tag()};
   login.style.display='none';window.__booted=1;window.__booting=0;try{sessGuard()}catch(e){console.warn(e)}
  }catch(e){window.__booting=0;console.error(e);login.style.display='flex';lgErr.textContent='讀取資料失敗：'+(e.message||e)}
 }
