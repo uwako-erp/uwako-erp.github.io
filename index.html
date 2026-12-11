@@ -2321,6 +2321,7 @@ function shLayout(sc){
   .shSplit>.shLeft thead th{position:sticky;top:0;z-index:2;background:#f3f5f9}
   .shSplit .shRight{position:sticky;top:8px;max-height:calc(100vh - 110px);overflow:auto}
   .shSplit .shRight>.card{margin-top:0!important}
+  .shSplit .shRight table td:nth-child(6),.shSplit .shRight table td:nth-child(2){white-space:nowrap}
   .shSplit .shRight h3{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
   @media (max-width:1100px){.shSplit{grid-template-columns:1fr}.shSplit .shRight{position:static;max-height:none}}`;document.head.appendChild(st)}
  const list=[...shopBody.children].find(c=>c.classList.contains('card')&&c.querySelector('thead th')&&/^訂單/.test(c.querySelector('thead th').textContent.trim()));if(!list)return;
@@ -5332,7 +5333,7 @@ async function boot(){
   meName.textContent=me.name;meRole.textContent=me.role;
   applyUserOverrides();applyHomeOverrides();applyPoOverrides();applyInvOverrides();applyHrOverrides();applyHr2Overrides();applyHr3Overrides();applyHr4Overrides();applyHr5Overrides();applyPosOverrides();applySalesOverrides();applyRptOverrides();applyStockQOverrides();applyMobileOverrides();applyDlOverrides();applyLoanOverrides();applyEcpayOverrides();applyArOverrides();applyCtOverrides();applyTblFOverrides();applyImpOverrides();applyTagOverrides();applyInvRptOverrides();applyHelpOverrides();applyPosWindow();applyPromoOverrides();applyNavCollapse();
   const REAL=['home','products','detail','stores','store','users','acct','shop','sales','reports','stockq','mobile','import','dealer','loan','ecpay','ar','hr','hrsch','hratt','hrreq','hrset','hrpay','tag','invrpt','ivpsi','ivavail','ivhist','ivstruct','promo'];let curPg='home';const tag=()=>{demoTag.style.display=REAL.includes(curPg)||curPg==='inv'?'none':''};
-  const _go=go;go=function(p){_go(p);curPg=p;tag();if(p==='acct'&&!acctFrame.src)acctFrame.src='acct.html?v=12112034'};const _di=drawInv;drawInv=function(){_di();tag()};
+  const _go=go;go=function(p){_go(p);curPg=p;tag();if(p==='acct'&&!acctFrame.src)acctFrame.src='acct.html?v=12112035'};const _di=drawInv;drawInv=function(){_di();tag()};
   login.style.display='none';window.__booted=1;window.__booting=0;try{sessGuard()}catch(e){console.warn(e)}
  }catch(e){window.__booting=0;console.error(e);login.style.display='flex';lgErr.textContent='讀取資料失敗：'+(e.message||e)}
 }
