@@ -2304,9 +2304,35 @@ function applyPosOverrides(){
   const {error}=await sb.rpc('shop_apply',{p:{order:{no,st:full?'已退貨':'部分退貨'},act:'ret',ded:R,to}});if(error)return alert('退貨失敗：'+dbMsg(error));
   closeM('shM');await shDb();try{await refreshStock()}catch(e){}drawShop()};
  const _ds=drawShop;drawShop=function(){if(!SHL){SHL=1;shDb().then(()=>drawShop()).catch(e=>{SHL=0;toast('讀取 Shopify 訂單失敗：'+dbMsg(e))})}
-  _ds();const n=shopBody.querySelector('.note');if(n)n.innerHTML='流程：Shopify 後台「訂單 › 匯出」orders_export.csv → 這裡匯入 → 系統用 SKU（貨號-色號-尺碼）對條碼 → <b>已出貨</b>的品項自動「全虹倉 → Shopify倉」調撥，再開電商銷售單扣 Shopify倉；同一張單重匯只處理新出貨的品項，不會重複扣。<br>12/11 起 Shopify倉重建：所有訂單（含 12/4 以前）都由這裡匯入扣帳。取消／退貨會沖回全虹倉（或瑕疵倉）。';
+  const oL=shopBody.querySelector('.shSplit>.card'),oR=shopBody.querySelector('.shRight'),sc=[oL?oL.scrollTop:0,oR?oR.scrollTop:0];
+  if(!SHO.find(o=>o.no===SHCUR)&&SHO.length)SHCUR=SHO[0].no;
+  _ds();shLayout(sc);const n=shopBody.querySelector('.note');if(n)n.innerHTML='流程：Shopify 後台「訂單 › 匯出」orders_export.csv → 這裡匯入 → 系統用 SKU（貨號-色號-尺碼）對條碼 → <b>已出貨</b>的品項自動「全虹倉 → Shopify倉」調撥，再開電商銷售單扣 Shopify倉；同一張單重匯只處理新出貨的品項，不會重複扣。<br>12/11 起 Shopify倉重建：所有訂單（含 12/4 以前）都由這裡匯入扣帳。取消／退貨會沖回全虹倉（或瑕疵倉）。';
   shopBody.querySelectorAll('a.rg').forEach(a=>{if(/shSampleCsv/.test(a.getAttribute('onclick')||''))a.remove()})};
 }
+// 12/11 Henry：訂單列表太寬、明細在下面不好比對 → 左邊精簡列表（訂單/時間/客人/件數/金額/狀態），右邊固定顯示點選訂單的明細
+function shLayout(sc){
+ if(!document.getElementById('shSplitCss')){const st=document.createElement('style');st.id='shSplitCss';st.textContent=`
+  .shSplit{display:grid;grid-template-columns:minmax(440px,38%) 1fr;gap:14px;align-items:start}
+  .shSplit>.shLeft{padding:0;overflow:auto;max-height:calc(100vh - 150px);margin:0}
+  .shSplit>.shLeft table th:nth-child(4),.shSplit>.shLeft table td:nth-child(4),
+  .shSplit>.shLeft table th:nth-child(7),.shSplit>.shLeft table td:nth-child(7),
+  .shSplit>.shLeft table th:nth-child(9),.shSplit>.shLeft table td:nth-child(9),
+  .shSplit>.shLeft table th:nth-child(10),.shSplit>.shLeft table td:nth-child(10){display:none}
+  .shSplit>.shLeft thead th{position:sticky;top:0;z-index:2;background:#f3f5f9}
+  .shSplit .shRight{position:sticky;top:8px;max-height:calc(100vh - 110px);overflow:auto}
+  .shSplit .shRight>.card{margin-top:0!important}
+  .shSplit .shRight h3{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+  @media (max-width:1100px){.shSplit{grid-template-columns:1fr}.shSplit .shRight{position:static;max-height:none}}`;document.head.appendChild(st)}
+ const list=[...shopBody.children].find(c=>c.classList.contains('card')&&c.querySelector('thead th')&&/^訂單/.test(c.querySelector('thead th').textContent.trim()));if(!list)return;
+ const nx=list.nextElementSibling,det=nx&&nx.classList.contains('card')&&nx.querySelector('h3')?nx:null;
+ const wrap=document.createElement('div');wrap.className='shSplit';list.before(wrap);list.classList.add('shLeft');wrap.appendChild(list);
+ const right=document.createElement('div');right.className='shRight';wrap.appendChild(right);
+ if(det){right.appendChild(det);const o=SHO.find(x=>x.no===SHCUR),h=det.querySelector('h3');
+  if(o&&h){const b=[];if(o.st==='待出貨'||o.st==='部分出貨')b.push(`<button class="btn sm" onclick="shShip('${o.no}')">手動出貨</button>`);if(o.ded.length)b.push(`<button class="btn sm" onclick="shRet('${o.no}')">退貨</button>`);
+   h.insertAdjacentHTML('beforeend',`<span class="muted" style="font-size:13px;font-weight:400">${o.date}・${esc(o.ship)}・${esc(o.pay)}</span><span style="flex:1"></span>${b.join(' ')}`)}}
+ else right.innerHTML='<div class="card muted" style="text-align:center;padding:40px">點左邊的訂單看明細</div>';
+ if(sc){list.scrollTop=sc[0]||0}
+ const on=list.querySelector('tbody tr[style*="pri-weak"]');if(on&&!sc?.[0])on.scrollIntoView({block:'nearest'})}
 function shRow(o,st){const c=String(o.date||'').match(/^(\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2})(:\d{2})?\s*([+-]\d{2})?:?(\d{2})?/);
  return {no:o.no,created:c?`${c[1]}T${c[2]}${c[3]||':00'}${c[4]||'+08'}:${c[5]||'00'}`:null,cust:o.cust,pay:o.pay,ful:o.ful,ship:o.ship,total:o.total,st,info:o.info||null,
   lines:o.lines.map(l=>({sku:l.sku,name:l.name,q:l.q,price:l.price,lf:l.lf,bc:l.k?l.k.bc:null}))}}
@@ -5306,7 +5332,7 @@ async function boot(){
   meName.textContent=me.name;meRole.textContent=me.role;
   applyUserOverrides();applyHomeOverrides();applyPoOverrides();applyInvOverrides();applyHrOverrides();applyHr2Overrides();applyHr3Overrides();applyHr4Overrides();applyHr5Overrides();applyPosOverrides();applySalesOverrides();applyRptOverrides();applyStockQOverrides();applyMobileOverrides();applyDlOverrides();applyLoanOverrides();applyEcpayOverrides();applyArOverrides();applyCtOverrides();applyTblFOverrides();applyImpOverrides();applyTagOverrides();applyInvRptOverrides();applyHelpOverrides();applyPosWindow();applyPromoOverrides();applyNavCollapse();
   const REAL=['home','products','detail','stores','store','users','acct','shop','sales','reports','stockq','mobile','import','dealer','loan','ecpay','ar','hr','hrsch','hratt','hrreq','hrset','hrpay','tag','invrpt','ivpsi','ivavail','ivhist','ivstruct','promo'];let curPg='home';const tag=()=>{demoTag.style.display=REAL.includes(curPg)||curPg==='inv'?'none':''};
-  const _go=go;go=function(p){_go(p);curPg=p;tag();if(p==='acct'&&!acctFrame.src)acctFrame.src='acct.html?v=12112028'};const _di=drawInv;drawInv=function(){_di();tag()};
+  const _go=go;go=function(p){_go(p);curPg=p;tag();if(p==='acct'&&!acctFrame.src)acctFrame.src='acct.html?v=12112034'};const _di=drawInv;drawInv=function(){_di();tag()};
   login.style.display='none';window.__booted=1;window.__booting=0;try{sessGuard()}catch(e){console.warn(e)}
  }catch(e){window.__booting=0;console.error(e);login.style.display='flex';lgErr.textContent='讀取資料失敗：'+(e.message||e)}
 }
