@@ -1305,7 +1305,7 @@ function renderList(){const q=fq.value.trim().toLowerCase(),b=fb.value,c=fc.valu
  pcount.textContent=`顯示 ${L.length} 款、${L.reduce((a,p)=>a+nB(p),0).toLocaleString()} 個條碼（12/7 匯入 TAION 貨品資料：共 ${P.length} 款、${P.reduce((a,p)=>a+nB(p),0).toLocaleString()} 個條碼）`}
 let cur,curC=0;
 function imgOf(p,ci){const c=p.colors[ci]||[];const k=String(c[0]||'').replace(/[^A-Za-z0-9-]/g,'')||String(c[1]||'X').replace(/[^A-Za-z0-9-]/g,'');return p.img?`img/${p.code}_${k}.jpg`:''}
-function picOf(p,ci,big){const u=imgOf(p,ci),fb=ic(p.cat,(p.colors[ci]||[])[2]);return u?`<img src="${u}" style="max-width:100%;max-height:${big?'100%':'44px'};object-fit:contain" onerror="this.outerHTML=this.dataset.fb" data-fb='${fb.replace(/'/g,'&#39;')}'>`:(p.st==='nophoto'?'<span class="muted" style="font-size:10px">無圖</span>':fb)}
+function picOf(p,ci,big){const u=imgOf(p,ci),fb=ic(p.cat,(p.colors[ci]||[])[2]);return u?`<img loading="lazy" decoding="async" src="${u}" style="max-width:100%;max-height:${big?'100%':'44px'};object-fit:contain" onerror="this.outerHTML=this.dataset.fb" data-fb='${fb.replace(/'/g,'&#39;')}'>`:(p.st==='nophoto'?'<span class="muted" style="font-size:10px">無圖</span>':fb)}
 function nB(p){return p.b?p.b.flat().filter(Boolean).length:p.colors.length*p.sizes.length}
 function bc(p,ci,si){if(p.b)return p.b[ci][si]||'';let s=(p.brand==='TAION'?'457369':'471800')+String((p.code.length*7919+ci*131+si*17)%1000000).padStart(6,'0');let t=0;for(let i=0;i<12;i++)t+=(+s[i])*(i%2?3:1);return s+((10-t%10)%10)}
 function openP(code){cur=P.find(p=>p.code===code);curC=0;drawP();go('detail')}
@@ -5273,7 +5273,7 @@ async function boot(){
   meName.textContent=me.name;meRole.textContent=me.role;
   applyUserOverrides();applyHomeOverrides();applyPoOverrides();applyInvOverrides();applyHrOverrides();applyHr2Overrides();applyHr3Overrides();applyHr4Overrides();applyHr5Overrides();applyPosOverrides();applySalesOverrides();applyRptOverrides();applyStockQOverrides();applyMobileOverrides();applyDlOverrides();applyLoanOverrides();applyEcpayOverrides();applyArOverrides();applyCtOverrides();applyTblFOverrides();applyImpOverrides();applyTagOverrides();applyInvRptOverrides();applyHelpOverrides();applyPosWindow();applyPromoOverrides();applyNavCollapse();
   const REAL=['home','products','detail','stores','store','users','acct','shop','sales','reports','stockq','mobile','import','dealer','loan','ecpay','ar','hr','hrsch','hratt','hrreq','hrset','hrpay','tag','invrpt','ivpsi','ivavail','ivhist','ivstruct','promo'];let curPg='home';const tag=()=>{demoTag.style.display=REAL.includes(curPg)||curPg==='inv'?'none':''};
-  const _go=go;go=function(p){_go(p);curPg=p;tag();if(p==='acct'&&!acctFrame.src)acctFrame.src='acct.html?v=12111701'};const _di=drawInv;drawInv=function(){_di();tag()};
+  const _go=go;go=function(p){_go(p);curPg=p;tag();if(p==='acct'&&!acctFrame.src)acctFrame.src='acct.html?v=12111706'};const _di=drawInv;drawInv=function(){_di();tag()};
   login.style.display='none';window.__booted=1;window.__booting=0;try{sessGuard()}catch(e){console.warn(e)}
  }catch(e){window.__booting=0;console.error(e);login.style.display='flex';lgErr.textContent='讀取資料失敗：'+(e.message||e)}
 }
