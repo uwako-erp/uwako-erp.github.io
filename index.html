@@ -2917,9 +2917,12 @@ function tfMenuOut(e){const m=document.getElementById('tfM');if(m&&!m.contains(e
 // 表頭按右鍵（仿日曜）：清空排序／設置顯示列／全部顯示／默認顯示
 function tfMenu(e,tb){tfMenuClose();if(!tb.__tf)return;const {key,opt}=tb.__tf,redraw=()=>{tblF(tb,key,opt);if(tb.__upd)tb.__upd()};
  const m=document.createElement('div');m.id='tfM';
- m.style.cssText=`position:fixed;z-index:9550;left:${Math.max(4,Math.min(e.clientX,innerWidth-230))}px;top:${Math.max(4,Math.min(e.clientY,innerHeight-190))}px;width:220px;background:#fff;border:1px solid var(--line);border-radius:8px;box-shadow:0 8px 28px #0003;padding:4px 0;font-size:13.5px;font-weight:400;color:#1c2333;text-align:left`;
- [['清空排序',()=>{delete TFS[key];redraw()}],['設置顯示列…',()=>tfColDlg(tb)],['全部顯示',()=>{localStorage.removeItem('tfc|'+key);redraw()}],['默認顯示（清排序／篩選／隱藏）',()=>{delete TF[key];delete TFS[key];localStorage.removeItem('tfc|'+key);redraw()}]].forEach(([t,f],k)=>{
-  const d=document.createElement('div');d.textContent=t;d.style.cssText='padding:7px 14px;cursor:pointer'+(k===2?';border-top:1px solid var(--line)':'');
+ m.style.cssText=`position:fixed;z-index:9550;left:${Math.max(4,Math.min(e.clientX,innerWidth-230))}px;top:${Math.max(4,Math.min(e.clientY,innerHeight-270))}px;width:220px;background:#fff;border:1px solid var(--line);border-radius:8px;box-shadow:0 8px 28px #0003;padding:4px 0;font-size:13.5px;font-weight:400;color:#1c2333;text-align:left`;
+ const rz=tb.__rz,lk=rz&&localStorage.getItem('tfl|'+rz)==='1';
+ [['清空排序',()=>{delete TFS[key];redraw()}],['設置顯示列…',()=>tfColDlg(tb)],['全部顯示',()=>{localStorage.removeItem('tfc|'+key);redraw()}],['默認顯示（清排序／篩選／隱藏）',()=>{delete TF[key];delete TFS[key];localStorage.removeItem('tfc|'+key);redraw()}],
+  ...(rz?[[lk?'🔓 解除欄寬鎖定':'🔒 鎖定欄寬',()=>{if(lk)localStorage.removeItem('tfl|'+rz);else localStorage.setItem('tfl|'+rz,'1');tfResizable(tb,rz)}],
+   ['↺ 重設欄寬',()=>{localStorage.removeItem('tfw|'+rz);localStorage.removeItem('tfl|'+rz);tfRzReset(tb);tfResizable(tb,rz)}]]:[])].forEach(([t,f],k)=>{
+  const d=document.createElement('div');d.textContent=t;d.style.cssText='padding:7px 14px;cursor:pointer'+(k===2||k===4?';border-top:1px solid var(--line)':'');
   d.onmouseover=()=>d.style.background='#eef3fb';d.onmouseout=()=>d.style.background='';d.onclick=()=>{tfMenuClose();f()};m.appendChild(d)});
  document.body.appendChild(m);setTimeout(()=>document.addEventListener('mousedown',tfMenuOut,true),0)}
 // 「設置顯示列」視窗：列名＋顯示/隱藏勾選、全部顯示／全部隱藏、查找列
@@ -3005,16 +3008,20 @@ function tfOK(){const {tb,i}=TFP,{key,opt}=tb.__tf,F=TF[key]=TF[key]||{};
  if(TFP.sel.size>=TFP.vals.length)delete F[i];else F[i]=[...TFP.sel];
  if(!Object.keys(F).length)delete TF[key];tfClose();tblF(tb,key,opt)}
 
+// 重設欄寬：清掉固定寬度，回到自動寬度
+function tfRzReset(tb){tb.style.tableLayout='';tb.style.width='';tb.classList.remove('tfFix');[...tb.tHead.rows[0].cells].forEach(th=>{th.style.width='';th.querySelectorAll('.tfRz').forEach(x=>x.remove())})}
 // 欄位分隔線＋拖拉調整欄寬（寬度記在這台電腦 localStorage）。要在表頭 ▾ 加完之後呼叫
 function tfResizable(tb,key){try{if(!tb||!tb.tHead||!tb.tHead.rows[0])return;
  const ths=[...tb.tHead.rows[0].cells],sk='tfw|'+key;let sv={};try{sv=JSON.parse(localStorage.getItem(sk)||'{}')}catch(e){}
  if(!ths.some(t=>t.offsetWidth>0))return;
+ tb.__rz=key;const lk=localStorage.getItem('tfl|'+key)==='1';ths.forEach(th=>th.querySelectorAll('.tfRz').forEach(x=>x.remove()));
  const ws=ths.map((t,i)=>t.offsetWidth?(sv[i]||t.offsetWidth):0);
  tb.style.tableLayout='fixed';tb.classList.add('tfFix');tb.style.minWidth='0';
  const upd=tb.__upd=()=>{tb.style.width=ws.reduce((a,b,j)=>a+(ths[j]&&ths[j].style.display==='none'?0:b),0)+'px'};
  ths.forEach((th,i)=>{if(!ws[i])return;th.style.width=ws[i]+'px';th.style.boxSizing='border-box';
   if(getComputedStyle(th).position==='static')th.style.position='relative';
   th.style.borderRight='1px solid #cdd4e2';
+  if(lk)return;
   const h=document.createElement('span');h.className='tfRz';h.title='左右拖拉調整欄寬';
   h.onmousedown=e=>{e.preventDefault();e.stopPropagation();const x0=e.clientX,w0=ws[i];
    const mv=ev=>{ws[i]=Math.max(36,w0+ev.clientX-x0);th.style.width=ws[i]+'px';upd()};
@@ -5601,7 +5608,7 @@ async function boot(){
   meName.textContent=me.name;meRole.textContent=me.role;
   applyUserOverrides();applyHomeOverrides();applyPoOverrides();applyInvOverrides();applyHrOverrides();applyHr2Overrides();applyHr3Overrides();applyHr4Overrides();applyHr5Overrides();applyPosOverrides();applySalesOverrides();applyRptOverrides();applyStockQOverrides();applyMobileOverrides();applyDlOverrides();applyLoanOverrides();applyEcpayOverrides();applyArOverrides();applyCtOverrides();applyTblFOverrides();applyImpOverrides();applyTagOverrides();applyInvRptOverrides();applyHelpOverrides();applyPosWindow();applyPromoOverrides();applyNavCollapse();
   const REAL=['home','products','detail','stores','store','users','acct','shop','sales','reports','stockq','mobile','import','dealer','loan','ecpay','ar','hr','hrsch','hratt','hrreq','hrset','hrpay','tag','invrpt','ivpsi','ivavail','ivhist','ivstruct','promo'];let curPg='home';const tag=()=>{demoTag.style.display=REAL.includes(curPg)||curPg==='inv'?'none':''};
-  const _go=go;go=function(p){_go(p);curPg=p;tag();if(p==='acct'&&!acctFrame.src)acctFrame.src='acct.html?v=12121849'};const _di=drawInv;drawInv=function(){_di();tag()};
+  const _go=go;go=function(p){_go(p);curPg=p;tag();if(p==='acct'&&!acctFrame.src)acctFrame.src='acct.html?v=12121853'};const _di=drawInv;drawInv=function(){_di();tag()};
   login.style.display='none';window.__booted=1;window.__booting=0;try{sessGuard()}catch(e){console.warn(e)}
  }catch(e){window.__booting=0;console.error(e);login.style.display='flex';lgErr.textContent='讀取資料失敗：'+(e.message||e)}
 }
