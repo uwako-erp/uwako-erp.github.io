@@ -2981,6 +2981,27 @@ function applyTblFOverrides(){
   const gt=[...nav.querySelectorAll('.grp')].find(x=>x.textContent.trim()==='工具')||g;
   const gr=document.createElement('div');gr.className='grp grp-retail';gr.textContent='零售管理';nav.insertBefore(gr,gt);
   [nav.querySelector('a[onclick*="openPOS"]'),...['sales','shop','salesEC','dealer'].map(p=>nav.querySelector(`a[data-p="${p}"]`))].forEach(a=>{if(a)nav.insertBefore(a,gt)})})();
+ // 12/12 Henry：採購、收貨頁照 Shopify 訂單頁排——左邊單據列表、右邊固定顯示點選單據的明細
+ (()=>{const _ds=drawInv;drawInv=function(){
+   const on=invType==='採購'||invType==='收貨';
+   if(on&&!DOCS.some(d=>d.type===invType&&d.no===curDoc)){const f=DOCS.find(d=>d.type===invType&&invDir(d));if(f)curDoc=f.no}
+   const lc=document.getElementById('invList')?.closest('.card'),pv=document.getElementById('invPrev');
+   if(lc&&pv&&!document.getElementById('invSplit')){
+    const st=document.createElement('style');st.textContent=`
+     #invSplit.on{display:grid;grid-template-columns:minmax(500px,42%) 1fr;gap:14px;align-items:start}
+     #invSplit.on>.card{margin:0!important;overflow:auto!important;max-height:calc(100vh - 190px)}
+     #invSplit.on>.card>div{min-height:0!important}
+     #invSplit.on #invList th:nth-child(4),#invSplit.on #invList td:nth-child(4),
+     #invSplit.on #invList th:nth-child(6),#invSplit.on #invList td:nth-child(6){display:none}
+     #invSplit.on #invList thead th{position:sticky;top:0;z-index:2;background:#f3f5f9}
+     #invSplit.on>#invPrev{position:sticky;top:8px;max-height:calc(100vh - 110px);overflow:auto}
+     #invSplit.on>#invPrev>.card{margin-top:0!important}
+     #invSplit.on>#invPrev [style*="repeat(6,1fr)"]{grid-template-columns:repeat(3,1fr)!important}
+     @media (max-width:1100px){#invSplit.on{display:block}#invSplit.on>.card{max-height:none;margin-bottom:14px!important}#invSplit.on>#invPrev{position:static;max-height:none}}`;
+    document.head.appendChild(st);
+    const w=document.createElement('div');w.id='invSplit';lc.before(w);w.appendChild(lc);w.appendChild(pv)}
+   const w=document.getElementById('invSplit');if(w)w.classList.toggle('on',on);
+   _ds.apply(this,arguments)}})();
  // 單據列表（採購／收貨／調撥／補貨／入庫／出庫／盤點）
  const _di=drawInv;drawInv=function(){_di.apply(this,arguments);const tb=document.getElementById('invList');if(!tb||!tb.tHead)return;
   const key='inv|'+invType;
@@ -5501,7 +5522,7 @@ async function boot(){
   meName.textContent=me.name;meRole.textContent=me.role;
   applyUserOverrides();applyHomeOverrides();applyPoOverrides();applyInvOverrides();applyHrOverrides();applyHr2Overrides();applyHr3Overrides();applyHr4Overrides();applyHr5Overrides();applyPosOverrides();applySalesOverrides();applyRptOverrides();applyStockQOverrides();applyMobileOverrides();applyDlOverrides();applyLoanOverrides();applyEcpayOverrides();applyArOverrides();applyCtOverrides();applyTblFOverrides();applyImpOverrides();applyTagOverrides();applyInvRptOverrides();applyHelpOverrides();applyPosWindow();applyPromoOverrides();applyNavCollapse();
   const REAL=['home','products','detail','stores','store','users','acct','shop','sales','reports','stockq','mobile','import','dealer','loan','ecpay','ar','hr','hrsch','hratt','hrreq','hrset','hrpay','tag','invrpt','ivpsi','ivavail','ivhist','ivstruct','promo'];let curPg='home';const tag=()=>{demoTag.style.display=REAL.includes(curPg)||curPg==='inv'?'none':''};
-  const _go=go;go=function(p){_go(p);curPg=p;tag();if(p==='acct'&&!acctFrame.src)acctFrame.src='acct.html?v=12121003'};const _di=drawInv;drawInv=function(){_di();tag()};
+  const _go=go;go=function(p){_go(p);curPg=p;tag();if(p==='acct'&&!acctFrame.src)acctFrame.src='acct.html?v=12121831'};const _di=drawInv;drawInv=function(){_di();tag()};
   login.style.display='none';window.__booted=1;window.__booting=0;try{sessGuard()}catch(e){console.warn(e)}
  }catch(e){window.__booting=0;console.error(e);login.style.display='flex';lgErr.textContent='讀取資料失敗：'+(e.message||e)}
 }
