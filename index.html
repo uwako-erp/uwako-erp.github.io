@@ -2495,7 +2495,7 @@ async function shSync(days){const b=document.getElementById('shSyncBtn');if(b){b
  finally{const b2=document.getElementById('shSyncBtn');if(b2){b2.disabled=false;b2.textContent='🔄 從 Shopify 同步'}}}
 // 同步安全規則（12/12）：API 同步時
 // 1. 品項已退貨（returned）不扣；2. 客人申請退貨／已退貨的單，ERP 沒有就先不匯入；3. ERP 沒有、Shopify 卻已出貨的舊單 → 不自動扣，列出來給人確認
-{const _pl=shPlan;shPlan=function(o){const ex=SHO.find(x=>x.no===o.no)||SHDONE.has(o.no),rs=(o.info||{}).ret_status||'';
+window.addEventListener('load',()=>{const _pl=shPlan;shPlan=function(o){const ex=SHO.find(x=>x.no===o.no)||SHDONE.has(o.no),rs=(o.info||{}).ret_status||'';
  if(SHDONE.has(o.no))return {a:'skip',t:'日曜已入帳，略過',c:'gray'};
  if(SHPV&&SHPV.sync){
   if(rs&&!ex)return {a:'skip',t:`⚠ 客人${rs}，ERP 沒有這張 → 先不匯入（要匯請用 CSV 個別處理）`,c:'warn'};
@@ -2503,8 +2503,8 @@ async function shSync(days){const b=document.getElementById('shSyncBtn');if(b){b
   if(!ex&&(o.ful==='fulfilled'||o.ful==='partial'))return {a:'skip',t:'⚠ ERP 沒有這張，但 Shopify 已出貨 → 不自動扣庫存，請確認後再處理',c:'warn'};}
  // 有已退貨品項：只把還在的「已出貨」品項當出貨（shShipped 是 const，改傳整理過的訂單）
  if(o.lines.some(l=>l.lf==='returned'))return _pl({...o,ful:'partial',lines:o.lines.filter(l=>l.lf!=='returned')});
- return _pl(o)}}
-{const _ld=shLoad;shLoad=function(text,name){_ld(text,name);if(SHPV&&/^Shopify 同步/.test(name||'')){SHPV.sync=1;drawShPv()}}}
+ return _pl(o)}});
+window.addEventListener('load',()=>{const _ld=shLoad;shLoad=function(text,name){_ld(text,name);if(SHPV&&/^Shopify 同步/.test(name||'')){SHPV.sync=1;drawShPv()}}});
 // ===== 銷售單（12/9）：日曜匯入、POS、電商的銷售全部在這裡查 =====
 let SAL=null,SALCUR=null,SALL={},SALCH='門市',SALSEL=new Set();
 function applySalesOverrides(){
@@ -5502,7 +5502,7 @@ async function boot(){
   meName.textContent=me.name;meRole.textContent=me.role;
   applyUserOverrides();applyHomeOverrides();applyPoOverrides();applyInvOverrides();applyHrOverrides();applyHr2Overrides();applyHr3Overrides();applyHr4Overrides();applyHr5Overrides();applyPosOverrides();applySalesOverrides();applyRptOverrides();applyStockQOverrides();applyMobileOverrides();applyDlOverrides();applyLoanOverrides();applyEcpayOverrides();applyArOverrides();applyCtOverrides();applyTblFOverrides();applyImpOverrides();applyTagOverrides();applyInvRptOverrides();applyHelpOverrides();applyPosWindow();applyPromoOverrides();applyNavCollapse();
   const REAL=['home','products','detail','stores','store','users','acct','shop','sales','reports','stockq','mobile','import','dealer','loan','ecpay','ar','hr','hrsch','hratt','hrreq','hrset','hrpay','tag','invrpt','ivpsi','ivavail','ivhist','ivstruct','promo'];let curPg='home';const tag=()=>{demoTag.style.display=REAL.includes(curPg)||curPg==='inv'?'none':''};
-  const _go=go;go=function(p){_go(p);curPg=p;tag();if(p==='acct'&&!acctFrame.src)acctFrame.src='acct.html?v=12121000'};const _di=drawInv;drawInv=function(){_di();tag()};
+  const _go=go;go=function(p){_go(p);curPg=p;tag();if(p==='acct'&&!acctFrame.src)acctFrame.src='acct.html?v=12121001'};const _di=drawInv;drawInv=function(){_di();tag()};
   login.style.display='none';window.__booted=1;window.__booting=0;try{sessGuard()}catch(e){console.warn(e)}
  }catch(e){window.__booting=0;console.error(e);login.style.display='flex';lgErr.textContent='讀取資料失敗：'+(e.message||e)}
 }
