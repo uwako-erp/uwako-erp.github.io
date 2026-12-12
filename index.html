@@ -2968,7 +2968,10 @@ function tblF(tb,key,opt){if(!tb||!tb.tHead)return;opt=opt||{};tb.__tf={key,opt}
   [...ft.cells].forEach((c,i)=>{if(c.dataset.tf0==null)c.dataset.tf0=c.innerHTML;if(!on){c.innerHTML=c.dataset.tf0;return}
    const o=tfTxt({innerText:c.dataset.tf0.replace(/<[^>]+>/g,'')});if(/^合計/.test(o)){c.innerHTML='合計（篩選後）';return}
    if(!tfNum(o)||o==='')return;const s=R.filter(r=>r.style.display!=='none').reduce((a,r)=>{const t=tfTxt(r.cells[i]).replace(/[,$ ]/g,'');return a+(isNaN(+t)?0:+t)},0);const v=Math.round(s).toLocaleString();c.textContent=/\$/.test(o)?(s<0?'-$'+v.replace('-',''):'$'+v):v})}
+ tfResizable(tb,'T|'+key);
  if(opt.after)opt.after(v,R.length,Object.keys(F).length)}
+// 換頁後（原本被隱藏的頁面）補上欄寬拖拉
+function tfRzAll(){document.querySelectorAll('table').forEach(t=>{if(t.__tf&&t.tHead&&t.offsetWidth>0&&!t.tHead.querySelector('.tfRz')&&localStorage.getItem('tfl|T|'+t.__tf.key)!=='1')tfResizable(t,'T|'+t.__tf.key)})}
 // 單據列表自動合計列：表頭是件數／數量／金額這類的欄位加總，固定在表格底部；要在 tblF 之前呼叫（篩選時 tblF 會依看得到的列重算）
 const TF_SUM=/^(件數|數量|盤點數|申請數|配貨數|實盤數|帳面數|差異|已收|未交|已交|金額|吊牌金額|結算金額|實收|折前|折後|外幣金額|總金額|成本金額)/;
 function tfFoot(tb,re){if(!tb||!tb.tHead||!tb.tBodies[0])return;re=re||TF_SUM;if(tb.tFoot)tb.tFoot.remove();
@@ -3014,6 +3017,7 @@ function tfRzReset(tb){tb.style.tableLayout='';tb.style.width='';tb.classList.re
 function tfResizable(tb,key){try{if(!tb||!tb.tHead||!tb.tHead.rows[0])return;
  const ths=[...tb.tHead.rows[0].cells],sk='tfw|'+key;let sv={};try{sv=JSON.parse(localStorage.getItem(sk)||'{}')}catch(e){}
  if(!ths.some(t=>t.offsetWidth>0))return;
+ if(!Object.keys(sv).length){tb.style.tableLayout='';tb.style.width='';tb.classList.remove('tfFix');ths.forEach(t=>t.style.width='')}
  tb.__rz=key;const lk=localStorage.getItem('tfl|'+key)==='1';ths.forEach(th=>th.querySelectorAll('.tfRz').forEach(x=>x.remove()));
  const ws=ths.map((t,i)=>t.offsetWidth?(sv[i]||t.offsetWidth):0);
  tb.style.tableLayout='fixed';tb.classList.add('tfFix');tb.style.minWidth='0';
@@ -3031,6 +3035,7 @@ function tfResizable(tb,key){try{if(!tb||!tb.tHead||!tb.tHead.rows[0])return;
   h.onclick=e=>e.stopPropagation();th.appendChild(h)});
  upd()}catch(e){console.warn('tfResizable',e)}}
 function applyTblFOverrides(){
+ if(typeof go==='function'){const _g=go;go=function(){const r=_g.apply(this,arguments);setTimeout(tfRzAll,80);return r}}
  // 左側選單：「主檔」整組（商品主檔、商品匯入、倉庫／櫃點）移到 Shopify 訂單之後、「系統」之前
  (()=>{const nav=document.getElementById('nav');if(!nav)return;const G=[...nav.querySelectorAll('.grp')];
   const gm=G.find(g=>g.textContent.trim()==='主檔'),gs=G.find(g=>g.textContent.trim()==='系統');if(!gm)return;
@@ -3094,8 +3099,6 @@ function applyTblFOverrides(){
   // 單據內的商品明細表（逐筆／矩陣）也加篩選；detT 自己有篩選，不重複加
   document.querySelectorAll('#p-inv table').forEach((t,k)=>{try{if(t===tb||t.id==='detT'||!t.tHead||!t.tHead.rows[0]||!t.tBodies[0])return;
    tblF(t,'invd|'+invType+'|'+(typeof prevMode!=='undefined'?prevMode:'')+'|'+t.tHead.rows[0].cells.length,{skip:th=>/^(操作|刪除)$/.test(th.textContent.trim())})}catch(e){console.warn('invd tblF',e)}});
-  if(invType==='採購'||invType==='收貨'){tfResizable(tb,'L|'+invType);
-   document.querySelectorAll('#invPrev .card>div>table').forEach(t=>tfResizable(t,'D|'+invType+'|'+(t.tHead&&t.tHead.rows[0]?t.tHead.rows[0].cells.length:0)+'|'+(typeof prevMode!=='undefined'?prevMode:'')))}
   // 表頭全選：只勾畫面上看得到的單
   const all=tb.tHead.querySelector('input[type=checkbox]');
   if(all){const vis=tfRows(tb).filter(r=>r.style.display!=='none').map(r=>(r.cells[1]?.innerText||'').trim()).filter(Boolean);all.checked=vis.length>0&&vis.every(no=>SEL.has(no))}
@@ -5608,7 +5611,7 @@ async function boot(){
   meName.textContent=me.name;meRole.textContent=me.role;
   applyUserOverrides();applyHomeOverrides();applyPoOverrides();applyInvOverrides();applyHrOverrides();applyHr2Overrides();applyHr3Overrides();applyHr4Overrides();applyHr5Overrides();applyPosOverrides();applySalesOverrides();applyRptOverrides();applyStockQOverrides();applyMobileOverrides();applyDlOverrides();applyLoanOverrides();applyEcpayOverrides();applyArOverrides();applyCtOverrides();applyTblFOverrides();applyImpOverrides();applyTagOverrides();applyInvRptOverrides();applyHelpOverrides();applyPosWindow();applyPromoOverrides();applyNavCollapse();
   const REAL=['home','products','detail','stores','store','users','acct','shop','sales','reports','stockq','mobile','import','dealer','loan','ecpay','ar','hr','hrsch','hratt','hrreq','hrset','hrpay','tag','invrpt','ivpsi','ivavail','ivhist','ivstruct','promo'];let curPg='home';const tag=()=>{demoTag.style.display=REAL.includes(curPg)||curPg==='inv'?'none':''};
-  const _go=go;go=function(p){_go(p);curPg=p;tag();if(p==='acct'&&!acctFrame.src)acctFrame.src='acct.html?v=12121853'};const _di=drawInv;drawInv=function(){_di();tag()};
+  const _go=go;go=function(p){_go(p);curPg=p;tag();if(p==='acct'&&!acctFrame.src)acctFrame.src='acct.html?v=12121854'};const _di=drawInv;drawInv=function(){_di();tag()};
   login.style.display='none';window.__booted=1;window.__booting=0;try{sessGuard()}catch(e){console.warn(e)}
  }catch(e){window.__booting=0;console.error(e);login.style.display='flex';lgErr.textContent='讀取資料失敗：'+(e.message||e)}
 }
