@@ -2994,6 +2994,15 @@ function applyTblFOverrides(){
      #invSplit.on #invList th:nth-child(4),#invSplit.on #invList td:nth-child(4),
      #invSplit.on #invList th:nth-child(6),#invSplit.on #invList td:nth-child(6){display:none}
      #invSplit.on #invList thead th{position:sticky;top:0;z-index:2;background:#f3f5f9}
+     #invSplit.on #invList th,#invSplit.on #invList td{padding:7px 5px;font-size:12.5px;white-space:nowrap}
+     #invSplit.on #invList .tfB{font-size:1.4em!important;padding:0 1px!important}
+     #invSplit.on #invList th:last-child,#invSplit.on #invList td:last-child{width:auto!important}
+     #invSplit.on #invList td:nth-child(5){max-width:84px;overflow:hidden;text-overflow:ellipsis}
+     #invSplit.on #invList .pill{white-space:nowrap;padding:2px 7px;font-size:11.5px}
+     #invSplit.on>#invPrev .card>div>table{width:auto;min-width:100%}
+     #invSplit.on>#invPrev .card>div>table th,#invSplit.on>#invPrev .card>div>table td{white-space:nowrap}
+     #invSplit.on>#invPrev .card>div>table td:nth-child(3){white-space:normal;min-width:200px}
+     #invSplit.bcHide>#invPrev .bc{display:none}
      #invSplit.on>#invPrev{position:sticky;top:8px;max-height:calc(100vh - 110px);overflow:auto}
      #invSplit.on>#invPrev>.card{margin-top:0!important}
      #invSplit.on>#invPrev [style*="repeat(6,1fr)"]{grid-template-columns:repeat(3,1fr)!important}
@@ -3001,15 +3010,23 @@ function applyTblFOverrides(){
     document.head.appendChild(st);
     const w=document.createElement('div');w.id='invSplit';lc.before(w);w.appendChild(lc);w.appendChild(pv)}
    const w=document.getElementById('invSplit');if(w)w.classList.toggle('on',on);
-   _ds.apply(this,arguments)}})();
+   _ds.apply(this,arguments);
+   // 條碼欄可隱藏（不刪除）：預設隱藏，預覽標題列有開關，記在這台電腦
+   if(on&&w){const hide=localStorage.getItem('invBcShow')!=='1';w.classList.toggle('bcHide',hide);
+    const t=pv.querySelector('.card>div>table');
+    if(t){const ths=t.tHead?[...t.tHead.rows[0].cells]:[],bi=ths.findIndex(h=>/^條碼/.test(h.textContent.trim()));
+     if(bi>=0)[...t.rows].forEach(r=>{if(r.cells[bi]&&r.cells.length===ths.length)r.cells[bi].classList.add('bc')})}
+    const hd=pv.querySelector('.card>div'),bt=hd&&[...hd.querySelectorAll('button')].find(b=>/列印/.test(b.textContent));
+    if(bt&&!hd.querySelector('.bcTog'))bt.insertAdjacentHTML('beforebegin',`<button class="btn sm bcTog" onclick="invBcTog()">${hide?'顯示條碼':'隱藏條碼'}</button>`)}}})();
+ window.invBcTog=function(){localStorage.setItem('invBcShow',localStorage.getItem('invBcShow')==='1'?'0':'1');drawInv()};
  // 單據列表（採購／收貨／調撥／補貨／入庫／出庫／盤點）
  const _di=drawInv;drawInv=function(){_di.apply(this,arguments);const tb=document.getElementById('invList');if(!tb||!tb.tHead)return;
   const key='inv|'+invType;
   tfFoot(tb);tblF(tb,key,{skip:th=>/刪除|反審核/.test(th.textContent),after:(v,n,f)=>{const el=document.getElementById('invListN');if(!el)return;el.querySelector('.tfInfo')?.remove();
    if(f){const s=document.createElement('span');s.className='tfInfo';s.innerHTML=` <b style="color:var(--pri)">已篩選 ${f} 欄，顯示 ${v}／${n} 張</b> <a class="rg" onclick="tfClear('${key}')">清除篩選</a>`;el.appendChild(s)}}});
   // 單據內的商品明細表（逐筆／矩陣）也加篩選；detT 自己有篩選，不重複加
-  document.querySelectorAll('#p-inv table').forEach((t,k)=>{if(t===tb||t.id==='detT'||!t.tHead||!t.tBodies[0])return;
-   tblF(t,'invd|'+invType+'|'+(typeof prevMode!=='undefined'?prevMode:'')+'|'+t.tHead.rows[0].cells.length,{skip:th=>/^(操作|刪除)$/.test(th.textContent.trim())})});
+  document.querySelectorAll('#p-inv table').forEach((t,k)=>{try{if(t===tb||t.id==='detT'||!t.tHead||!t.tHead.rows[0]||!t.tBodies[0])return;
+   tblF(t,'invd|'+invType+'|'+(typeof prevMode!=='undefined'?prevMode:'')+'|'+t.tHead.rows[0].cells.length,{skip:th=>/^(操作|刪除)$/.test(th.textContent.trim())})}catch(e){console.warn('invd tblF',e)}});
   // 表頭全選：只勾畫面上看得到的單
   const all=tb.tHead.querySelector('input[type=checkbox]');
   if(all){const vis=tfRows(tb).filter(r=>r.style.display!=='none').map(r=>(r.cells[1]?.innerText||'').trim()).filter(Boolean);all.checked=vis.length>0&&vis.every(no=>SEL.has(no))}
@@ -5522,7 +5539,7 @@ async function boot(){
   meName.textContent=me.name;meRole.textContent=me.role;
   applyUserOverrides();applyHomeOverrides();applyPoOverrides();applyInvOverrides();applyHrOverrides();applyHr2Overrides();applyHr3Overrides();applyHr4Overrides();applyHr5Overrides();applyPosOverrides();applySalesOverrides();applyRptOverrides();applyStockQOverrides();applyMobileOverrides();applyDlOverrides();applyLoanOverrides();applyEcpayOverrides();applyArOverrides();applyCtOverrides();applyTblFOverrides();applyImpOverrides();applyTagOverrides();applyInvRptOverrides();applyHelpOverrides();applyPosWindow();applyPromoOverrides();applyNavCollapse();
   const REAL=['home','products','detail','stores','store','users','acct','shop','sales','reports','stockq','mobile','import','dealer','loan','ecpay','ar','hr','hrsch','hratt','hrreq','hrset','hrpay','tag','invrpt','ivpsi','ivavail','ivhist','ivstruct','promo'];let curPg='home';const tag=()=>{demoTag.style.display=REAL.includes(curPg)||curPg==='inv'?'none':''};
-  const _go=go;go=function(p){_go(p);curPg=p;tag();if(p==='acct'&&!acctFrame.src)acctFrame.src='acct.html?v=12121831'};const _di=drawInv;drawInv=function(){_di();tag()};
+  const _go=go;go=function(p){_go(p);curPg=p;tag();if(p==='acct'&&!acctFrame.src)acctFrame.src='acct.html?v=12121837'};const _di=drawInv;drawInv=function(){_di();tag()};
   login.style.display='none';window.__booted=1;window.__booting=0;try{sessGuard()}catch(e){console.warn(e)}
  }catch(e){window.__booting=0;console.error(e);login.style.display='flex';lgErr.textContent='讀取資料失敗：'+(e.message||e)}
 }
