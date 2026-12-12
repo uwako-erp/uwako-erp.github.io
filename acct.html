@@ -344,7 +344,12 @@ const SBAPI = (() => {
   // ── Email 通知：POST 到 Google Apps Script 轉寄（系統設定「通知網址」；「Email通知」填否可關）──
   const fmtN_ = n => Number(n || 0).toLocaleString('en-US', { maximumFractionDigits: 2 });
   const prText_ = o => ['單號：' + o.no, '申請人：' + o.reqName + '（' + o.reqDate + '）', '受款人：' + o.payee, '用途：' + o.purpose,
-    '金額：' + fmtN_(o.amount) + ' 元' + (Number(o.tax) ? '（含稅 ' + fmtN_(o.tax) + '）' : ''), '付款方式：' + o.method + (o.dueDate ? '，預計 ' + o.dueDate + ' 付款' : '')].join('\n');
+    '金額：' + fmtN_(o.amount) + ' 元' + (Number(o.tax) ? '（含稅 ' + fmtN_(o.tax) + '）' : ''), '付款方式：' + (o.apMethod || o.method) + ((o.apDue || o.dueDate) ? '，預計 ' + (o.apDue || o.dueDate) + ' 付款' : '')].join('\n');
+  // 核定跟申請不同時的說明文字（核准通知、紀錄用）
+  const apChg_ = o => { const c = [];
+    if (o.apMethod && o.apMethod !== o.method) c.push('付款方式 ' + o.method + ' → ' + o.apMethod);
+    if (o.apDue && o.apDue !== o.dueDate) c.push('付款日 ' + (o.dueDate || '未填') + ' → ' + o.apDue);
+    return c.join('；'); };
   async function adminEmails_(except) {
     const d = await q(sb.rpc('acct_admin_emails'));
     return (d || []).map(x => typeof x === 'string' ? x : Object.values(x)[0]).filter(e => e && e.toLowerCase() !== String(except || '').toLowerCase());
@@ -373,11 +378,12 @@ const SBAPI = (() => {
   const mPR = o => ({ no: o.no, reqDate: s(o.req_date), reqBy: s(o.req_by), reqName: s(o.req_name), payee: s(o.payee), partner: s(o.partner), purpose: s(o.purpose),
     acc: s(o.acc), dept: s(o.dept), amount: +o.amount || 0, tax: +o.tax || 0, method: s(o.method), dueDate: s(o.due_date), payeeBank: s(o.payee_bank), note: s(o.note),
     status: s(o.status), apBy: s(o.ap_by), apAt: ts(o.ap_at), rejectReason: s(o.reject_reason), paidDate: s(o.paid_date), bank: s(o.bank), voucherNo: s(o.voucher_no),
-    paidBy: s(o.paid_by), updAt: ts(o.upd_at), invNo: s(o.inv_no), invDate: s(o.inv_date), invFmt: s(o.inv_fmt), sellerTaxId: s(o.seller_tax_id), items: Array.isArray(o.items) ? o.items : [] });
+    paidBy: s(o.paid_by), updAt: ts(o.upd_at), apMethod: s(o.ap_method), apDue: s(o.ap_due), invNo: s(o.inv_no), invDate: s(o.inv_date), invFmt: s(o.inv_fmt), sellerTaxId: s(o.seller_tax_id), items: Array.isArray(o.items) ? o.items : [] });
   const uPR = o => ({ no: o.no, req_date: o.reqDate || null, req_by: o.reqBy, req_name: o.reqName, payee: o.payee, partner: o.partner || null, purpose: o.purpose,
     acc: o.acc, dept: o.dept || null, amount: o.amount, tax: o.tax, method: o.method, due_date: o.dueDate || null, payee_bank: o.payeeBank || null, note: o.note || null,
     status: o.status, ap_by: o.apBy || null, ap_at: o.apAt ? new Date(o.apAt.replace(' ', 'T')).toISOString() : null, reject_reason: o.rejectReason || null,
     paid_date: o.paidDate || null, bank: o.bank || null, voucher_no: o.voucherNo || null, paid_by: o.paidBy || null, upd_at: new Date().toISOString(),
+    ap_method: o.apMethod || null, ap_due: o.apDue || null,
     inv_no: o.invNo || null, inv_date: o.invDate || null, inv_fmt: o.invFmt || null, seller_tax_id: o.sellerTaxId || null, items: o.items && o.items.length ? o.items : null });
   const mAtt = a => ({ id: a.id, ref: s(a.ref), name: s(a.name), mime: s(a.mime), size: +a.size || 0, by: s(a.by), at: ts(a.at) });
   const mRec = r => ({ id: r.id, name: s(r.name), day: s(r.day), type: s(r.type), memo: s(r.memo), lines: JSON.stringify(r.lines || []), active: yn(r.active),
@@ -564,7 +570,7 @@ const SBAPI = (() => {
       o = { no: await nextDayNo_('acct_payreqs', 'no', 'P' + t.replace(/-/g, '') + '-'), reqDate: t, reqBy: U.email, reqName: U.name };
     }
     Object.assign(o, { payee, partner: String(p.partner || ''), purpose, acc: a.code, dept: String(p.dept || ''), amount, tax, method: p.method, dueDate: String(p.dueDate || ''),
-      payeeBank: String(p.payeeBank || ''), note: String(p.note || ''), status: PRS.PENDING, apBy: '', apAt: '', rejectReason: '', paidDate: '', bank: '', voucherNo: '', paidBy: '',
+      payeeBank: String(p.payeeBank || ''), note: String(p.note || ''), status: PRS.PENDING, apBy: '', apAt: '', apMethod: '', apDue: '', rejectReason: '', paidDate: '', bank: '', voucherNo: '', paidBy: '',
       invNo, invDate: String(p.invDate || ''), invFmt: String(p.invFmt || ''), sellerTaxId, items });
     await writePR_(o);
     log_(p.no ? '修改支付憑單' : '新增支付憑單', o.no, payee + ' ' + amount + ' ' + purpose);
@@ -573,13 +579,18 @@ const SBAPI = (() => {
     notify_(apTo.length ? apTo : await adminEmails_(U.email), '支付憑單待核准 ' + o.no + '：' + payee + ' ' + fmtN_(amount) + ' 元', (p.no ? '已修改後重新送出' : '新的付款申請') + '，請核准或退回。\n\n' + prText_(o));
     return o;
   }
-  async function approvePayReq(no) {
+  async function approvePayReq(no, info) {
     await me(); need(['管理者']);
     const o = await getPR_(no);
     if (o.status !== PRS.PENDING) E('只有「待核准」的憑單可以核准');
-    Object.assign(o, { status: PRS.APPROVED, apBy: U.name, apAt: now_(), rejectReason: '' });
-    await writePR_(o); log_('核准支付憑單', no, o.payee + ' ' + o.amount);
-    if (o.reqBy.toLowerCase() !== U.email) notify_(o.reqBy, '支付憑單已核准 ' + o.no, U.name + ' 已核准你的付款申請，等待出納付款。\n\n' + prText_(o));
+    // 核定付款方式／付款日：沒給就沿用申請的
+    const m = String(info && info.method || o.method), d = String(info && info.due != null ? info.due : o.dueDate);
+    if (PAY_METHODS.indexOf(m) < 0) E('請選擇核定付款方式');
+    if (d && !/^\d{4}-\d{2}-\d{2}$/.test(d)) E('核定付款日格式不正確');
+    Object.assign(o, { status: PRS.APPROVED, apBy: U.name, apAt: now_(), rejectReason: '', apMethod: m, apDue: d });
+    const chg = apChg_(o);
+    await writePR_(o); log_('核准支付憑單', no, o.payee + ' ' + o.amount + (chg ? '（核定變更：' + chg + '）' : ''));
+    if (o.reqBy.toLowerCase() !== U.email) notify_(o.reqBy, '支付憑單已核准 ' + o.no + (chg ? '（付款安排有調整）' : ''), U.name + ' 已核准你的付款申請，等待出納付款。' + (chg ? '\n\n⚠ 主管調整了付款安排：' + chg : '') + '\n\n' + prText_(o));
     return o;
   }
   async function rejectPayReq(no, reason) {
@@ -587,7 +598,7 @@ const SBAPI = (() => {
     reason = String(reason || '').trim(); if (!reason) E('請填退回原因');
     const o = await getPR_(no);
     if ([PRS.PENDING, PRS.APPROVED].indexOf(o.status) < 0) E('這張憑單目前不能退回');
-    Object.assign(o, { status: PRS.REJECTED, rejectReason: reason, apBy: U.name, apAt: now_() });
+    Object.assign(o, { status: PRS.REJECTED, rejectReason: reason, apBy: U.name, apAt: now_(), apMethod: '', apDue: '' });
     await writePR_(o); log_('退回支付憑單', no, reason);
     if (o.reqBy.toLowerCase() !== U.email) notify_(o.reqBy, '支付憑單被退回 ' + o.no, U.name + ' 退回了你的付款申請。\n退回原因：' + reason + '\n\n請打開會計帳按「修改」補正後重新送出。\n\n' + prText_(o));
     return o;
@@ -1671,8 +1682,17 @@ function normPR(p){
     dueDate:String(p.dueDate||''), paidDate:String(p.paidDate||''), reqDate:String(p.reqDate||'').slice(0,10), apAt:String(p.apAt||''),
     payee:String(p.payee||''), purpose:String(p.purpose||''), reqName:String(p.reqName||''), apBy:String(p.apBy||''), paidBy:String(p.paidBy||''),
     payeeBank:String(p.payeeBank||''), note:String(p.note||''), rejectReason:String(p.rejectReason||''), method:String(p.method||''),
-    invNo:String(p.invNo||''), invDate:String(p.invDate||'').slice(0,10), invFmt:String(p.invFmt||''), sellerTaxId:String(p.sellerTaxId||'')};
+    invNo:String(p.invNo||''), invDate:String(p.invDate||'').slice(0,10), invFmt:String(p.invFmt||''), sellerTaxId:String(p.sellerTaxId||''),
+    apMethod:String(p.apMethod||''), apDue:String(p.apDue||'').slice(0,10)};
 }
+// 實際採用的付款方式／付款日：主管核定過就用核定值，否則用申請值
+const prMethod = p => p.apMethod || p.method;
+const prDue = p => p.apDue || p.dueDate;
+const prMChg = p => !!(p.apMethod && p.apMethod !== p.method);
+const prDChg = p => !!(p.apDue && p.apDue !== p.dueDate);
+// 有核定變更時顯示「核定值（申請：原值）」
+function prMethodHtml(p){ return prMChg(p) ? `<b>${esc(p.apMethod)}</b> <span class="small" style="color:#b45309">（申請：${esc(p.method)}，主管核定變更）</span>` : esc(p.method); }
+function prDueHtml(p){ return prDChg(p) ? `<b>${p.apDue}</b> <span class="small" style="color:#b45309">（申請：${p.dueDate || '未填'}，主管核定變更）</span>` : (p.dueDate || ''); }
 // 等我處理的：管理者＝待核准＋待付款；輸入員＝待付款＋自己被退回的
 function prTodo(){
   const me = S.user.email;
@@ -1708,7 +1728,7 @@ function pagePay(){
       <input type="text" id="pr-q" placeholder="搜尋受款人、用途…" value="${esc(u.q||'')}" style="margin-left:auto;width:200px"></div>
     ${sel ? (S.prDraft ? prForm(S.prDraft) : prView(sel)) : ''}
     <div class="tablewrap">${list.length ? `<table class="grid"><thead><tr><th style="width:30px"><input type="checkbox" id="pr-all" title="全選"></th><th>單號</th><th>申請日</th><th>申請人</th><th>受款人</th><th>用途說明</th><th>科目</th><th class="num">金額</th><th>預計付款日</th><th>狀態</th></tr></thead><tbody>
-      ${list.map(p=>`<tr class="click ${p.no===u.sel && !S.prDraft ? 'sel':''}" data-no="${p.no}"><td><input type="checkbox" data-ck="${p.no}" ${u.checked[p.no]?'checked':''}></td><td>${p.no}</td><td>${p.reqDate}</td><td>${esc(p.reqName)}</td><td>${esc(p.payee)}</td><td>${esc(p.purpose)}${attsOf(p.no).length ? ` <span class="muted small" title="附單據">\u{1F4CE}${attsOf(p.no).length}</span>` : ''}</td><td class="small">${esc(accName(p.acc))}</td>${td(p.amount)}<td>${p.dueDate}</td><td>${stBadge(p.status)}</td></tr>`).join('')}
+      ${list.map(p=>`<tr class="click ${p.no===u.sel && !S.prDraft ? 'sel':''}" data-no="${p.no}"><td><input type="checkbox" data-ck="${p.no}" ${u.checked[p.no]?'checked':''}></td><td>${p.no}</td><td>${p.reqDate}</td><td>${esc(p.reqName)}</td><td>${esc(p.payee)}</td><td>${esc(p.purpose)}${attsOf(p.no).length ? ` <span class="muted small" title="附單據">\u{1F4CE}${attsOf(p.no).length}</span>` : ''}</td><td class="small">${esc(accName(p.acc))}</td>${td(p.amount)}<td>${prDue(p)}${prDChg(p) ? ' <span class="small" style="color:#b45309" title="主管核定變更">●</span>' : ''}</td><td>${stBadge(p.status)}</td></tr>`).join('')}
       </tbody></table>` : '<div class="empty">這裡沒有支付憑單</div>'}</div>
     <p class="muted small noprint">流程：申請（申請人／輸入員／管理者）→ 核准（管理者）→ 登記付款（自動產生支出傳票）。勾選多張可以一起列印，A4 一頁印兩張（A5）。</p>`;
   main.querySelectorAll('[data-tab]').forEach(b => b.addEventListener('click', () => { u.tab = b.dataset.tab; pagePay(); }));
@@ -1726,10 +1746,12 @@ function prView(p){
   const a = (k, v) => `<div><b>${k}</b>${v || '<span class="muted">—</span>'}</div>`;
   const banks = S.banks.filter(b=>b.active!=='否');
   let act = '';
-  if (p.status==='待核准' && isAdmin()) act = `<button class="btn pri" onclick="prAct('approvePayReq','${p.no}')">✓ 核准</button>
+  if (p.status==='待核准' && isAdmin()) act = `<label title="預設帶申請人選的，可以直接改">核定付款方式<select id="pr-apm">${PAY_METHODS.map(m=>`<option ${m===p.method?'selected':''}>${m}</option>`).join('')}</select></label>
+      <label title="預設帶申請人填的預計付款日，可以直接改">核定付款日<input type="date" id="pr-apd" value="${p.dueDate||''}"></label>
+      <button class="btn pri" onclick="prApprove('${p.no}')">✓ 核准</button>
       <span style="flex:1"></span><label>退回原因<input type="text" id="pr-reason" style="width:240px" placeholder="例如：缺發票"></label><button class="btn danger" onclick="prReject('${p.no}')">退回</button>`;
-  else if (p.status==='已核准' && canInput()) act = `<label>付款日<input type="date" id="pr-pdate" value="${today()}"></label>
-      <label>付款帳戶<select id="pr-bank">${banks.map(b=>`<option value="${b.code}" ${(p.method==='現金'?b.acc==='1111':b.acc!=='1111')?'selected':''}>${esc(b.name)}</option>`).join('')}</select></label>
+  else if (p.status==='已核准' && canInput()) act = `<label>付款日<input type="date" id="pr-pdate" value="${prDue(p) || today()}"></label>
+      <label>付款帳戶<select id="pr-bank">${banks.map(b=>`<option value="${b.code}" ${(prMethod(p)==='現金'?b.acc==='1111':b.acc!=='1111')?'selected':''}>${esc(b.name)}</option>`).join('')}</select></label>
       <button class="btn pri" onclick="prPay('${p.no}')">確認付款並產生傳票</button>
       ${isAdmin() ? `<span style="flex:1"></span><label>退回原因<input type="text" id="pr-reason" style="width:200px"></label><button class="btn danger" onclick="prReject('${p.no}')">退回</button>` : ''}`;
   else if (p.status==='已付款' && isAdmin()) act = `<span class="muted small">付款有誤時可以取消付款，系統會刪除自動產生的傳票，憑單回到「已核准」。</span><span style="flex:1"></span>
@@ -1746,7 +1768,7 @@ function prView(p){
       ${a('受款人', esc(p.payee))}${a('往來對象', esc(partnerLabel(p.partner)))}${a('用途說明', esc(p.purpose))}
       ${p.items && p.items.length ? '' : a('會計科目', esc(accLabel(p.acc)))+a('部門', esc(deptName(p.dept)))}
       ${a('金額（含稅）', `<b style="font-size:16px;color:var(--ink)">${fmt(p.amount)}</b><span class="small muted">新台幣 ${cnAmount(p.amount)}</span>`)}
-      ${a('稅額', p.tax ? fmt(p.tax) : '')}${a('付款方式', esc(p.method))}${a('預計付款日', p.dueDate)}
+      ${a('稅額', p.tax ? fmt(p.tax) : '')}${a('付款方式', prMethodHtml(p))}${a('預計付款日', prDueHtml(p))}
       ${a('受款帳戶', p.payeeBank ? `<b>${esc(p.payeeBank)}</b>` : pBankText(p.partner) ? `<b>${esc(pBankText(p.partner))}</b><br><span class="small muted">（取自客戶／廠商資料）</span>` : '')}${a('備註', esc(p.note))}
       ${p.items && p.items.length ? a('費用明細', prItemsView(p)) : a('發票', p.invNo || p.invFmt ? `${esc(p.invNo||'（無號碼）')}${p.invDate?'　'+p.invDate:''}${p.sellerTaxId?'<br>統編 '+esc(p.sellerTaxId):''}<br><span class="small muted">${esc(p.invFmt ? p.invFmt+' '+(INV_FMT_IN[p.invFmt]||'') : '')}</span>` : '<span class="muted">收據／無發票</span>')}
       ${a('申請', `${esc(p.reqName)}　${p.reqDate}`)}
@@ -2011,6 +2033,11 @@ async function prAct(fn, no, ...args){
     toast(`${req.no}：${req.status}${r.voucher ? '，已產生傳票 '+r.voucher.no : ''}${r.deletedNo ? '，已刪除傳票 '+r.deletedNo : ''}`);
   } catch(e){ toast(errMsg(e), true); }
 }
+function prApprove(no){
+  const method = ($('#pr-apm')||{}).value, due = ($('#pr-apd')||{}).value || '';
+  if (!method) return toast('請選擇核定付款方式', true);
+  prAct('approvePayReq', no, {method, due});
+}
 function prReject(no){ const r = ($('#pr-reason')||{}).value || ''; if (!r.trim()) return toast('請先填退回原因', true); prAct('rejectPayReq', no, r.trim()); }
 function prVoid(no){ if (window.confirm(`確定要作廢支付憑單 ${no}？`)) prAct('voidPayReq', no); }
 function prUnpay(no){ if (window.confirm(`確定要取消 ${no} 的付款？系統會刪除它產生的傳票。`)) prAct('unpayPayReq', no); }
@@ -2057,14 +2084,14 @@ function printPRs(nos){
   $('#printArea').innerHTML = ps.map((p,i) => `<div class="pv">
     <div class="stamp">${esc(p.status)}</div>
     <div class="t">支付憑單</div><div class="co">${co}</div>
-    <div class="meta"><span>單號：${p.no}</span><span>申請日：${p.reqDate}</span><span>預計付款日：${p.dueDate || '—'}</span></div>
+    <div class="meta"><span>單號：${p.no}</span><span>申請日：${p.reqDate}</span><span>預計付款日：${prDue(p) || '—'}${prDChg(p) ? `（申請 ${p.dueDate || '未填'}）` : ''}</span></div>
     <table style="table-layout:fixed"><colgroup><col style="width:15%"><col style="width:35%"><col style="width:15%"><col style="width:35%"></colgroup>
       <tr><th>受款人</th><td colspan="3">${esc(p.payee)}${p.partner ? `（${esc(S.partMap[p.partner] && S.partMap[p.partner].name === p.payee ? p.partner : partnerLabel(p.partner))}）` : ''}</td></tr>
       <tr><th>用途說明</th><td colspan="3">${esc(p.purpose)}</td></tr>
       ${p.items && p.items.length ? `<tr><th>費用明細</th><td colspan="3">${prItemsView(p, true)}</td></tr><tr><th>部門</th><td colspan="3">${esc(deptName(p.dept)) || '—'}</td></tr>` : `<tr><th>會計科目</th><td>${esc(accLabel(p.acc))}</td><th>部門</th><td>${esc(deptName(p.dept)) || '—'}</td></tr>`}
       <tr><th>金額</th><td class="amt">NT$ ${fmt(p.amount)}</td><th>其中稅額</th><td>${p.tax ? fmt(p.tax) : '—'}</td></tr>
       <tr><th>金額大寫</th><td colspan="3" class="amt">新台幣 ${cnAmount(p.amount)}</td></tr>
-      <tr><th>付款方式</th><td>${esc(p.method)}</td><th>受款帳戶</th><td>${esc(p.payeeBank) || '—'}</td></tr>
+      <tr><th>付款方式</th><td>${esc(prMethod(p))}${prMChg(p) ? `<br><span style="font-size:10px">（申請：${esc(p.method)}，主管核定變更）</span>` : ''}</td><th>受款帳戶</th><td>${esc(p.payeeBank) || '—'}</td></tr>
       <tr><th>付款紀錄</th><td colspan="3">${p.paidDate ? `${p.paidDate} 由 ${esc(bankName(p.bank))} 付款　傳票 ${p.voucherNo}` : '&nbsp;'}</td></tr>
       <tr><th>發票</th><td>${p.items && p.items.length ? '見費用明細' : p.invNo ? esc(p.invNo) + (p.invDate ? '　' + p.invDate : '') : '收據／無發票'}</td><th>附單據</th><td>${attsOf(p.no).length ? attsOf(p.no).length + ' 件（電子檔）' : '—'}</td></tr>
       ${p.note ? `<tr><th>備註</th><td colspan="3">${esc(p.note)}</td></tr>` : ''}
@@ -2474,7 +2501,7 @@ const MOCK = {
       status:'待核准', apBy:'', apAt:'', rejectReason:'', paidDate:'', bank:'', voucherNo:'', paidBy:''});
     return o;
   },
-  approvePayReq(no){ const o=this._pr(no); if (o.status!=='待核准') throw new Error('只有待核准可以核准'); Object.assign(o,{status:'已核准',apBy:'Henry（示範）',apAt:this._now()}); return o; },
+  approvePayReq(no, info){ const o=this._pr(no); if (o.status!=='待核准') throw new Error('只有待核准可以核准'); Object.assign(o,{status:'已核准',apBy:'Henry（示範）',apAt:this._now(),apMethod:(info&&info.method)||o.method,apDue:info&&info.due!=null?info.due:o.dueDate}); return o; },
   rejectPayReq(no, reason){ const o=this._pr(no); Object.assign(o,{status:'已退回',rejectReason:reason,apBy:'Henry（示範）',apAt:this._now()}); return o; },
   voidPayReq(no){ const o=this._pr(no); o.status='已作廢'; return o; },
   payPayReq(no, info){
