@@ -2352,7 +2352,7 @@ function shLayout(sc){
   if(r.cells.length===1){r.cells[0].colSpan=(r.cells[0].colSpan||1)+1;return}
   r.insertAdjacentHTML('afterbegin',`<td onclick="event.stopPropagation()"><input type="checkbox" class="shCk" value="${esc(no)}" ${SHSEL.has(no)?'checked':''} style="${ck}" onchange="shCk(this)"></td>`)});
  shSyncAll();if(typeof tfFoot==='function')tfFoot(tb);
- const imp=shopBody.querySelector('.filters label.btn');if(imp&&!document.getElementById('shExpBtn'))imp.insertAdjacentHTML('afterend',`<button class="btn" id="shExpBtn" onclick="shExport()">⬇ 匯出${SHSEL.size?'勾選的 '+SHSEL.size+' 張':''}</button><button class="btn" id="shQhBtn" onclick="shQhOpen()" title="勾選訂單→產生全虹出貨申請 Excel，再到全虹後台上傳">📦 全虹出貨申請</button>`);
+ const imp=shopBody.querySelector('.filters label.btn');if(imp&&!document.getElementById('shExpBtn'))imp.insertAdjacentHTML('afterend',`<button class="btn" id="shExpBtn" onclick="shExport()">⬇ 匯出${SHSEL.size?'勾選的 '+SHSEL.size+' 張':''}</button><button class="btn" id="shSyncBtn" onclick="shSync()" title="直接從 Shopify 抓最近 30 天的訂單（不用匯出 CSV）">🔄 從 Shopify 同步</button><button class="btn" id="shQhBtn" onclick="shQhOpen()" title="勾選訂單→產生全虹出貨申請 Excel，再到全虹後台上傳">📦 全虹出貨申請</button>`);
  const wrap=document.createElement('div');wrap.className='shSplit';list.before(wrap);list.classList.add('shLeft');wrap.appendChild(list);
  const right=document.createElement('div');right.className='shRight';wrap.appendChild(right);
  if(det){right.appendChild(det);const o=SHO.find(x=>x.no===SHCUR),h=det.querySelector('h3');
@@ -2415,7 +2415,7 @@ function shInfoOf(r,g){const v=k=>String(g(r,k)||'').trim(),n=k=>{const x=v(k);r
   note:v('Notes'),attrs:v('Note Attributes'),tags:v('Tags'),src:v('Source'),
   pay_method:v('Payment Method'),pay_ref:v('Payment Reference')||v('Payment References'),paid_at:v('Paid at'),
   subtotal:n('Subtotal'),shipping:n('Shipping'),taxes:n('Taxes'),disc_code:v('Discount Code'),disc:n('Discount Amount'),refunded:n('Refunded Amount'),outstanding:n('Outstanding Balance'),
-  ship_method:v('Shipping Method'),fulfilled_at:v('Fulfilled at'),cancelled_at:v('Cancelled at'),shopify_id:v('Id')}}
+  ship_method:v('Shipping Method'),fulfilled_at:v('Fulfilled at'),cancelled_at:v('Cancelled at'),shopify_id:v('Id'),ret_status:v('Return Status')}}
 function shAddr(i){if(!i)return '';const a1=i.a1||'';const pre=(i.zip||'')+(a1.includes(i.city||'§')?'':(i.city||''));return (pre+a1+(i.a2&&/[一-鿿]/.test(i.a2)?i.a2:(i.a2?' '+i.a2:''))).trim()}
 function shInfoHtml(o){const pn=x=>(+x||0).toLocaleString('zh-TW');const i=o.info||{},E=x=>String(x??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
  if(!Object.keys(i).length)return `<div class="muted" style="font-size:13px;margin:6px 0 12px">這張單還沒有收貨／付款資料：重新匯入一次含這張單的 orders_export.csv 就會補上（不會重複扣庫存）。</div>`;
@@ -2484,6 +2484,15 @@ async function shQhMake(){const ok=document.getElementById('pmOk');const {R,warn
   if(error)throw error;nos.forEach(([n,q])=>{const o=SHO.find(x=>x.no===n);if(o)o.qh=q});
   pmClose();toast(`已產生 ${nos.length} 張（${first}${nos.length>1?'～'+last:''}），請到全虹後台上傳`);if(typeof drawShop==='function')drawShop()}
  catch(e){alert('產生失敗：'+(e.message||e));ok.disabled=false;ok.textContent='產生 Excel'}}
+// ===== 從 Shopify 同步（12/12 Henry：ERP 直接連 Shopify API，不用再匯出 CSV）=====
+// 雲端函式 shopify-sync 回傳跟 Shopify 匯出檔同格式的 CSV → 走原本的匯入預覽（shLoad），保留／扣庫存規則一樣
+async function shSync(days){const b=document.getElementById('shSyncBtn');if(b){b.disabled=true;b.textContent='同步中…'}
+ try{const {data,error}=await sb.functions.invoke('shopify-sync',{body:{days:days||30}});
+  let m=error&&error.message;if(error){try{const r=await error.context.json();if(r&&r.error)m=r.error}catch(_){}throw new Error(m)}
+  if(data&&data.error)throw new Error(data.error);
+  shLoad(data.csv,`Shopify 同步（${data.since} 起 ${data.orders} 張）`)}
+ catch(e){alert('Shopify 同步失敗：'+(e.message||e))}
+ finally{const b2=document.getElementById('shSyncBtn');if(b2){b2.disabled=false;b2.textContent='🔄 從 Shopify 同步'}}}
 // ===== 銷售單（12/9）：日曜匯入、POS、電商的銷售全部在這裡查 =====
 let SAL=null,SALCUR=null,SALL={},SALCH='門市',SALSEL=new Set();
 function applySalesOverrides(){
@@ -5481,7 +5490,7 @@ async function boot(){
   meName.textContent=me.name;meRole.textContent=me.role;
   applyUserOverrides();applyHomeOverrides();applyPoOverrides();applyInvOverrides();applyHrOverrides();applyHr2Overrides();applyHr3Overrides();applyHr4Overrides();applyHr5Overrides();applyPosOverrides();applySalesOverrides();applyRptOverrides();applyStockQOverrides();applyMobileOverrides();applyDlOverrides();applyLoanOverrides();applyEcpayOverrides();applyArOverrides();applyCtOverrides();applyTblFOverrides();applyImpOverrides();applyTagOverrides();applyInvRptOverrides();applyHelpOverrides();applyPosWindow();applyPromoOverrides();applyNavCollapse();
   const REAL=['home','products','detail','stores','store','users','acct','shop','sales','reports','stockq','mobile','import','dealer','loan','ecpay','ar','hr','hrsch','hratt','hrreq','hrset','hrpay','tag','invrpt','ivpsi','ivavail','ivhist','ivstruct','promo'];let curPg='home';const tag=()=>{demoTag.style.display=REAL.includes(curPg)||curPg==='inv'?'none':''};
-  const _go=go;go=function(p){_go(p);curPg=p;tag();if(p==='acct'&&!acctFrame.src)acctFrame.src='acct.html?v=12120017'};const _di=drawInv;drawInv=function(){_di();tag()};
+  const _go=go;go=function(p){_go(p);curPg=p;tag();if(p==='acct'&&!acctFrame.src)acctFrame.src='acct.html?v=12120948'};const _di=drawInv;drawInv=function(){_di();tag()};
   login.style.display='none';window.__booted=1;window.__booting=0;try{sessGuard()}catch(e){console.warn(e)}
  }catch(e){window.__booting=0;console.error(e);login.style.display='flex';lgErr.textContent='讀取資料失敗：'+(e.message||e)}
 }
